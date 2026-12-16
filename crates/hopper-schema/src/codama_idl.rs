@@ -64,9 +64,6 @@ use crate::{
 /// The Codama specification the nodes are written to.
 pub const CODAMA_SPEC_VERSION: &str = "1.9.2";
 
-/// The size of the header a headered account starts with.
-const HEADER_SIZE: usize = 16;
-
 // ---------------------------------------------------------------------------
 // JSON
 // ---------------------------------------------------------------------------
@@ -517,29 +514,48 @@ fn account_node(layout: &LayoutManifest, name: &str) -> Json {
     head.push(struct_field(
         &disc,
         number("u8", false),
-        Some(number_value(u64::from(layout.disc))),
+        Some(number_value(u64::from(layout.initial_tag()))),
     ));
     discriminators.push(field_discriminator(&disc, 0));
     let first = if headered {
-        let version = free_name("version", "", &mut taken);
+        let version = free_name(
+            if layout.has_packed_epoch() {
+                "versionAndEpoch"
+            } else {
+                "version"
+            },
+            "",
+            &mut taken,
+        );
         let flags = free_name("flags", "", &mut taken);
         let layout_id = free_name("layoutId", "", &mut taken);
         let epoch = free_name("schemaEpoch", "", &mut taken);
-        head.push(struct_field(
-            &version,
-            number("u8", false),
-            Some(number_value(u64::from(layout.version))),
-        ));
-        head.push(struct_field(&flags, number("u16", false), None));
+        if !layout.has_tag9() {
+            head.push(struct_field(
+                &version,
+                number("u8", false),
+                Some(number_value(u64::from(layout.initial_version_byte()))),
+            ));
+        }
+        let short = layout.has_short_header();
+        let word = if short { &epoch } else { &flags };
+        let width = if layout.has_epoch8() { "u8" } else { "u16" };
+        if !layout.has_tag9() && !layout.has_packed_epoch() {
+            head.push(struct_field(word, number(width, false), None));
+        }
         head.push(struct_field(
             &layout_id,
             fixed_bytes(layout.layout_id.len()),
             Some(bytes_value(&layout.layout_id)),
         ));
-        head.push(struct_field(&epoch, number("u32", false), None));
-        discriminators.push(field_discriminator(&version, 1));
-        discriminators.push(field_discriminator(&layout_id, 4));
-        HEADER_SIZE
+        if !short {
+            head.push(struct_field(&epoch, number("u32", false), None));
+        }
+        if !layout.has_tag9() {
+            discriminators.push(field_discriminator(&version, 1));
+        }
+        discriminators.push(field_discriminator(&layout_id, layout.layout_id_offset()));
+        layout.header_len()
     } else {
         if !layout.has_dynamic_tail {
             discriminators.push(node(
@@ -588,7 +604,7 @@ fn account_node(layout: &LayoutManifest, name: &str) -> Json {
 
 /// Whether the fields of `layout` can be written one after another.
 fn layout_is_sequential(layout: &LayoutManifest) -> bool {
-    let first = if layout.is_headered() { HEADER_SIZE } else { 1 };
+    let first = layout.header_len();
     let mut taken = Vec::new();
     let names = names_of(layout.fields, |f| f.name, &mut taken);
     body_fields(layout.fields, &names, first, 0, None, &mut taken).is_some()

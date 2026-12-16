@@ -1,126 +1,25 @@
-# Hello and counter: Hopper next to other frameworks
+# Framework comparison
 
-Generated 2026-12-13 22:20 UTC by `scripts/bench-framework-comparison.py`.
+2026-12-15 23:53 UTC · sBPF v3 · Agave 4.5.0 · Mollusk 0.18.1
+cargo-build-sbf 4.6.0 · platform-tools v1.57 · rustc 1.99.1 (58cf8f9c3 2026-10-13)
+Rent uses 2,575 lamports per byte including 128 bytes of overhead.
 
-The Hopper programs are Hopper's own, written once on the raw tier and
-once with the framework. They are built with the release recipe and
-checked under the contract of pina's `benchmarks/framework-comparison`,
-so the rows can be read next to pina's table. Size is the whole `.so`;
-compute units are one Mollusk run per instruction.
+| Hello, sBPF v3 | Program bytes | CU |
+|---|---:|---:|
+| Hopper (substrate) | 592 | 105 |
+| Hopper (macro) | 736 | 112 |
+| Pinocchio (pina reference, rebuilt here) | 2,520 | 111 |
 
-Rows marked `measured here` were built and run on this machine:
+| PDA counter, sBPF v3 | Program bytes | Create CU | Update CU | Account bytes | Rent (lamports) |
+|---|---:|---:|---:|---:|---:|
+| Hopper (substrate) | 4,680 | 1,469 | 336 | 10 | 355,350 |
+| Hopper (macro) | 3,200 | 1,447 | 325 | 18 | 375,950 |
+| Hopper (macro, account walk) | 3,904 | 1,472 | 333 | 18 | 375,950 |
+| Hopper (macro, stored seeds) | 3,424 | 3,040 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump) | 3,008 | 1,457 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump, quoted rent) | 2,776 | 1,335 | 165 | 50 | 458,350 |
+| Pinocchio (pina reference, rebuilt here) | 5,336 | 1,489 | 1,719 | 10 | 355,350 |
 
-- `cargo-build-sbf 4.4.0 platform-tools v1.57`
-- `rustc 1.96.0 (ac68faa20 2026-05-25)`
-- Mollusk 0.15.1
-- Source `7cb62eb4e8a437b22f5d959e975452c377bb296f`; clean tree: `False`
-- Artifact build mode: `rebuilt`; ELF and lockfile SHA-256 hashes in `results.json`
-
-Rows marked `pina published` are copied from pina's
-`docs/src/framework-comparison.md` at pina commit
-`d09c6f379fbf`, with the versions pina names. They were built
-with pina's toolchain, not this one. The rebuilt Pinocchio reference row,
-when present, is the cross-check: it is pina's hand-written Pinocchio
-program (unmodified, from pina commit `aa81c8d1d581`, see the fixture
-note in `../README.md`) built and measured here, so the gap between it and
-the published Pinocchio row is the toolchain delta to keep in mind when
-reading the Hopper rows.
-
-## Hello world
-
-| Framework | Source | Size (bytes) | `hello` CU | vs Pinocchio size |
-| --- | --- | ---: | ---: | ---: |
-| Hopper (substrate) | measured here | 1,232 | 105 | -61% |
-| Hopper (macro) | measured here | 1,376 | 112 | -56% |
-| Hopper (substrate, sBPFv3) | measured here | 592 | 105 | -81% |
-| Hopper (macro, sBPFv3) | measured here | 736 | 112 | -77% |
-| Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 3,160 | 111 | +0% |
-| Pina 0.25.1 | pina published | 1,560 | 130 | -51% |
-| Pina 0.25.1 (unchecked hello) | pina published | 1,352 | 112 | -57% |
-| Pinocchio 0.12.0 (hand-written) | pina published | 3,160 | 111 | +0% |
-| Quasar (rev 5d6adbb) | pina published | 1,880 | 119 | -41% |
-| Anchor v1 1.2.2 | pina published | 67,832 | 362 | +2047% |
-| Anchor v2 (lang-v2, 2.0.0-rc.4) | pina published | 3,136 | 158 | -1% |
-
-## Counter
-
-| Framework | Source | Size (bytes) | `initialize` CU | `increment` CU | Account bytes | Rent-exempt lamports | vs Pinocchio size |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hopper (substrate) | measured here | 5,736 | 1,469 | 336 | 10 | 960480 | -12% |
-| Hopper (macro) | measured here | 4,344 | 1,448 | 328 | 25 | 1064880 | -33% |
-| Hopper (substrate, sBPFv3) | measured here | 4,680 | 1,469 | 336 | 10 | 960480 | -28% |
-| Hopper (macro, sBPFv3) | measured here | 3,360 | 1,448 | 328 | 25 | 1064880 | -48% |
-| Hopper (macro, sBPFv3, account walk) | measured here | 4,072 | 1,473 | 335 | 25 | 1064880 | -37% |
-| Hopper (macro, stored seeds, sBPFv3) | measured here | 3,560 | 3,041 | 167 | 57 | 1287600 | -45% |
-| Hopper (macro, stored seeds, any bump, sBPFv3) | measured here | 3,160 | 1,458 | 167 | 57 | 1287600 | -51% |
-| Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3) | measured here | 2,928 | 1,336 | 167 | 57 | 1287600 | -55% |
-| Pinocchio (pina reference, rebuilt here) | measured here (cross-check) | 6,520 | 1,490 | 1,720 | 10 | 960480 | +0% |
-| Pina 0.25.1 | pina published | 5,384 | 1,496 | 346 |  |  | -17% |
-| Pina 0.25.1 (SIMD-0312) | pina published | 5,056 | 1,505 | 346 |  |  | -22% |
-| Pinocchio 0.12.0 (hand-written) | pina published | 6,504 | 1,489 | 1,719 |  |  | +0% |
-| Quasar (rev 5d6adbb) | pina published | 12,040 | 3,471 | 338 |  |  | +85% |
-| Anchor v1 1.2.2 | pina published | 148,880 | 12,601 | 2,814 |  |  | +2189% |
-| Anchor v2 (lang-v2, 2.0.0-rc.4) | pina published | 9,408 | 3,557 | 640 |  |  | +45% |
-
-## Reading the counter rows
-
-- The `sBPFv3` rows are the same two programs built with
-  `cargo build-sbf --arch v3`, the format a new deployment uses: since
-  December 2026 mainnet-beta, devnet and testnet all refuse sBPF v0
-  through v2 at deployment and at upgrade (`docs/SOLANA_NETWORK.md`).
-  pina's published rows are sBPF v3 as well, so read them next to
-  these. The other rows are built with `--arch v0`. The verifier runs
-  both under the same Mollusk.
-- Every Hopper framework row takes its account slice from the pointer
-  table the loader writes after the program id (`simd-0449`, a default
-  feature) and walks no account record, so its entry cost does not
-  grow with the number of accounts. The table is serialized on
-  mainnet-beta, devnet and testnet. The `account walk` row is the same
-  program with `account-walk`, for a runtime that does not serialize
-  it. A program whose instructions take at most one account, like the
-  hello program, walks in every build: its one record sits at a fixed
-  offset, which costs less than finding the table.
-- `Hopper (substrate)` is the raw tier: `fast_entrypoint!`, which takes
-  the accounts from the same table and walks no record, with a
-  10-byte `#[hopper::state(compact, disc = 1)]` account,
-  `[disc][bump][count]`. It creates the account with
-  `CreateAccountAllowPrefund`, which lamports sent to the address
-  beforehand cannot block, and `increment` checks the address with one
-  SHA-256 under the stored bump after the owner and layout checks.
-- `Hopper (macro)` is `#[derive(Accounts)]` plus `#[program]`: `init`,
-  `payer`, `seeds`, `bump = <arg>` on `initialize`, `bump = stored` on
-  `increment`. The account carries Hopper's 16-byte universal header, so
-  it is 25 bytes; Anchor's row has the same caveat at 24 bytes. The
-  verifier is told the offsets and checks the same post-state.
-- Both Hopper rows, like Quasar's, check the PDA with SHA-256 and no
-  curve check once the account is known to be one the program created.
-  The hand-written Pinocchio row runs the full derivation syscall on
-  every `increment`, which is most of its cost there.
-- The `stored seeds` rows are the same counter with its seeds declared
-  on the account (`seeds = [SEED, authority: Address]`). `initialize`
-  signs the creation with them and stores the authority and the bump
-  in a block after the fields that no mutable borrow of the layout
-  covers, and `increment` compares the signer with the stored
-  authority after the owner and layout checks, where the other rows
-  hash. The account is 57 bytes: header, count, authority, bump.
-  The bump is the last byte and is never zero, so an account that was
-  cut short and grew back is refused. Instructions, accounts and logs
-  are the same.
-- The first of them requires the canonical bump at creation, as Quasar
-  and Anchor do by searching for it. Checking a supplied bump costs
-  nothing when it is 255 and one hash and one curve test for each
-  higher bump otherwise. The verifier's authority has a canonical bump
-  of 250, so this row pays for five. The `any bump` rows accept
-  whichever valid bump they are given, as Pinocchio and Pina do.
-- The `quoted rent` row is told the balance to create the account with
-  in eight more bytes of instruction data, where every other row reads
-  the Rent sysvar. The runtime refuses a transaction that leaves a new
-  account below rent exemption; the verifier makes that test for every
-  row. Read its `initialize` next to the row above it, not next to a
-  program that reads the sysvar.
-- Every program logs one line per counter instruction.
-- The pinned Anchor fixture disables default features and enables
-  `alloc`; its row does not include the default `guardrails` feature.
-- Pinocchio and Pina take the bump from instruction data; Quasar and
-  Anchor search for it on chain inside `initialize`. Both Hopper rows
-  take it from instruction data.
+The Pinocchio reference logs hello without checking an instruction tag. The Hopper macro checks it.
+Stored seeds add a 32-byte authority. Quoted rent adds eight instruction bytes and still checks the balance.
+Account walk reads consecutive account records instead of the runtime pointer table.

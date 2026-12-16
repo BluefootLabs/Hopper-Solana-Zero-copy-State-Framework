@@ -7,16 +7,40 @@ mod sbf {
     hopper::nostd_panic_handler!();
 }
 
-#[derive(Clone, Copy)]
-#[repr(C)]
-#[cfg_attr(feature = "linear", hopper::state(disc = 98, indexed(field = balances)))]
-#[cfg_attr(all(not(feature = "linear"), feature = "profiled"), hopper::state(disc = 98, indexed(field = balances, placement = "settlements.placement.json")))]
-#[cfg_attr(all(not(feature = "linear"), not(feature = "profiled"), feature = "two-lane"), hopper::state(disc = 98, indexed(field = balances, lanes = 2)))]
-#[cfg_attr(all(feature = "grouped", not(any(feature = "linear", feature = "profiled", feature = "two-lane"))), hopper::state(disc = 98, indexed(field = balances, placement = "grouped.placement.json")))]
-#[cfg_attr(not(any(feature = "linear", feature = "profiled", feature = "two-lane", feature = "grouped")), hopper::state(disc = 98, indexed(field = balances, lanes = 4)))]
-pub struct Book {
-    pub balances: [WireU64; 16],
+macro_rules! ledger_page {
+    ($($placement:meta),*) => {
+        #[derive(Clone, Copy)]
+        #[repr(C)]
+        #[cfg_attr(feature = "packed-pages", hopper::state(disc = 98, fixed_header, indexed(field = balances $(, $placement)*)))]
+        #[cfg_attr(not(feature = "packed-pages"), hopper::state(disc = 98, indexed(field = balances $(, $placement)*)))]
+        pub struct Book {
+            pub balances: [WireU64; 16],
+        }
+    }
 }
+
+#[cfg(feature = "linear")]
+ledger_page!();
+#[cfg(all(not(feature = "linear"), feature = "profiled"))]
+ledger_page!(placement = "settlements.placement.json");
+#[cfg(all(
+    not(feature = "linear"),
+    not(feature = "profiled"),
+    feature = "two-lane"
+))]
+ledger_page!(lanes = 2);
+#[cfg(all(
+    feature = "grouped",
+    not(any(feature = "linear", feature = "profiled", feature = "two-lane"))
+))]
+ledger_page!(placement = "grouped.placement.json");
+#[cfg(not(any(
+    feature = "linear",
+    feature = "profiled",
+    feature = "two-lane",
+    feature = "grouped"
+)))]
+ledger_page!(lanes = 4);
 
 #[derive(Accounts)]
 #[instruction(id: u64)]

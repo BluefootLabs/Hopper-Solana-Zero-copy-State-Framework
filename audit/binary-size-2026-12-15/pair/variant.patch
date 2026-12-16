@@ -1,0 +1,270 @@
+--- a/bench/framework-comparison/verifier/tests/counter_frame.rs
++++ b/bench/framework-comparison/verifier/tests/counter_frame.rs
+@@ -1,4 +1,4 @@
+-//! Compare the default counter before and after changing the creation call boundary.
++//! Compare creation, prefunding, updates and refusals across two counter builds.
+ //! Supply both sBPF images through the two environment variables below.
+ use mollusk_svm::{
+     program::{keyed_account_for_system_program, loader_keys::LOADER_V3},
+@@ -97,6 +97,25 @@
+     let created = check("create", &create, &empty, true);
+     assert_eq!(created[1].1.data.len(), COUNT_AT + 8);
+     assert_eq!(created[1].1.data[HEADER], bump);
++    let minimum = created[1].1.lamports;
++    for (label, balance) in [
++        ("one lamport", 1),
++        ("one short", minimum - 1),
++        ("fully funded", minimum),
++        ("overfunded", minimum + 1),
++        ("large surplus", u64::from(u32::MAX) + 1),
++    ] {
++        let mut funded = empty.clone();
++        funded[1].1.lamports = balance;
++        let result = check(label, &create, &funded, true);
++        assert_eq!(result[1].1.lamports, minimum.max(balance), "{label}");
++        assert_eq!(result[1].1.data, created[1].1.data, "{label}");
++        assert_eq!(
++            funded[0].1.lamports - result[0].1.lamports,
++            minimum.saturating_sub(balance),
++            "{label}"
++        );
++    }
+     check("occupied", &create, &created, false);
+     let update = Instruction::new_with_bytes(
+         PROGRAM,
+@@ -107,6 +126,22 @@
+         ],
+     );
+     let current = &created[..2];
++    // A count of two is short for creation. Three is excessive for an
++    // update. These two refusals must stay distinct even when merged.
++    for (label, ix, count) in [
++        ("short create list", &create, 2),
++        ("long create list", &create, 4),
++        ("short update list", &update, 1),
++        ("long update list", &update, 3),
++    ] {
++        let mut altered = ix.clone();
++        altered
++            .accounts
++            .resize(count, AccountMeta::new_readonly(SYSTEM, false));
++        check(label, &altered, &created, false);
++        altered.data.clear();
++        check(&format!("empty with {label}"), &altered, &created, false);
++    }
+     let next = check("update", &update, current, true);
+     assert_eq!(&next[1].1.data[COUNT_AT..], &1u64.to_le_bytes());
+     for offset in 0..=HEADER {
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1208,7 +1208,9 @@
+                         if DEFER_EMPTY && ix_len == 0 {
+                             return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
+                         }
+-                        return $crate::entry_count_refusal(total > BOUND);
++                        return $crate::entry_count_refusal(
++                            $crate::excess_account_count(total, BOUND)
++                        );
+                     }
+                     $(
+                         if let ::core::option::Option::Some(payload) = $width {
+@@ -1373,6 +1375,24 @@
+     };
+ }
+ 
++/// Classify a count after the range check failed. The count cannot
++/// equal the bound, so rounding an odd bound down by one preserves the
++/// answer. Neighboring arms can share the same two error returns.
++#[doc(hidden)]
++#[inline(always)]
++pub const fn excess_account_count(total: usize, bound: usize) -> bool {
++    total > (bound & !1)
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn rejected_count_keeps_the_direction_of_the_error() {
++    let total: usize = kani::any();
++    let bound: usize = kani::any();
++    kani::assume(total != bound);
++    assert_eq!(excess_account_count(total, bound), total > bound);
++}
++
+ /// The entrypoint's return code for an account count outside the matched
+ /// instruction's range. Inlining lets a fixed account bound fold the
+ /// two constant error codes into its existing refusal path.
+--- a/crates/hopper-runtime/src/rent.rs
++++ b/crates/hopper-runtime/src/rent.rs
+@@ -239,8 +239,8 @@
+ /// one that was sent lamports before it was created, nothing for one that
+ /// already holds enough.
+ ///
+-/// The empty account is the usual case and costs one branch. The
+-/// subtraction is out of line.
++/// Empty accounts take a single branch. For an existing balance the
++/// caller pays only the difference, including zero for a full account.
+ #[inline(always)]
+ pub fn funding_shortfall(target: u64, current: u64) -> u64 {
+     if current == 0 {
+@@ -252,7 +252,25 @@
+ #[cold]
+ #[inline(never)]
+ fn prefunded_shortfall(target: u64, current: u64) -> u64 {
+-    target.saturating_sub(current)
++    if current >= target {
++        // Keep the comparison as a branch on sBPF. A saturating subtract
++        // materializes a separate overflow flag on this target.
++        #[cfg(target_os = "solana")]
++        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::Release);
++        return 0;
++    }
++    target.wrapping_sub(current)
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn funding_shortfall_matches_saturating_subtraction() {
++    let target: u64 = kani::any();
++    let current: u64 = kani::any();
++    assert_eq!(
++        funding_shortfall(target, current),
++        target.saturating_sub(current)
++    );
+ }
+ 
+ /// Per-invocation cache of the Rent sysvar, in the reserved heap scratch
+@@ -343,6 +361,19 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++
++    #[test]
++    fn prefunding_preserves_every_lamport_above_the_target() {
++        let balances = [0, 1, 2, u32::MAX as u64, 1 << 63, u64::MAX - 1, u64::MAX];
++        for target in balances {
++            for current in balances {
++                assert_eq!(
++                    funding_shortfall(target, current),
++                    target.saturating_sub(current)
++                );
++            }
++        }
++    }
+ 
+     /// The refund as it was first written: two scaled amounts and a
+     /// saturating difference.
+--- a/crates/hopper-runtime/src/write_policy.rs
++++ b/crates/hopper-runtime/src/write_policy.rs
+@@ -1290,6 +1290,23 @@
+     }
+ 
+     #[inline(always)]
++    fn check_lamport_pair(&self, from: &Address, to: &Address) -> ProgramResult {
++        match self.checker {
++            Some(check) => self.check_balances(check, from, to),
++            None => Ok(()),
++        }
++    }
++
++    // Both lookups run against the same immutable store. No transfer
++    // or CPI can occur between the debit and credit checks.
++    #[cold]
++    #[inline(never)]
++    fn check_balances(&self, check: GateChecker, from: &Address, to: &Address) -> ProgramResult {
++        check(&self.store, from, GateOperation::Lamports, 0)?;
++        check(&self.store, to, GateOperation::Lamports, 0)
++    }
++
++    #[inline(always)]
+     fn any_active(&self) -> bool {
+         self.checker.is_some()
+     }
+@@ -1388,6 +1405,11 @@
+     #[inline(always)]
+     pub(super) fn check(address: &Address, check: GateCheck) -> ProgramResult {
+         with_store(|store| store.check(address, check))
++    }
++
++    #[inline(always)]
++    pub(super) fn check_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
++        with_store(|state| state.check_lamport_pair(from, to))
+     }
+ 
+     /// One heap load and compare; inlined at every guarded mutation site.
+@@ -1682,12 +1704,20 @@
+ /// by the caller requires the delegation check.
+ #[inline(always)]
+ pub(crate) fn check_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
+-    if !gate_store::any_active() {
+-        return Ok(());
+-    }
+-    check_active_lamport_pair(from, to)
+-}
+-
++    #[cfg(target_os = "solana")]
++    {
++        gate_store::check_lamport_pair(from, to)
++    }
++    #[cfg(not(target_os = "solana"))]
++    {
++        if !gate_store::any_active() {
++            return Ok(());
++        }
++        check_active_lamport_pair(from, to)
++    }
++}
++
++#[cfg(not(target_os = "solana"))]
+ #[cold]
+ #[inline(never)]
+ fn check_active_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
+@@ -1830,6 +1860,49 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++
++    #[test]
++    fn sbf_balance_pair_checks_both_roles_in_order_under_nested_policies() {
++        let (_b0, from) = make_account(66);
++        let (_b1, to) = make_account(67);
++        let accounts = [from, to];
++        let (a, b) = (accounts[0].address(), accounts[1].address());
++        static BOTH: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
++        static DEBIT_ONLY: WritePolicy = WritePolicy::with_lamports(&[], &[0]);
++        static NEITHER: WritePolicy = WritePolicy::with_lamports(&[], &[]);
++        let mut state = SbfGateState {
++            checker: None,
++            store: GateStore::new(),
++        };
++        assert_eq!(state.check_lamport_pair(a, b), Ok(()));
++        let outer = state.install_with_args(&accounts, &BOTH, &[]).unwrap();
++        assert_eq!(state.check_lamport_pair(a, b), Ok(()));
++        let inner = state
++            .install_with_args(&accounts, &DEBIT_ONLY, &[])
++            .unwrap();
++        assert_eq!(
++            state.check_lamport_pair(a, b),
++            Err(write_policy_violation(1))
++        );
++        state.remove(inner);
++        assert_eq!(state.check_lamport_pair(a, b), Ok(()));
++        let inner = state.install_with_args(&accounts, &NEITHER, &[]).unwrap();
++        assert_eq!(
++            state.check_lamport_pair(a, b),
++            Err(write_policy_violation(0))
++        );
++        assert_eq!(
++            state.check_lamport_pair(b, a),
++            Err(write_policy_violation(1))
++        );
++        state.remove(outer);
++        assert_eq!(
++            state.check_lamport_pair(a, b),
++            Err(write_policy_violation(0))
++        );
++        state.remove(inner);
++        assert_eq!(state.check_lamport_pair(a, b), Ok(()));
++    }
+ 
+     #[test]
+     fn sbf_dispatch_preserves_nested_and_failed_install_enforcement() {

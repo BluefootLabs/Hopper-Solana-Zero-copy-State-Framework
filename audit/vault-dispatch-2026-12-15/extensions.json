@@ -1,0 +1,982 @@
+[
+  {
+    "peer": "pinocchio-r2",
+    "case": "treasury",
+    "commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "args": [
+      "--program-id",
+      "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+      "--case",
+      "treasury",
+      "--initialize-takes-bump",
+      "--ix",
+      "init_treasury=00",
+      "--ix",
+      "set_guardian=01",
+      "--ix",
+      "set_paused=02",
+      "--ix",
+      "deposit=03",
+      "--ix",
+      "add_member=04",
+      "--ix",
+      "update_member=05",
+      "--ix",
+      "remove_member=06",
+      "--ix",
+      "create_proposal=07",
+      "--ix",
+      "approve_proposal=08",
+      "--ix",
+      "execute_proposal=09"
+    ],
+    "sourceSha256": "4016ff8c1dbf91c0c695f37424acfd50c39f3cd29cc9435408166157bdc7f8e1",
+    "lockSha256": "7b30f06f935735dcb91f0f3db4fcf7a1e1eff18445954ac15b40682d7980fce4",
+    "elfSha256": "2887e21fe63260d4f5d87af29d97adfddb06e54ffb379418f2156c0edec32984",
+    "bytes": 20008,
+    "instructions": [
+      {
+        "name": "init_treasury",
+        "compute_units": 1405,
+        "ok": true
+      },
+      {
+        "name": "set_guardian",
+        "compute_units": 1661,
+        "ok": true
+      },
+      {
+        "name": "set_paused",
+        "compute_units": 71,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1229,
+        "ok": true
+      },
+      {
+        "name": "add_member",
+        "compute_units": 3045,
+        "ok": true
+      },
+      {
+        "name": "update_member",
+        "compute_units": 3310,
+        "ok": true
+      },
+      {
+        "name": "create_proposal",
+        "compute_units": 3108,
+        "ok": true
+      },
+      {
+        "name": "approve_proposal",
+        "compute_units": 3359,
+        "ok": true
+      },
+      {
+        "name": "execute_proposal",
+        "compute_units": 3408,
+        "ok": true
+      },
+      {
+        "name": "remove_member",
+        "compute_units": 3333,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "treasury": {
+        "bytes": 85,
+        "minimumLamports": 548475
+      },
+      "member": {
+        "bytes": 84,
+        "minimumLamports": 545900
+      },
+      "proposal": {
+        "bytes": 148,
+        "minimumLamports": 710700
+      }
+    }
+  },
+  {
+    "peer": "pinocchio-r2",
+    "case": "vault",
+    "commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "args": [
+      "--program-id",
+      "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+      "--case",
+      "vault",
+      "--initialize-takes-bump",
+      "--ix",
+      "initialize=00",
+      "--ix",
+      "deposit=01",
+      "--ix",
+      "withdraw=02",
+      "--ix",
+      "close=03"
+    ],
+    "sourceSha256": "68850ea9a5157a778e8d4e914c172a8af47b4fc0a6cd1d73286fbb1555b0de29",
+    "lockSha256": "34f7c33ab1813214bdc52f4cc8d79afd1d17538b9bc11490a325f53289c49e50",
+    "elfSha256": "4790b31758107419894b8250a700ff18220037ee2fbf7e90adf8777dedc64d35",
+    "bytes": 5992,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 1364,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 2808,
+        "ok": true
+      },
+      {
+        "name": "withdraw",
+        "compute_units": 1641,
+        "ok": true
+      },
+      {
+        "name": "close",
+        "compute_units": 1660,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "vault": {
+        "bytes": 50,
+        "minimumLamports": 458350
+      }
+    }
+  },
+  {
+    "peer": "pinocchio-r2",
+    "case": "counter",
+    "commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "args": [
+      "--program-id",
+      "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+      "--case",
+      "counter",
+      "--initialize-takes-bump",
+      "--initialize-data",
+      "00",
+      "--increment-data",
+      "01",
+      "--account-size",
+      "10",
+      "--account-discriminator",
+      "01",
+      "--bump-offset",
+      "1",
+      "--count-offset",
+      "2"
+    ],
+    "sourceSha256": "02bf3326fa7a10c338a7bf9592640dd0b1feb3e54795a88d675924c4b647bf44",
+    "lockSha256": "9dffb0bfddefdd1056eb26c7d1a38ae0615de52823a55fd21a501074fc429095",
+    "elfSha256": "8e79f19dcca3603bf235974c70d04e0412a11550b0f2b1c099d5b275fda93e5c",
+    "bytes": 3200,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 1459,
+        "ok": true
+      },
+      {
+        "name": "increment",
+        "compute_units": 1703,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "counter": {
+        "bytes": 10,
+        "minimumLamports": 355350
+      }
+    }
+  },
+  {
+    "peer": "pinocchio-r2",
+    "case": "checked-hello",
+    "commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "args": [
+      "--program-id",
+      "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+      "--case",
+      "hello",
+      "--hello-data",
+      "00",
+      "--expect-log",
+      "Hello, Solana!"
+    ],
+    "sourceSha256": "6d50925e0f99c279d5dfdbf7046deca63b61d2caba8cb4cada4112300787e701",
+    "lockSha256": "c3bc73c211daac7a280873ee840a833166b787b7fdf03433b77fe71f34554b89",
+    "elfSha256": "7fee5176544c927eb87775f013132839e7395b60f1be8efdcf6a29c2a08b0c46",
+    "bytes": 1008,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 120,
+        "ok": true
+      }
+    ],
+    "layouts": {}
+  },
+  {
+    "peer": "pinocchio-r2",
+    "case": "hello",
+    "commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "args": [
+      "--program-id",
+      "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+      "--case",
+      "hello",
+      "--hello-data",
+      "",
+      "--expect-log",
+      "Hello, Solana!"
+    ],
+    "sourceSha256": "69ffbbfe15a1d79e3972d87b966e60626704460cb1b41f83da7e1ac8d77ba2f0",
+    "lockSha256": "c3bc73c211daac7a280873ee840a833166b787b7fdf03433b77fe71f34554b89",
+    "elfSha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+    "bytes": 592,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 105,
+        "ok": true
+      }
+    ],
+    "layouts": {}
+  },
+  {
+    "peer": "Typhoon v0.3.0",
+    "case": "hello",
+    "commit": "f9bb2524a59717871ec3025afd9ebfc23a73b396",
+    "args": [
+      "--program-id",
+      "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS",
+      "--case",
+      "hello",
+      "--hello-data",
+      "00",
+      "--expect-log",
+      "Hello World"
+    ],
+    "sourceSha256": "edd0fb7995ff5ed151d2df64cb185a3ca903cac4800d753bded50a0f2d1cd2b3",
+    "lockSha256": "af831921e67d71a95ae5112f65788e94936beaf85fe557256cab6a3104f7fab7",
+    "elfSha256": "1eba8b97f25ea061c06bba20f70577a3f1f4786b955004d4e399db6fdcbf523c",
+    "bytes": 3064,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 138,
+        "ok": true
+      }
+    ],
+    "layouts": {}
+  },
+  {
+    "peer": "Typhoon main",
+    "case": "hello",
+    "commit": "9491aa7ae1b0bc67806769649f190616c6b561ea",
+    "args": [
+      "--program-id",
+      "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS",
+      "--case",
+      "hello",
+      "--hello-data",
+      "00",
+      "--expect-log",
+      "Hello World"
+    ],
+    "sourceSha256": "b336bd09f6e4ce1dc480316bdc011562b40b18fab665b75bb74d3fa52aaa0f4a",
+    "lockSha256": "4babf5e697554cf0514b79a130664f6335fa7a802d514776520253bc8417d836",
+    "elfSha256": "c851b4460d762a310c83fba7473dfd68ed3b4bf3d75d170433d3be5b33039984",
+    "bytes": 2864,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 131,
+        "ok": true
+      }
+    ],
+    "layouts": {}
+  },
+  {
+    "peer": "Anchor v2 anchor-next",
+    "case": "treasury",
+    "commit": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+    "args": [
+      "--program-id",
+      "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+      "--case",
+      "treasury",
+      "--ix",
+      "init_treasury=6998ad339e97310e",
+      "--ix",
+      "set_guardian=93f332799aa4321e",
+      "--ix",
+      "set_paused=5b3c7dc0b0e1a6da",
+      "--ix",
+      "deposit=f223c68952e1f2b6",
+      "--ix",
+      "add_member=0d747b827ec63922",
+      "--ix",
+      "update_member=2ee503c22f69d31c",
+      "--ix",
+      "remove_member=ab39e796a7801237",
+      "--ix",
+      "create_proposal=847444aed8a0c616",
+      "--ix",
+      "approve_proposal=886c665562720793",
+      "--ix",
+      "execute_proposal=ba3c74856c806f1c"
+    ],
+    "sourceSha256": "0b678a0063c2c5f5e56af9987a5413132ca1865f6b5d6c923d0217e607a704cd",
+    "lockSha256": "71ceefe637a094c56c47883edcdc9dea9d38786cd9371b356efb457128ce856e",
+    "elfSha256": "d0b93b821d001f4940d996fc28d818205c5cf568771bd2223ab5318525879c2e",
+    "bytes": 79016,
+    "instructions": [
+      {
+        "name": "init_treasury",
+        "compute_units": 1933,
+        "ok": true
+      },
+      {
+        "name": "set_guardian",
+        "compute_units": 612,
+        "ok": true
+      },
+      {
+        "name": "set_paused",
+        "compute_units": 147,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 2655,
+        "ok": true
+      },
+      {
+        "name": "add_member",
+        "compute_units": 3201,
+        "ok": true
+      },
+      {
+        "name": "update_member",
+        "compute_units": 1188,
+        "ok": true
+      },
+      {
+        "name": "create_proposal",
+        "compute_units": 3002,
+        "ok": true
+      },
+      {
+        "name": "approve_proposal",
+        "compute_units": 1306,
+        "ok": true
+      },
+      {
+        "name": "execute_proposal",
+        "compute_units": 1374,
+        "ok": true
+      },
+      {
+        "name": "remove_member",
+        "compute_units": 1224,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "treasury": {
+        "bytes": 96,
+        "minimumLamports": 576800
+      },
+      "member": {
+        "bytes": 96,
+        "minimumLamports": 576800
+      },
+      "proposal": {
+        "bytes": 160,
+        "minimumLamports": 741600
+      }
+    }
+  },
+  {
+    "peer": "Anchor v2 anchor-next",
+    "case": "vault",
+    "commit": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+    "args": [
+      "--program-id",
+      "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+      "--case",
+      "vault",
+      "--ix",
+      "initialize=afaf6d1f0d989bed",
+      "--ix",
+      "deposit=f223c68952e1f2b6",
+      "--ix",
+      "withdraw=b712469c946da122",
+      "--ix",
+      "close=62a5c9b16c41ce60"
+    ],
+    "sourceSha256": "19daf9e2b61c416992314ef0419d331db51eaff0f281b5c28f6b16958a2cc379",
+    "lockSha256": "f42bffbe5be46d29f595430038ad9a9da8fb9043b18f43320184cd0a3f682517",
+    "elfSha256": "9233dfe0523dcbb4e9ce3c4bb9cf936419d0e62a1298077feca86bedc7cdf6e8",
+    "bytes": 50080,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 2177,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 3085,
+        "ok": true
+      },
+      {
+        "name": "withdraw",
+        "compute_units": 588,
+        "ok": true
+      },
+      {
+        "name": "close",
+        "compute_units": 577,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "vault": {
+        "bytes": 64,
+        "minimumLamports": 494400
+      }
+    }
+  },
+  {
+    "peer": "Anchor v2 anchor-next",
+    "case": "counter",
+    "commit": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+    "args": [
+      "--program-id",
+      "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+      "--case",
+      "counter",
+      "--initialize-data",
+      "afaf6d1f0d989bed",
+      "--increment-data",
+      "0b12680968ae3b21",
+      "--account-size",
+      "24",
+      "--account-discriminator",
+      "6217cd9f0eca4f8b",
+      "--bump-offset",
+      "16",
+      "--count-offset",
+      "8"
+    ],
+    "sourceSha256": "8184a2982fbe26e1ab9a517683a3bfdebbf231e39d264bc4086a8d52c1ea6cd2",
+    "lockSha256": "13d01dbe7f90a5a87f1990045388f9bc93952c41b6f68ab48253d319704aa7b9",
+    "elfSha256": "3eb6751586efe3fa1e92ac92d25ac5ad11cdbf4103a15ce74eee1b7883875555",
+    "bytes": 8720,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 3554,
+        "ok": true
+      },
+      {
+        "name": "increment",
+        "compute_units": 640,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "counter": {
+        "bytes": 24,
+        "minimumLamports": 391400
+      }
+    }
+  },
+  {
+    "peer": "Anchor v2 anchor-next",
+    "case": "hello",
+    "commit": "f27abd70ad664a4ec2ce555cad939c465cc165c9",
+    "args": [
+      "--program-id",
+      "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+      "--case",
+      "hello",
+      "--hello-data",
+      "95763bdcc47fa1b3",
+      "--expect-log",
+      "Hello, Solana!"
+    ],
+    "sourceSha256": "4adc2f94c30738694f98417284de10f6721219466f8e671a0f1174b7afdee67b",
+    "lockSha256": "9732c9b267b62486a61088b44afcf5a5df6017241958adc7c6d638473b827ef2",
+    "elfSha256": "c3f26afc8922a5f699c5a9af7c58b9dc32870bf56b099f9f38ba90776b23069e",
+    "bytes": 2936,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 158,
+        "ok": true
+      }
+    ],
+    "layouts": {}
+  },
+  {
+    "peer": "Quasar master",
+    "case": "treasury",
+    "commit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "args": [
+      "--program-id",
+      "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+      "--case",
+      "treasury",
+      "--ix",
+      "init_treasury=00",
+      "--ix",
+      "set_guardian=01",
+      "--ix",
+      "set_paused=02",
+      "--ix",
+      "deposit=03",
+      "--ix",
+      "add_member=04",
+      "--ix",
+      "update_member=05",
+      "--ix",
+      "remove_member=06",
+      "--ix",
+      "create_proposal=07",
+      "--ix",
+      "approve_proposal=08",
+      "--ix",
+      "execute_proposal=09"
+    ],
+    "sourceSha256": "f218a656cdf9e643c8c60e6502e3919137308e1b53e581674b9cfa8c35eae75e",
+    "lockSha256": "c9bafa2040eaaa8a3e373a7c0eca55be38b0c81c6084daf648e50871eb8b2dbd",
+    "elfSha256": "a4a2d2d108e43d04c3a89c18e0a77d060e6e6733c40689adaacf0bbab31c11b9",
+    "bytes": 32400,
+    "instructions": [
+      {
+        "name": "init_treasury",
+        "compute_units": 1818,
+        "ok": true
+      },
+      {
+        "name": "set_guardian",
+        "compute_units": 255,
+        "ok": true
+      },
+      {
+        "name": "set_paused",
+        "compute_units": 64,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1238,
+        "ok": true
+      },
+      {
+        "name": "add_member",
+        "compute_units": 2849,
+        "ok": true
+      },
+      {
+        "name": "update_member",
+        "compute_units": 505,
+        "ok": true
+      },
+      {
+        "name": "create_proposal",
+        "compute_units": 2647,
+        "ok": true
+      },
+      {
+        "name": "approve_proposal",
+        "compute_units": 569,
+        "ok": true
+      },
+      {
+        "name": "execute_proposal",
+        "compute_units": 687,
+        "ok": true
+      },
+      {
+        "name": "remove_member",
+        "compute_units": 552,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "treasury": {
+        "bytes": 85,
+        "minimumLamports": 548475
+      },
+      "member": {
+        "bytes": 84,
+        "minimumLamports": 545900
+      },
+      "proposal": {
+        "bytes": 148,
+        "minimumLamports": 710700
+      }
+    }
+  },
+  {
+    "peer": "Quasar master",
+    "case": "vault",
+    "commit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "args": [
+      "--program-id",
+      "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+      "--case",
+      "vault",
+      "--ix",
+      "initialize=00",
+      "--ix",
+      "deposit=01",
+      "--ix",
+      "withdraw=02",
+      "--ix",
+      "close=03"
+    ],
+    "sourceSha256": "52b278aad26e9887d917791394b59079a7ed289bf3d7c40605750f172611c080",
+    "lockSha256": "4fd8a841ec1748e3bf24cc69f3551642fe370e95dbb969672ff7dc2d477fc9f5",
+    "elfSha256": "c58009754b9d082c9b666682ba5ed5ec113c29d8decc4fc910b4c5d501abe25a",
+    "bytes": 10768,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 2110,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1450,
+        "ok": true
+      },
+      {
+        "name": "withdraw",
+        "compute_units": 272,
+        "ok": true
+      },
+      {
+        "name": "close",
+        "compute_units": 273,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "vault": {
+        "bytes": 50,
+        "minimumLamports": 458350
+      }
+    }
+  },
+  {
+    "peer": "Quasar master",
+    "case": "counter",
+    "commit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "args": [
+      "--program-id",
+      "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+      "--case",
+      "counter",
+      "--initialize-data",
+      "00",
+      "--increment-data",
+      "01",
+      "--account-size",
+      "10",
+      "--account-discriminator",
+      "01",
+      "--bump-offset",
+      "1",
+      "--count-offset",
+      "2"
+    ],
+    "sourceSha256": "481f41b366eadf94c95d186cff96734a2a7a88caeec56b50dc7a4da96a6ee07d",
+    "lockSha256": "0da217646d57455c5155efb8dbab83feb44717208436fe9babdafa8ddacc255d",
+    "elfSha256": "e4e34c5f2b59042e557811152c8b82ab824a92978274a56e46da84ead7e87e5e",
+    "bytes": 7216,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 3515,
+        "ok": true
+      },
+      {
+        "name": "increment",
+        "compute_units": 330,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "counter": {
+        "bytes": 10,
+        "minimumLamports": 355350
+      }
+    }
+  },
+  {
+    "peer": "Quasar master",
+    "case": "hello",
+    "commit": "b0de7db4cd271654a2dcf78807dd865e98e0b339",
+    "args": [
+      "--program-id",
+      "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+      "--case",
+      "hello",
+      "--hello-data",
+      "00",
+      "--expect-log",
+      "Hello, Solana!"
+    ],
+    "sourceSha256": "fcd17abd25bdcc7e822b362e9cc3e9b6b6263d34e9ff135abab97119e14a0ffb",
+    "lockSha256": "59bdd0f17b67119aac427562fda7c62b9ee1384270dc8e46185702ee4cade45c",
+    "elfSha256": "ceef4a3e50107789c2cb933263e54b8781527e99d1892eb200cb4faa8d31a398",
+    "bytes": 1864,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 115,
+        "ok": true
+      }
+    ],
+    "layouts": {}
+  },
+  {
+    "peer": "anchor_v1",
+    "case": "treasury",
+    "commit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+    "args": [
+      "--program-id",
+      "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+      "--case",
+      "treasury",
+      "--ix",
+      "init_treasury=6998ad339e97310e",
+      "--ix",
+      "set_guardian=93f332799aa4321e",
+      "--ix",
+      "set_paused=5b3c7dc0b0e1a6da",
+      "--ix",
+      "deposit=f223c68952e1f2b6",
+      "--ix",
+      "add_member=0d747b827ec63922",
+      "--ix",
+      "update_member=2ee503c22f69d31c",
+      "--ix",
+      "remove_member=ab39e796a7801237",
+      "--ix",
+      "create_proposal=847444aed8a0c616",
+      "--ix",
+      "approve_proposal=886c665562720793",
+      "--ix",
+      "execute_proposal=ba3c74856c806f1c"
+    ],
+    "sourceSha256": "636133fbfcfc1156dd5200172b329a66cc546ae63bdeb67dacbc8f7627ebfbf3",
+    "lockSha256": "3c09a16b7d7a32ccd6271e66dfccc084cfaa9d2bb7eb185faae2158a4ab7a81e",
+    "elfSha256": "8475a8bd268f06f49fe1d1388ec21d1e79f2318f10c1b6304a80da9140a1fb6d",
+    "bytes": 219616,
+    "instructions": [
+      {
+        "name": "init_treasury",
+        "compute_units": 5525,
+        "ok": true
+      },
+      {
+        "name": "set_guardian",
+        "compute_units": 2601,
+        "ok": true
+      },
+      {
+        "name": "set_paused",
+        "compute_units": 994,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 2604,
+        "ok": true
+      },
+      {
+        "name": "add_member",
+        "compute_units": 10960,
+        "ok": true
+      },
+      {
+        "name": "update_member",
+        "compute_units": 4533,
+        "ok": true
+      },
+      {
+        "name": "create_proposal",
+        "compute_units": 10001,
+        "ok": true
+      },
+      {
+        "name": "approve_proposal",
+        "compute_units": 5018,
+        "ok": true
+      },
+      {
+        "name": "execute_proposal",
+        "compute_units": 5952,
+        "ok": true
+      },
+      {
+        "name": "remove_member",
+        "compute_units": 4790,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "treasury": {
+        "bytes": 92,
+        "minimumLamports": 566500
+      },
+      "member": {
+        "bytes": 91,
+        "minimumLamports": 563925
+      },
+      "proposal": {
+        "bytes": 155,
+        "minimumLamports": 728725
+      }
+    }
+  },
+  {
+    "peer": "anchor_v1",
+    "case": "vault",
+    "commit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+    "args": [
+      "--program-id",
+      "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+      "--case",
+      "vault",
+      "--ix",
+      "initialize=afaf6d1f0d989bed",
+      "--ix",
+      "deposit=f223c68952e1f2b6",
+      "--ix",
+      "withdraw=b712469c946da122",
+      "--ix",
+      "close=62a5c9b16c41ce60"
+    ],
+    "sourceSha256": "523d7bf17cbe0dcc7d029e3b2f202e5d94b2f9e2c40432b1cd2df27998f53ede",
+    "lockSha256": "707e27ddd0cf248d4dc7080596509b356a07e5ecd9c7f2b609a51bb8dad50217",
+    "elfSha256": "3d396962801e1ee3d48a98e3e80ac5742fbc81145841e970be7c00aee1c6eb4f",
+    "bytes": 147392,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 6690,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 4000,
+        "ok": true
+      },
+      {
+        "name": "withdraw",
+        "compute_units": 2420,
+        "ok": true
+      },
+      {
+        "name": "close",
+        "compute_units": 2229,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "vault": {
+        "bytes": 57,
+        "minimumLamports": 476375
+      }
+    }
+  },
+  {
+    "peer": "anchor_v1",
+    "case": "counter",
+    "commit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+    "args": [
+      "--program-id",
+      "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+      "--case",
+      "counter",
+      "--initialize-data",
+      "afaf6d1f0d989bed",
+      "--increment-data",
+      "0b12680968ae3b21",
+      "--account-size",
+      "17",
+      "--account-discriminator",
+      "6217cd9f0eca4f8b",
+      "--bump-offset",
+      "16",
+      "--count-offset",
+      "8"
+    ],
+    "sourceSha256": "06837a92adbc53ffcacda35f668046aa2a3f70b62b2cfe1b7d346f6a2b57ceec",
+    "lockSha256": "4f833ddb316e09d718df17d271fb22c6e5cb03194d3ebc797bbef55760eb758c",
+    "elfSha256": "19a658d193238aaa592fcd636f02073387b142a60761cb01388c0c1c8426a468",
+    "bytes": 131248,
+    "instructions": [
+      {
+        "name": "initialize",
+        "compute_units": 12609,
+        "ok": true
+      },
+      {
+        "name": "increment",
+        "compute_units": 2278,
+        "ok": true
+      }
+    ],
+    "layouts": {
+      "counter": {
+        "bytes": 17,
+        "minimumLamports": 373375
+      }
+    }
+  },
+  {
+    "peer": "anchor_v1",
+    "case": "hello",
+    "commit": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
+    "args": [
+      "--program-id",
+      "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+      "--case",
+      "hello",
+      "--hello-data",
+      "95763bdcc47fa1b3",
+      "--expect-log",
+      "Hello, Solana!"
+    ],
+    "sourceSha256": "ee83dfc5e30cf88b289ca35791f4e77637cc228e9a82c3c59b56d9987e1d7ceb",
+    "lockSha256": "05a3647dbe7f81b572b1c463663700f9d08b94a4ad77b24963d7745cd7a2e92b",
+    "elfSha256": "69d5f576b35fe69671fd96dacb4042f384831a2d80c61a0a11d033dc44a48b1e",
+    "bytes": 63728,
+    "instructions": [
+      {
+        "name": "hello",
+        "compute_units": 362,
+        "ok": true
+      }
+    ],
+    "layouts": {}
+  }
+]

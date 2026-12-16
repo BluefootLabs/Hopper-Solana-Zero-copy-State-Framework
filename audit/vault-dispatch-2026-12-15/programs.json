@@ -1,0 +1,155 @@
+{
+  "control": {
+    "programs": {
+      "bench/account-groups/program": {
+        "bytes": 18112,
+        "sha256": "0a665a5a9701e13040b4fdbcdb9ae32f0acfc01a4ea434588104ea8af552e7ff"
+      },
+      "examples/hopper-bounded-multisig": {
+        "bytes": 51616,
+        "sha256": "dd1e76fa049029dbe04d5e139faf5f06718efdf55dd044f0100b0575474cfbec"
+      },
+      "examples/hopper-vault": {
+        "bytes": 10160,
+        "sha256": "c7dafe7ad3d13f1e522ffb04cefc17b4e24ecc0f7cb6aa3f800705cc5ee7d25b"
+      },
+      "examples/hopper-cicada": {
+        "bytes": 131384,
+        "sha256": "59fe90112722fc83d916894043119400beee320b12eff27b568b81d4623004e1"
+      },
+      "examples/hopper-smoke": {
+        "bytes": 33472,
+        "sha256": "90b626b40807a80417b886f945f59c7811047247c423894c3c810c1fb8a86e2f"
+      }
+    },
+    "groupCases": 7,
+    "calls": [
+      "0 titles: in turn 111 CU, Rest 163 CU, by hand 106 CU",
+      "1 titles: in turn 218 CU, Rest 315 CU, by hand 216 CU",
+      "3 titles: in turn 462 CU, Rest 618 CU, by hand 440 CU",
+      "6 titles: in turn 861 CU, Rest 1104 CU, by hand 821 CU",
+      "three titles: in turn 462 CU, array 380 CU, Rest 618 CU, six fields 345 CU, by hand 440 CU"
+    ],
+    "cu": [
+      111,
+      163,
+      106,
+      218,
+      315,
+      216,
+      462,
+      618,
+      440,
+      861,
+      1104,
+      821,
+      462,
+      380,
+      618,
+      345,
+      440
+    ]
+  },
+  "inline-transfer": {
+    "programs": {
+      "bench/account-groups/program": {
+        "bytes": 18112,
+        "sha256": "0a665a5a9701e13040b4fdbcdb9ae32f0acfc01a4ea434588104ea8af552e7ff"
+      },
+      "examples/hopper-bounded-multisig": {
+        "bytes": 51840,
+        "sha256": "c33eb0328422d82e98d4d137462ee989b475573d59193dda239f82b064dcfcc6"
+      },
+      "examples/hopper-vault": {
+        "bytes": 10024,
+        "sha256": "6cfdd57636b979c2c6c7edf5a2956319f87dd8da24d278d3af8c6aa21795dbae"
+      },
+      "examples/hopper-cicada": {
+        "bytes": 131304,
+        "sha256": "2361725940f5c1e0c5c74c041ea6ea88493434afe14f16ffc4cadedc861bb26c"
+      },
+      "examples/hopper-smoke": {
+        "bytes": 33392,
+        "sha256": "c7b4fd7575b36f160963b620f33e5198142eac4038f27872a5d8c22790943873"
+      }
+    },
+    "groupCases": 7,
+    "calls": [
+      "0 titles: in turn 111 CU, Rest 163 CU, by hand 106 CU",
+      "1 titles: in turn 218 CU, Rest 315 CU, by hand 216 CU",
+      "3 titles: in turn 462 CU, Rest 618 CU, by hand 440 CU",
+      "6 titles: in turn 861 CU, Rest 1104 CU, by hand 821 CU",
+      "three titles: in turn 462 CU, array 380 CU, Rest 618 CU, six fields 345 CU, by hand 440 CU"
+    ],
+    "cu": [
+      111,
+      163,
+      106,
+      218,
+      315,
+      216,
+      462,
+      618,
+      440,
+      861,
+      1104,
+      821,
+      462,
+      380,
+      618,
+      345,
+      440
+    ]
+  },
+  "retained": {
+    "programs": {
+      "bench/account-groups/program": {
+        "bytes": 18112,
+        "sha256": "0a665a5a9701e13040b4fdbcdb9ae32f0acfc01a4ea434588104ea8af552e7ff"
+      },
+      "examples/hopper-bounded-multisig": {
+        "bytes": 51616,
+        "sha256": "dd1e76fa049029dbe04d5e139faf5f06718efdf55dd044f0100b0575474cfbec"
+      },
+      "examples/hopper-vault": {
+        "bytes": 10024,
+        "sha256": "6cfdd57636b979c2c6c7edf5a2956319f87dd8da24d278d3af8c6aa21795dbae"
+      },
+      "examples/hopper-cicada": {
+        "bytes": 131304,
+        "sha256": "2361725940f5c1e0c5c74c041ea6ea88493434afe14f16ffc4cadedc861bb26c"
+      },
+      "examples/hopper-smoke": {
+        "bytes": 33392,
+        "sha256": "c7b4fd7575b36f160963b620f33e5198142eac4038f27872a5d8c22790943873"
+      }
+    },
+    "groupCases": 7,
+    "calls": [
+      "0 titles: in turn 111 CU, Rest 163 CU, by hand 106 CU",
+      "1 titles: in turn 218 CU, Rest 315 CU, by hand 216 CU",
+      "3 titles: in turn 462 CU, Rest 618 CU, by hand 440 CU",
+      "6 titles: in turn 861 CU, Rest 1104 CU, by hand 821 CU",
+      "three titles: in turn 462 CU, array 380 CU, Rest 618 CU, six fields 345 CU, by hand 440 CU"
+    ],
+    "cu": [
+      111,
+      163,
+      106,
+      218,
+      315,
+      216,
+      462,
+      618,
+      440,
+      861,
+      1104,
+      821,
+      462,
+      380,
+      618,
+      345,
+      440
+    ]
+  }
+}

@@ -20,7 +20,8 @@ use hopper_cicada::{
 };
 use hopper_test::{HarnessResult, LiteSvmHarness};
 use solana_account::Account;
-use solana_instruction::{error::InstructionError, AccountMeta, Instruction};
+use solana_instruction::{AccountMeta, Instruction};
+use solana_instruction_error::InstructionError;
 use solana_pubkey::Pubkey;
 
 const CICADA_ELF: &str = "../../target/deploy/hopper_cicada";
@@ -144,7 +145,7 @@ fn harness(backend: RouteBackend) -> Option<(LiteSvmHarness, Pubkey, Pubkey, Pub
 }
 
 fn system_account() -> Account {
-    Account::new(0, 0, &Pubkey::default())
+    Account::empty(0, &Pubkey::default())
 }
 
 fn mint_account(
@@ -395,11 +396,11 @@ fn setup_open_intent_with_backend_and_native(
         loader_v3_deployment_accounts(&svm, &program_id, &owner);
 
     let mut bank = Bank::new();
-    bank.insert(owner, Account::new(50_000_000_000, 0, &Pubkey::default()));
-    bank.insert(executor, Account::new(5_000_000_000, 0, &Pubkey::default()));
+    bank.insert(owner, Account::empty(50_000_000_000, &Pubkey::default()));
+    bank.insert(executor, Account::empty(5_000_000_000, &Pubkey::default()));
     bank.insert(
         dust_authority,
-        Account::new(5_000_000_000, 0, &Pubkey::default()),
+        Account::empty(5_000_000_000, &Pubkey::default()),
     );
     bank.insert(config, system_account());
     bank.insert(shard, system_account());
@@ -868,7 +869,7 @@ fn compiled_initialize_refuses_non_upgrade_authority_first_caller() {
     let (config, _) = Pubkey::find_program_address(&[CONFIG_SEED], &program_id);
     let (program_data, program_account, program_data_account) =
         loader_v3_deployment_accounts(&svm, &program_id, &upgrade_authority);
-    let attacker_account = Account::new(50_000_000_000, 0, &Pubkey::default());
+    let attacker_account = Account::empty(50_000_000_000, &Pubkey::default());
     let empty_config = system_account();
     let system_program = LiteSvmHarness::system_program_account().1;
 
@@ -915,7 +916,7 @@ fn compiled_initialize_refuses_finalized_program_without_authority() {
         loader_v3_deployment_accounts(&svm, &program_id, &payer);
     program_data_account.data[12] = 0;
     program_data_account.data[13..45].fill(0);
-    let payer_account = Account::new(50_000_000_000, 0, &Pubkey::default());
+    let payer_account = Account::empty(50_000_000_000, &Pubkey::default());
     let empty_config = system_account();
     let system_program = LiteSvmHarness::system_program_account().1;
 

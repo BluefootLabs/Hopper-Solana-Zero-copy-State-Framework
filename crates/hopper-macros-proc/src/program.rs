@@ -1894,7 +1894,15 @@ pub(crate) fn expand_program(
                 } else {
                     TokenStream::new()
                 };
-                quote! { (#disc, #floor, #bound, #program_mod::#helper #wire) }
+                let owner_words = match (&h.binding, &h.remaining_accounts_max) {
+                    (ContextBinding::Typed { spec }, None)
+                        if handlers.len() > 1 && h.arg_types.is_empty() =>
+                    {
+                        quote! { ; <#spec>::__HOPPER_OWNER_WORDS }
+                    }
+                    _ => TokenStream::new(),
+                };
+                quote! { (#disc, #floor, #bound, #program_mod::#helper #wire #owner_words) }
             })
             .collect();
         if event_sink_live {
@@ -4838,7 +4846,7 @@ mod dispatch_table_tests {
             "tiny profile must use the count-exact entrypoint: {out}"
         );
         assert!(
-            out.contains("(0u8,<Deposit>::REQUIRED_ACCOUNT_COUNT,<Deposit>::ACCOUNT_ROOM,vault::__hopper_exact_typed)"),
+            out.contains("(0u8,<Deposit>::REQUIRED_ACCOUNT_COUNT,<Deposit>::ACCOUNT_ROOM,vault::__hopper_exact_typed;<Deposit>::__HOPPER_OWNER_WORDS)"),
             "typed arm carries the context bound: {out}"
         );
         assert!(

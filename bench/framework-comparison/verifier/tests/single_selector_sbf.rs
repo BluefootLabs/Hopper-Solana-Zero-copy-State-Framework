@@ -10,7 +10,7 @@ fn the_single_selector_accepts_trailing_data_and_preserves_refusal_order() {
     let elf = std::fs::read(std::env::var("HOPPER_HELLO_SBF").unwrap()).unwrap();
     let key = Pubkey::new_unique();
     let signer = AccountMeta::new_readonly(key, true);
-    let account = Account::new(1_000_000, 0, &Pubkey::default());
+    let account = Account::empty(1_000_000, &Pubkey::default());
     // On an empty instruction the overlapping load reaches the program ID.
     for first in [0, 1, 255] {
         let mut address = [first; 32];

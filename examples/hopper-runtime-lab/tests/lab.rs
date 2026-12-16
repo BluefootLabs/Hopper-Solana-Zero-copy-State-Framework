@@ -54,7 +54,10 @@ impl Lab {
     }
 
     fn heap(&mut self, bytes: u32) {
-        self.svm.mollusk_mut().compute_budget.heap_size = bytes;
+        let vm = self.svm.mollusk_mut();
+        let mut budget = *vm.compute_budget();
+        budget.heap_size = bytes;
+        vm.set_compute_budget(budget);
     }
 
     fn send(&mut self, data: Vec<u8>) -> Outcome {
@@ -67,7 +70,7 @@ impl Lab {
             ),
             &[(
                 self.caller,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
+                Account::empty(1_000_000_000, &Pubkey::default()),
             )],
         );
         Outcome {
@@ -208,8 +211,8 @@ fn slot_hashes(newest: u64, skip: impl Fn(u64) -> bool) -> (SlotHashes, Vec<u64>
         }
         slot -= 1;
     }
-    let entries: Vec<(u64, Hash)> = slots.iter().map(|s| (*s, hash_of(*s))).collect();
-    (SlotHashes::new(&entries), slots)
+    let entries = slots.iter().map(|s| (*s, hash_of(*s))).collect();
+    (entries, slots)
 }
 
 #[test]
@@ -219,7 +222,7 @@ fn slot_hashes_are_found_with_the_reads_the_design_promises() {
     };
     let newest = 300_000_000u64;
     let (sysvar, slots) = slot_hashes(newest, |slot| slot % 23 == 5);
-    lab.svm.mollusk_mut().sysvars.slot_hashes = sysvar;
+    lab.svm.mollusk_mut().sysvars_mut().slot_hashes = sysvar;
     let oldest = *slots.last().unwrap();
 
     let mut lookup = |tag: u8, value: u64| {

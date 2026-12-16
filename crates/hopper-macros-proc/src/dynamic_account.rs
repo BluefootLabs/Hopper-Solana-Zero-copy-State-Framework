@@ -183,7 +183,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             ));
         }
 
-        let (wire_ty, getter_ty, getter_expr, init_expr) = fixed_wire_type(&field.ty, &ident);
+        let (wire_ty, getter_ty, getter_expr, initializer) = fixed_wire_type(&field.ty, &ident);
         let attrs = field.attrs;
         let field_vis = field.vis;
         fixed_fields.push(quote! {
@@ -191,7 +191,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             #field_vis #ident: #wire_ty
         });
         fixed_new_params.push(quote! { #ident: #getter_ty });
-        fixed_new_inits.push(quote! { #ident: #init_expr });
+        fixed_new_inits.push(initializer);
         fixed_getters.push(quote! {
             #[inline(always)]
             #vis fn #ident(&self) -> #getter_ty {
@@ -1082,55 +1082,55 @@ fn fixed_wire_type(
             quote! { ::hopper::prelude::WireI16 },
             quote! { i16 },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireI16::new(#field) },
+            quote! { #field: ::hopper::prelude::WireI16::new(#field) },
         ),
         Some("i32") => (
             quote! { ::hopper::prelude::WireI32 },
             quote! { i32 },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireI32::new(#field) },
+            quote! { #field: ::hopper::prelude::WireI32::new(#field) },
         ),
         Some("i64") => (
             quote! { ::hopper::prelude::WireI64 },
             quote! { i64 },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireI64::new(#field) },
+            quote! { #field: ::hopper::prelude::WireI64::new(#field) },
         ),
         Some("i128") => (
             quote! { ::hopper::prelude::WireI128 },
             quote! { i128 },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireI128::new(#field) },
+            quote! { #field: ::hopper::prelude::WireI128::new(#field) },
         ),
         Some("u16") => (
             quote! { ::hopper::prelude::WireU16 },
             quote! { u16 },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireU16::new(#field) },
+            quote! { #field: ::hopper::prelude::WireU16::new(#field) },
         ),
         Some("u32") => (
             quote! { ::hopper::prelude::WireU32 },
             quote! { u32 },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireU32::new(#field) },
+            quote! { #field: ::hopper::prelude::WireU32::new(#field) },
         ),
         Some("u64") => (
             quote! { ::hopper::prelude::WireU64 },
             quote! { u64 },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireU64::new(#field) },
+            quote! { #field: ::hopper::prelude::WireU64::new(#field) },
         ),
         Some("u128") => (
             quote! { ::hopper::prelude::WireU128 },
             quote! { u128 },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireU128::new(#field) },
+            quote! { #field: ::hopper::prelude::WireU128::new(#field) },
         ),
         Some("bool") => (
             quote! { ::hopper::prelude::WireBool },
             quote! { bool },
             quote! { self.#field.get() },
-            quote! { ::hopper::prelude::WireBool::new(#field) },
+            quote! { #field: ::hopper::prelude::WireBool::new(#field) },
         ),
         _ => (
             quote! { #ty },

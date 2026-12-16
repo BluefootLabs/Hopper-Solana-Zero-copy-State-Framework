@@ -6,9 +6,7 @@
 # diagnostic formatting (line-number gutters, label wording), which changes
 # between releases. Pinning makes both gates deterministic.
 #
-# 1.96.0 is the stable release the audit/build was validated against; it is
-# the floor for the workspace (edition 2021). Bump deliberately and re-bless
-# the trybuild snapshots in the same change.
+# Agave 4.5 requires this host compiler. SBF builds use platform-tools.
 [toolchain]
-channel = "1.96.0"
+channel = "1.99.1"
 components = ["rustfmt", "clippy"]

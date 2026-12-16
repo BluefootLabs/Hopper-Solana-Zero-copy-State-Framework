@@ -53,7 +53,7 @@ fn update_instructions_cost() {
         eprintln!("SKIPPED: build {stem}.so first");
         return;
     };
-    let features = &svm.mollusk_mut().feature_set;
+    let features = &svm.mollusk_mut().feature_set();
     assert!(features.account_data_direct_mapping && features.virtual_address_space_adjustments);
     let authority = Pubkey::new_unique();
     let note = Pubkey::new_unique();
@@ -75,7 +75,7 @@ fn update_instructions_cost() {
         ),
         &[
             (authority, fixtures::wallet(1_000_000_000)),
-            (note, Account::new(0, 0, &system)),
+            (note, Account::empty(0, &system)),
             (system, system_account),
         ],
     );

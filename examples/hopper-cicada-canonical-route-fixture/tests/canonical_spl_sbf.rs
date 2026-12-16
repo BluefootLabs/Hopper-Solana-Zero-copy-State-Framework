@@ -115,7 +115,7 @@ impl RouteFixture {
             ),
             (
                 vault_authority,
-                Account::new(1_000_000, 0, &Pubkey::default()),
+                Account::empty(1_000_000, &Pubkey::default()),
             ),
             (
                 output_reserve,
@@ -131,7 +131,7 @@ impl RouteFixture {
             ),
             (
                 liquidity_authority,
-                Account::new(1_000_000, 0, &Pubkey::default()),
+                Account::empty(1_000_000, &Pubkey::default()),
             ),
             (token_program, mollusk_svm_programs_token::token::account()),
         ];

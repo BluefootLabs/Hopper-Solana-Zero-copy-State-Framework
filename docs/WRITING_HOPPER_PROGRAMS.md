@@ -10,6 +10,170 @@ Start with accounts, contexts, and instructions. Layout fingerprints, schema
 metadata, receipt hooks, and migration data are generated underneath the app
 surface and become explicit only when the program opts into systems mode.
 
+## Store a permission set in one byte
+
+Use a `u8` field when a role has up to seven permission bits and must
+survive being disabled. `PermissionByte::encode` requires a nonzero mask
+between 1 and 127. Bit 7 enables the set. Check your program’s allowed
+roles before encoding. Require a nonempty set of permissions when
+authorizing a specific action.
+
+```rust
+use hopper::prelude::*;
+
+fn may_sign(role: u8, active: u8) -> ProgramResult {
+    require!((1..=3).contains(&role), ProgramError::InvalidArgument);
+    let permissions = PermissionByte::encode(role, active != 0)?;
+    require!(PermissionByte::allows(permissions, 1), ProgramError::IncorrectAuthority);
+    Ok(())
+}
+```
+
+`flags` retrieves the stored mask even while disabled. `allows` requires
+an enabled set and all requested bits. Neither zero nor `0x80` grants a
+permission. For a client reading the byte, the mask is `value & 0x7f`
+and the set is enabled when `value > 0x80`.
+
+Changing two existing fields to this representation changes the layout
+fingerprint and following offsets. Validate the old owner, header and
+field values before migrating. Repack the two bytes, move all following
+fields including stored seeds and bump, and write the new header under
+the program's migration authority. Clients must decode the matching
+layout. The [treasury test](../audit/member-storage-2026-12-15/README.md)
+checks that each binary refuses the other layout at the same address.
+
+## Fixed account headers
+
+For small fixed layouts without a stored seed block, `tag9` stores a
+discriminator, version, epoch and eight-byte layout fingerprint in nine bytes.
+
+```rust
+#[account(tag9, discriminator = 1)]
+pub struct Counter {
+    #[bump]
+    pub bump: u8,
+    pub count: u64,
+}
+```
+
+Byte zero stores the discriminator in bits 0–2, the version in bits 3–5
+and the epoch in bits 6–7. The example writes `0x49` and also reads
+`0x09` for legacy epoch zero. The fingerprint occupies bytes 1–8. The bump
+is byte 9 and the count starts at byte 10. Use `Counter::INIT_SPACE`
+and the generated offsets. `Counter::DISC` is the logical discriminator.
+Use `Counter::LAYOUT_MANIFEST.initial_tag()` for the first byte at creation.
+
+Renaming a stored field can change the fingerprint even if the length,
+PDA and control byte stay fixed. The [compiled replay](../audit/layout-identity-2026-12-15/README.md)
+shows how `count` and `ticks` behave on the same PDA. Check layout IDs
+during upgrades and migrate existing data before binding the new type.
+
+Choose an explicit discriminator from 1 through 7 and a version from
+0 through 7. Discriminator 5 with version 3 would emit the reserved
+stored-seed tag `0x5d` and is rejected. The account must be nonempty,
+fixed, non-indexed and at schema epoch one. A bump field is allowed.
+The format has a separate fingerprint domain. Keep existing layouts
+until a migration has rewritten and verified their data.
+
+For a new fixed account with stored seeds, omit the discriminator.
+The reserved tag identifies exactly version one at schema epoch one.
+
+```rust
+#[account(tag9, seeds = [b"vault", authority: Address], any_bump)]
+pub struct Vault {
+    pub balance: u64,
+}
+```
+
+This layout uses 50 bytes. Byte zero must equal `0x5d`. Masking the epoch
+bit would also admit `0x1d`, which a compact account can carry. The layout
+ID at bytes 1–8 incorporates the version, epoch and seed recipe. The
+balance starts at 9, authority at 17 and bump at 49. Creation still
+signs for the same PDA. Existing `fixed_header` accounts use a different
+fingerprint and body offset. Keep that declaration until migration.
+Use `Vault::INIT_SPACE` and the generated offsets. The `any_bump` option
+allows any valid bump supplied at creation. Omit it for canonical creation.
+
+For other seeded versions use `fixed_header`. Through version 63 it stores
+the version and epoch in byte 1. Above 63, `fixed_header` selects `header11`, which stores the
+version and epoch in separate bytes. Declare `header11` or `header12` to pin
+the body offset to 11 or 12 across all versions. Decode the matching layout
+with `hopper_schema::decode_layout_header(data, &Vault::LAYOUT_MANIFEST)`.
+
+For a fixed indexed page at epoch one, use
+`#[hopper::state(disc = 98, fixed_header, indexed(field = balances, lanes = 4))]`.
+Indexed pages support this header through version 63 without declared
+stored seeds. Use `Book::index_address` to derive a page and
+`Book::LAYOUT_ID` to check its data. The page address uses
+`Book::INDEX_ADDRESS_ID`, which survives the change of header.
+[Build a ledger with this encoding](../examples/hopper-record-ledger/README.md#smaller-pages)
+
+Short headers require a nonempty fixed layout at schema epoch one with no
+independent flags. For dynamic state, epoch migrations or accounts
+that use flags, keep the standard 16-byte header. Hopper 0.6.0 and existing
+declarations use that format. Adding the attribute to an existing type changes
+its fingerprint and field offsets. Existing accounts require an explicit
+migration. [Sizes, rent and refusal checks](../audit/seeded-tag-2026-12-15/README.md)
+
+### Pair a number with an immutable value
+
+Use `seed_pair` when a final `u64` PDA seed and a second `u64` are known
+at creation and stay fixed. The account declaration names the second
+value. Leave both words out of the mutable struct.
+
+```rust
+#[account(tag9, seeds = [b"bid", market: Address, number: u64], seed_pair = price)]
+pub struct Bid {
+    pub filled: u8,
+}
+```
+
+In an accounts context with `#[instruction(price: u64, bump: u8)]`,
+a signer called `payer`, a typed `market` holding a `u64` field called
+`next_bid` and the System Program, declare the new account as follows.
+
+```rust
+#[account(
+    init, payer = payer,
+    seeds = [b"bid", market, market.next_bid],
+    seed_pair = price, bump = bump
+)]
+pub bid: StateMut<'info, Bid>,
+```
+
+The field expression copies the existing account's wire bytes through
+a checked borrow before creation. The source must be a required typed
+account available at bind. A field seed occupies 1–32 bytes. The paired
+seed must occupy eight. The signer takes all eight little-endian number
+bytes even if the number fits in two. `price` never signs. Later generated
+CPI signers use the saved number, so advancing `market.next_bid` is safe.
+
+| Stored words | Pair before the fixed seeds | Rust wire description |
+|---|---:|---|
+| Number ≤ 65,535 and price ≤ 4,294,967,295 | 6 bytes, u16 then u32 | `Bid::LAYOUT_MANIFEST` |
+| Either larger | 16 bytes, u64 then u64 | `BidWide::LAYOUT_MANIFEST` |
+
+The number and price use little-endian order. The fixed seed block
+follows the pair. Its offset advances by ten bytes in the wide form.
+The nonzero bump always occupies the last byte. Truncating and growing
+the account with zeros erases the bump and fails validation. Read the
+fixed block with `bid.seeds()?` and the two words with
+`let pair = bid.seed_pair()?;`. Both `pair.seed` and `pair.value` are
+`u64`. Both words stay outside the mutable overlay and tail. A paired
+account has no spare tail and cannot be resized through the typed API.
+
+Let `init` infer space. `Bid::LEN` is the short size and `BidWide::LEN`
+is the wide size. Export both manifests to clients, check owner and
+exact length, and match the complete fingerprint before decoding. A
+Rust reader can use `hopper::hopper_runtime::layout::read_seed_pair::<Bid>(&data)`
+after checking the owner. Derive the PDA using the number widened to
+eight bytes for either format.
+
+This is an opt-in wire change. Keep the old declaration for live accounts
+until an explicit migration verifies their original identity and seeds.
+A migration that copies only the fixed seed block cannot carry a pair.
+[Example and boundary tests](../audit/account-tail-2026-12-15/README.md)
+
 ## Framework Shape
 
 ```rust

@@ -1,0 +1,349 @@
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1487,15 +1487,17 @@
+ #[cold]
+ #[inline(never)]
+ pub fn entry_refusal(error: crate::ProgramError) -> u64 {
+-    match error {
++    use crate::error::CUSTOM_ZERO;
++    // Share the final subtraction. Negating in u32 puts nonzero custom
++    // codes below 2^32 and leaves Custom(0) at 2^32. Builtins wrap in u64.
++    let distance = match error {
+         crate::ProgramError::Custom(code) => {
+-            // Subtract in u32 and restore in u64. Only zero wraps to 2^32.
+-            // Keep this arm off the fall-through path for builtin errors.
+             crate::utils::hint::cold_path();
+-            u64::from(code.wrapping_sub(1)) + 1
+-        }
+-        builtin => builtin.into(),
+-    }
++            u64::from(code.wrapping_neg())
++        }
++        builtin => CUSTOM_ZERO.wrapping_sub(u64::from(builtin)),
++    };
++    CUSTOM_ZERO.wrapping_sub(distance)
+ }
+ 
+ /// The cold error conversion for a single-instruction, one-account dispatch.
+--- a/crates/hopper-runtime/src/error.rs
++++ b/crates/hopper-runtime/src/error.rs
+@@ -54,7 +54,7 @@
+ 
+ /// Map a builtin error index to its runtime u64 code.
+ const BUILTIN_BIT_SHIFT: usize = 32;
+-const CUSTOM_ZERO: u64 = 1_u64 << BUILTIN_BIT_SHIFT;
++pub(super) const CUSTOM_ZERO: u64 = 1_u64 << BUILTIN_BIT_SHIFT;
+ 
+ const BUILTIN_LOW_MASK: u64 = (1_u64 << BUILTIN_BIT_SHIFT) - 1;
+ 
+--- a/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs
+@@ -21,6 +21,9 @@
+ //!
+ //! `HOPPER_QUOTED_COUNTER_SBF` does the same for `counter/hopper-quoted`,
+ //! whose `initialize` is told the balance to create the account with.
++
++#[path = "support/layout_bits.rs"]
++mod layout_bits;
+ 
+ use mollusk_svm::program::keyed_account_for_system_program;
+ use mollusk_svm::program::loader_keys::LOADER_V3;
+@@ -271,7 +274,6 @@
+ 
+     // Discriminator, version, each byte of the layout fingerprint.
+     let end = HEADER.min(12);
+-    let fingerprint = end - 8..end;
+     if HEADER == 9 {
+         for tag in 0..=u8::MAX {
+             if tag == SEEDED_DISC {
+@@ -286,13 +288,14 @@
+             );
+         }
+     }
+-    for byte in (0..(end - 8).min(2)).chain(fingerprint) {
++    let controls = (0..(end - 8).min(2)).map(|byte| (byte, 1));
++    for (byte, mask) in controls.chain(layout_bits::mutations(HEADER)) {
+         let mut other_layout = account.clone();
+-        other_layout.data[byte] ^= 1;
++        other_layout.data[byte] ^= mask;
+         assert_eq!(
+             h.increment(authority, (address, other_layout)).raw_result,
+             Err(InstructionError::InvalidAccountData),
+-            "header byte {byte}"
++            "header byte {byte}, mask {mask:#04x}"
+         );
+     }
+ 
+--- a/bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs
+@@ -4,6 +4,9 @@
+ //! for its `vault` case, so the compute printed here reads next to pina's
+ //! published vault table. This suite also checks the vault's stored state
+ //! after every step and what the program refuses.
++#[path = "support/layout_bits.rs"]
++mod layout_bits;
++
+ use mollusk_svm::{
+     program::{keyed_account_for_system_program, loader_keys::LOADER_V3},
+     result::InstructionResult,
+@@ -392,13 +395,15 @@
+         InstructionError::IncorrectProgramId,
+         "foreign owner",
+     );
+-    let mut other_layout = held.clone();
+-    other_layout.data[4] ^= 1;
+-    refused_by_all(
+-        other_layout,
+-        InstructionError::InvalidAccountData,
+-        "another layout id",
+-    );
++    for (byte, mask) in layout_bits::mutations(HEADER) {
++        let mut other_layout = held.clone();
++        other_layout.data[byte] ^= mask;
++        refused_by_all(
++            other_layout,
++            InstructionError::InvalidAccountData,
++            &format!("layout byte {byte}, mask {mask:#04x}"),
++        );
++    }
+     let mut other_version = held.clone();
+     if HEADER == 9 {
+         other_version.data[0] ^= 0x40;
+--- a/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
+@@ -6,6 +6,9 @@
+ //! compute printed here reads next to pina's published treasury table.
+ //! This suite also checks the stored state after every step and what the
+ //! program refuses.
++#[path = "support/layout_bits.rs"]
++mod layout_bits;
++
+ use mollusk_svm::{
+     program::{keyed_account_for_system_program, loader_keys::LOADER_V3},
+     result::InstructionResult,
+@@ -771,13 +774,55 @@
+         InstructionError::IncorrectProgramId,
+         "foreign owner",
+     );
+-    let mut other_layout = flow.member_one.clone();
+-    other_layout.data[4] ^= 1;
+-    refused(
+-        other_layout,
+-        InstructionError::InvalidAccountData,
+-        "another layout id",
+-    );
++}
++
++#[test]
++#[ignore = "requires the compiled treasury fixture"]
++fn execution_checks_each_layout_before_writing() {
++    let t = Treasury::new();
++    let (flow, _) = run_to_approval(&t);
++    assert_eq!(execute(&t, &flow).raw_result, Ok(()));
++
++    let refused = |bad: Flow, what: &str| {
++        let result = execute(&t, &bad);
++        assert_eq!(
++            result.raw_result,
++            Err(InstructionError::InvalidAccountData),
++            "{what}"
++        );
++        assert_eq!(account(&result, &t.treasury.0), bad.treasury, "{what}");
++        assert_eq!(account(&result, &t.member_one.0), bad.member_one, "{what}");
++        assert_eq!(account(&result, &t.proposal.0), bad.proposal, "{what}");
++        for key in [MEMBER_ONE, RECIPIENT] {
++            assert_eq!(account(&result, &key), wallet(1_000_000), "{what}");
++        }
++    };
++    let layouts = [&flow.treasury, &flow.member_one, &flow.proposal];
++    for (index, name) in ["treasury", "member", "proposal"].iter().enumerate() {
++        let replace = |id: &[u8]| {
++            let mut bad = clone(&flow);
++            let target = [&mut bad.treasury, &mut bad.member_one, &mut bad.proposal];
++            target[index].data[..HEADER].copy_from_slice(id);
++            bad
++        };
++        for (byte, mask) in layout_bits::mutations(HEADER) {
++            let mut header = layouts[index].data[..HEADER].to_vec();
++            header[byte] ^= mask;
++            refused(
++                replace(&header),
++                &format!("{name} byte {byte}, mask {mask:#04x}"),
++            );
++        }
++        // An intact fingerprint from a second type owned by this same program.
++        let end = HEADER.min(12);
++        for (other, source) in layouts.iter().enumerate() {
++            if other != index {
++                let mut header = layouts[index].data[..HEADER].to_vec();
++                header[end - 8..end].copy_from_slice(&source.data[end - 8..end]);
++                refused(replace(&header), &format!("{name} with layout {other}"));
++            }
++        }
++    }
+ }
+ 
+ #[test]
+--- a/bench/framework-comparison/verifier/tests/counter_frame.rs
++++ b/bench/framework-comparison/verifier/tests/counter_frame.rs
+@@ -1,5 +1,8 @@
+ //! Compare creation, prefunding, updates and refusals across two counter builds.
+ //! Supply both sBPF images through the two environment variables below.
++#[path = "support/layout_bits.rs"]
++mod layout_bits;
++
+ use mollusk_svm::{
+     program::{keyed_account_for_system_program, loader_keys::LOADER_V3},
+     Mollusk,
+@@ -176,6 +179,21 @@
+     }
+     let next = check("update", &update, current, true);
+     assert_eq!(&next[1].1.data[COUNT_AT..], &1u64.to_le_bytes());
++    for (byte, mask) in layout_bits::mutations(HEADER) {
++        let mut changed = current.to_vec();
++        changed[1].1.data[byte] ^= mask;
++        let before = control.process_instruction(&update, &changed);
++        let after = candidate.process_instruction(&update, &changed);
++        assert_eq!(
++            after.raw_result,
++            Err(solana_instruction_error::InstructionError::InvalidAccountData),
++            "fingerprint byte {byte}, mask {mask:#04x}"
++        );
++        assert_eq!(before.raw_result, after.raw_result);
++        assert_eq!(before.resulting_accounts, changed);
++        assert_eq!(after.resulting_accounts, changed);
++        assert!(after.compute_units_consumed <= before.compute_units_consumed);
++    }
+     for offset in 0..=HEADER {
+         let mut changed = current.to_vec();
+         // Flags are mutable metadata. The low epoch byte must change
+--- /dev/null
++++ b/bench/framework-comparison/verifier/tests/layout_identity.rs
+@@ -0,0 +1,108 @@
++//! Replay equal-length layouts at the same address across two compiled images.
++use mollusk_svm::program::{keyed_account_for_system_program, loader_keys::LOADER_V3};
++use mollusk_svm::Mollusk;
++use solana_account::Account;
++use solana_instruction::{AccountMeta, Instruction};
++use solana_instruction_error::InstructionError;
++use solana_pubkey::Pubkey;
++
++const PROGRAM: Pubkey = Pubkey::from_str_const("GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS");
++const PAYER: Pubkey = Pubkey::new_from_array([1; 32]);
++const SYSTEM: Pubkey = Pubkey::new_from_array([0; 32]);
++
++fn load(variable: &str) -> Mollusk {
++    let elf = std::fs::read(std::env::var(variable).unwrap_or_else(|_| panic!("set {variable}")))
++        .unwrap();
++    let mut vm = Mollusk::default();
++    vm.add_program_with_loader_and_elf(&PROGRAM, &LOADER_V3, &elf);
++    vm
++}
++
++fn create(vm: &Mollusk, key: Pubkey, bump: u8) -> Account {
++    let ix = Instruction::new_with_bytes(
++        PROGRAM,
++        &[0, bump],
++        vec![
++            AccountMeta::new(PAYER, true),
++            AccountMeta::new(key, false),
++            AccountMeta::new_readonly(SYSTEM, false),
++        ],
++    );
++    let result = vm.process_instruction(
++        &ix,
++        &[
++            (PAYER, Account::empty(1_000_000_000, &SYSTEM)),
++            (key, Account::default()),
++            keyed_account_for_system_program(),
++        ],
++    );
++    assert_eq!(result.raw_result, Ok(()));
++    result.get_account(&key).unwrap().clone()
++}
++
++#[test]
++#[ignore = "needs two counter ELFs with distinct same-size layouts"]
++fn same_pda_and_tag_do_not_authorize_a_different_layout() {
++    let old = load("HOPPER_LAYOUT_OLD_SBF");
++    let new = load("HOPPER_LAYOUT_NEW_SBF");
++    let (key, bump) = Pubkey::find_program_address(&[b"counter", PAYER.as_ref()], &PROGRAM);
++    let ix = Instruction::new_with_bytes(
++        PROGRAM,
++        &[1],
++        vec![
++            AccountMeta::new_readonly(PAYER, true),
++            AccountMeta::new(key, false),
++        ],
++    );
++    let before = create(&old, key, bump);
++    let after = create(&new, key, bump);
++    assert_eq!(before.data.len(), 18);
++    assert_eq!(before.data[0], 0x49);
++    assert_eq!(before.data[9], bump);
++    assert_ne!(before.data[1..9], after.data[1..9]);
++    let erased = |a: &Account| {
++        let mut a = a.clone();
++        a.data.drain(1..9);
++        a
++    };
++    assert_eq!(erased(&before), erased(&after));
++    let id = |a: &Account| u64::from_le_bytes(a.data[1..9].try_into().unwrap());
++    // An XOR overlay would give these two different counts the same wire value.
++    let alias = id(&before) ^ id(&after);
++    assert_eq!(id(&before), id(&after) ^ alias);
++    for (vm, own, foreign) in [(&old, &before, &after), (&new, &after, &before)] {
++        for value in [0u64, 1, 1 << 63, u64::MAX - 1, u64::MAX, alias] {
++            for (original, valid) in [(own, true), (foreign, false)] {
++                let mut record = original.clone();
++                record.data[10..18].copy_from_slice(&value.to_le_bytes());
++                let accounts = [
++                    (PAYER, Account::empty(1_000_000_000, &SYSTEM)),
++                    (key, record.clone()),
++                ];
++                let result = vm.process_instruction(&ix, &accounts);
++                let expected = if !valid {
++                    Err(InstructionError::InvalidAccountData)
++                } else if value == u64::MAX {
++                    Err(InstructionError::ArithmeticOverflow)
++                } else {
++                    Ok(())
++                };
++                assert_eq!(result.raw_result, expected);
++                if valid && value != u64::MAX {
++                    record.data[10..18].copy_from_slice(&(value + 1).to_le_bytes());
++                }
++                assert_eq!(result.get_account(&key), Some(&record));
++                assert_eq!(result.get_account(&PAYER), Some(&accounts[0].1));
++                println!(
++                    "layout-case {}",
++                    serde_json::json!({
++                        "own":valid, "value":value.to_string(), "programId":PROGRAM.to_string(),
++                        "key":key.to_string(), "bump":bump, "tag":record.data[0],
++                        "expectedId":own.data[1..9], "actualId":original.data[1..9],
++                        "cu":result.compute_units_consumed, "result":format!("{:?}",result.raw_result),
++                    })
++                );
++            }
++        }
++    }
++}
+--- /dev/null
++++ b/bench/framework-comparison/verifier/tests/support/layout_bits.rs
+@@ -0,0 +1,5 @@
++/// Flags and the wide epoch sit outside the eight layout bytes.
++pub(super) fn mutations(header: usize) -> impl Iterator<Item = (usize, u8)> {
++    let end = header.min(12);
++    (end - 8..end).flat_map(|offset| (0..8).map(move |bit| (offset, 1u8 << bit)))
++}
+--- a/scripts/bench-framework-comparison.py
++++ b/scripts/bench-framework-comparison.py
+@@ -308,7 +308,7 @@
+ 
+ 
+ RESULTS_JSON = "bench/framework-comparison/results/results.json"
+-BASELINE = REPO / "audit/seeded-tag-2026-12-15"
++BASELINE = REPO / "audit/layout-identity-2026-12-15"
+ 
+ 
+ def v3_counter_table(results: dict) -> str:

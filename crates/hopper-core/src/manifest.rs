@@ -58,6 +58,14 @@ pub const ENTRY_FLAG_HEADERED: u32 = 1 << 1;
 pub const ENTRY_FLAG_DYNAMIC_TAIL: u32 = 1 << 2;
 /// Entry flag: this layout is deprecated (readable, not writable).
 pub const ENTRY_FLAG_DEPRECATED: u32 = 1 << 3;
+/// Fixed header with a 16-bit schema epoch at bytes 2..4.
+pub const ENTRY_FLAG_EPOCH16: u32 = 1 << 4;
+/// Fixed header with a one-byte schema epoch at byte two.
+pub const ENTRY_FLAG_EPOCH8: u32 = 1 << 5;
+/// Fixed header with the epoch in the high bits of byte one.
+pub const ENTRY_FLAG_PACKED_EPOCH: u32 = 1 << 6;
+/// A nine-byte header with all control fields in byte zero.
+pub const ENTRY_FLAG_TAG9: u32 = 1 << 7;
 
 // ══════════════════════════════════════════════════════════════════════
 //  Deterministic FNV-1a-64 hashing (feature-independent)
@@ -551,7 +559,13 @@ impl RegistryCompat {
 }
 
 /// The compact/headered shape bits that may never change in place.
-const ENTRY_SHAPE_FLAGS: u32 = ENTRY_FLAG_COMPACT | ENTRY_FLAG_HEADERED | ENTRY_FLAG_DYNAMIC_TAIL;
+const ENTRY_SHAPE_FLAGS: u32 = ENTRY_FLAG_COMPACT
+    | ENTRY_FLAG_HEADERED
+    | ENTRY_FLAG_DYNAMIC_TAIL
+    | ENTRY_FLAG_EPOCH16
+    | ENTRY_FLAG_EPOCH8
+    | ENTRY_FLAG_PACKED_EPOCH
+    | ENTRY_FLAG_TAG9;
 
 /// Classify the change from `old` to `new` for one account type.
 ///
@@ -823,6 +837,38 @@ impl AccountDescriptor {
             layout_id,
             flags: ENTRY_FLAG_HEADERED,
         }
+    }
+
+    /// Store the discriminator, version and epoch in byte zero.
+    pub const fn with_tag9(mut self) -> Self {
+        self.flags |= ENTRY_FLAG_TAG9;
+        self.body_offset = hopper_runtime::layout::TAG9_HEADER_LEN as u8;
+        self.min_size = self.body_offset as u32 + self.body_size;
+        self
+    }
+
+    /// Store version and epoch in one byte.
+    pub const fn with_packed_epoch(mut self) -> Self {
+        self.flags |= ENTRY_FLAG_PACKED_EPOCH;
+        self.body_offset = hopper_runtime::layout::PACKED_HEADER_LEN as u8;
+        self.min_size = self.body_offset as u32 + self.body_size;
+        self
+    }
+
+    /// Store a one-byte epoch before the eight-byte layout ID.
+    pub const fn with_epoch8(mut self) -> Self {
+        self.flags |= ENTRY_FLAG_EPOCH8;
+        self.body_offset = hopper_runtime::layout::EPOCH8_HEADER_LEN as u8;
+        self.min_size = self.body_offset as u32 + self.body_size;
+        self
+    }
+
+    /// Store the schema epoch in the fixed header's flag word.
+    pub const fn with_epoch16(mut self) -> Self {
+        self.flags |= ENTRY_FLAG_EPOCH16;
+        self.body_offset = hopper_runtime::layout::EPOCH16_HEADER_LEN as u8;
+        self.min_size = self.body_offset as u32 + self.body_size;
+        self
     }
 
     /// Mark this layout as carrying a variable-length tail. `min_size`
@@ -1604,7 +1650,15 @@ impl AccountExpectation {
         if (data.len() as u64) < self.min_size as u64 {
             return AccountCheck::TooSmall;
         }
-        if data.is_empty() || data[0] != self.disc {
+        if data.is_empty()
+            || (if self.flags & ENTRY_FLAG_TAG9 != 0
+                && self.disc != hopper_runtime::layout::SEEDED_DISC
+            {
+                data[0] & 7
+            } else {
+                data[0]
+            }) != self.disc
+        {
             return AccountCheck::WrongDiscriminator;
         }
         AccountCheck::Ok
@@ -1631,10 +1685,50 @@ impl AccountExpectation {
                     return AccountCheck::FingerprintMismatch;
                 }
                 if self.flags & ENTRY_FLAG_HEADERED != 0 {
-                    if data.len() < crate::account::HEADER_LEN {
+                    if self.flags & ENTRY_FLAG_TAG9 != 0 {
+                        if data.len() < hopper_runtime::layout::TAG9_HEADER_LEN {
+                            return AccountCheck::TooSmall;
+                        }
+                        return if self.version < 8
+                            && hopper_runtime::layout::check_tag9(
+                                data,
+                                self.disc,
+                                self.version as u8,
+                                &self.layout_id,
+                                1,
+                            )
+                            .is_ok()
+                        {
+                            AccountCheck::Ok
+                        } else {
+                            AccountCheck::FingerprintMismatch
+                        };
+                    }
+                    let short = self.flags & ENTRY_FLAG_EPOCH8 != 0;
+                    let packed = self.flags & ENTRY_FLAG_PACKED_EPOCH != 0;
+                    let header_len = if packed {
+                        hopper_runtime::layout::PACKED_HEADER_LEN
+                    } else if short {
+                        hopper_runtime::layout::EPOCH8_HEADER_LEN
+                    } else if self.flags & ENTRY_FLAG_EPOCH16 != 0 {
+                        hopper_runtime::layout::EPOCH16_HEADER_LEN
+                    } else {
+                        crate::account::HEADER_LEN
+                    };
+                    if data.len() < header_len {
                         return AccountCheck::TooSmall;
                     }
-                    if u16::from(data[1]) != self.version || data[4..12] != self.layout_id {
+                    let offset = if packed {
+                        2
+                    } else if short {
+                        3
+                    } else {
+                        4
+                    };
+                    let version = if packed { data[1] & 0x3f } else { data[1] };
+                    if u16::from(version) != self.version
+                        || data[offset..offset + 8] != self.layout_id
+                    {
                         return AccountCheck::FingerprintMismatch;
                     }
                 } else if self.flags & ENTRY_FLAG_COMPACT != 0

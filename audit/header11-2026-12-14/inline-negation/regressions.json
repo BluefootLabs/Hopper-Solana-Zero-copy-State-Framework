@@ -1,0 +1,14 @@
+{
+  "binary": "counter_hopper_substrate.so",
+  "sha256": "2be16a2192ab8d9846c34a7d724bb240b500f6bd48178ed5c84c569b54db341e",
+  "failures": {
+    "bytes": {
+      "control": 4680,
+      "trial": 4768
+    },
+    "initialize": {
+      "control": 1469,
+      "trial": 1472
+    }
+  }
+}

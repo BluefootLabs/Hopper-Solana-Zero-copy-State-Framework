@@ -39,6 +39,27 @@ The builder includes each writable page at its first occurrence. With the four-l
 
 The application selects its layout before deployment. This crate defaults to four lanes. The `linear` Cargo feature selects one. Pass the same feature set to the sBPF build and manifest export. Changing an existing deployment's placement requires moving its data.
 
+## Smaller pages
+
+The default build keeps the 16-byte header. Enable `packed-pages` to
+combine `fixed_header` and `indexed` on the same Rust declaration.
+Each page still holds 16 full-width balances. The header occupies 10 bytes,
+so a page needs 138 bytes and 684,950 lamports at the measured rate.
+
+```sh
+cargo build-sbf --arch v3 --manifest-path examples/hopper-record-ledger/Cargo.toml -- --locked --features packed-pages
+hopper compile --emit manifest --package hopper-record-ledger --features packed-pages --out book.json
+hopper compile --emit ts book.json --out-dir generated/book
+```
+
+Add `linear` to both feature lists to use a single lane. The page PDAs
+and bumps match the ordinary build with the same placement. The packed
+fingerprint starts at byte 2 and the first balance at byte 10. Existing
+accounts require an explicit migration at those addresses. Regenerate the
+SDK with the matching manifest. The devnet replay in this example uses
+the original 144-byte pages.
+[Page and rent measurements](../../audit/account-domain-2026-12-15/README.md)
+
 ## Fit a ledger layout to its transactions
 
 Suppose two settlements can run at the same time. One uses balances 0, 1 and 2. The other uses 4, 5 and 6. We can afford two pages. Keeping all six balances on one page forces both transactions to write the same account. Alternating even and odd IDs across two pages makes both transactions write *both* accounts.

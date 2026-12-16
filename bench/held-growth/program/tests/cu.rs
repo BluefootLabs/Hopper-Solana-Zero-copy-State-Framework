@@ -36,7 +36,7 @@ fn artifact() -> (String, bool) {
 /// stores the threshold as the eight bytes of an `f64`, and so does this.
 #[allow(deprecated)]
 fn store_rent(svm: &mut LiteSvmHarness, rate: u64, threshold: f64) {
-    let rent = &mut svm.mollusk_mut().sysvars.rent;
+    let rent = &mut svm.mollusk_mut().sysvars_mut().rent;
     rent.lamports_per_byte = rate;
     rent.exemption_threshold = threshold.to_le_bytes();
 }
@@ -94,7 +94,7 @@ impl Rig {
     }
 
     fn rent(&mut self, len: usize) -> u64 {
-        self.svm.mollusk_mut().sysvars.rent.minimum_balance(len)
+        self.svm.mollusk_mut().rent().minimum_balance(len)
     }
 
     fn len(&self) -> usize {
@@ -123,9 +123,11 @@ impl Rig {
     fn marks(&self) -> Vec<u64> {
         let data = &self.accounts[1].1.data;
         data[Tally::LEN..]
-            .chunks_exact(MARK)
+            .as_chunks::<MARK>()
+            .0
+            .iter()
             .take(self.count() as usize)
-            .map(|mark| u64::from_le_bytes(mark.try_into().unwrap()))
+            .map(|mark| u64::from_le_bytes(*mark))
             .collect()
     }
 
@@ -339,7 +341,7 @@ fn a_threshold_no_cluster_stores_moves_no_rent() {
     let id = rig.id;
     rig.run(&ix::reserve(&id, rig.reserve_keys(), 8));
     rig.run(&ix::mark(&id, rig.mark_keys(), 9));
-    let rate = rig.svm.mollusk_mut().sysvars.rent.lamports_per_byte;
+    let rate = rig.svm.mollusk_mut().rent().lamports_per_byte;
     store_rent(&mut rig.svm, rate, 3.0);
 
     rig.refuse(

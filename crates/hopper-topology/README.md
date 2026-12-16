@@ -88,6 +88,11 @@ fail instead of silently changing the analysis.
 
 ## Choose a layout for once-only operations
 
+For an indexed page with a ten-byte header, use the manifest exported
+by the matching Hopper build. The router checks the index's `addressId`
+against the layout fingerprint before deriving page addresses. Missing
+or inconsistent IDs fail routing. Ordinary page manifests are unchanged.
+
 For an ordinary indexed array, run `hopper-topology index-route manifest.json Inventory <program> <namespace> <id>`. The command reads the layout ID, slot count and lane count from the manifest and returns the canonical page PDA, bump, page number and record slot. [Inventory program and CLI example](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md)
 
 When an instruction can choose between known IDs during execution, resolve all its possible pages before signing. Pass the maximum page count followed by one or more decimal `u64` IDs.

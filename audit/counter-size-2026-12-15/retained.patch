@@ -1,0 +1,245 @@
+--- a/crates/hopper-runtime/src/rent.rs
++++ b/crates/hopper-runtime/src/rent.rs
+@@ -98,6 +98,53 @@
+     }
+ }
+ 
++/// One rent read for an account created with a PDA signature. Keep the
++/// fallback and the prefunded balance in the same frame as the CPI.
++#[doc(hidden)]
++#[inline(always)]
++pub fn minimum_balance_once_signed(data_len: usize) -> Result<u64, ProgramError> {
++    #[cfg(target_os = "solana")]
++    {
++        let rent = hopper_native::sysvar::get_rent()?;
++        let product = ACCOUNT_STORAGE_OVERHEAD
++            .saturating_add(data_len as u64)
++            .wrapping_mul(rent.lamports_per_byte_year);
++        Ok(scale_once(product, rent.exemption_threshold.to_bits()))
++    }
++    #[cfg(not(target_os = "solana"))]
++    {
++        minimum_balance_once(data_len)
++    }
++}
++
++#[cfg(any(target_os = "solana", test, kani))]
++#[inline(always)]
++fn scale_once(product: u64, bits: u64) -> u64 {
++    if bits == THRESHOLD_ONE_BITS {
++        return product;
++    }
++    crate::utils::hint::cold_path();
++    // Rotating the top bit into bit zero keeps the overflow check on
++    // the doubled value. An exact double is always even.
++    let doubled = product.rotate_left(1);
++    if bits > THRESHOLD_TWO_BITS || doubled & 1 != 0 {
++        u64::MAX
++    } else {
++        doubled
++    }
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn local_rent_scale_matches_native() {
++    let product: u64 = kani::any();
++    let bits: u64 = kani::any();
++    assert_eq!(
++        scale_once(product, bits),
++        hopper_native::sysvar::scale_by_exemption_threshold(product, bits)
++    );
++}
++
+ /// Bit patterns of the two thresholds a cluster has stored, the ones
+ /// `hopper_native::sysvar::scale_by_exemption_threshold` matches: `1.0`,
+ /// which every public cluster stores today, and the launch-era `2.0`.
+@@ -376,6 +423,26 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++
++    #[test]
++    fn single_rent_read_matches_every_threshold_boundary() {
++        for bits in [
++            0,
++            THRESHOLD_ONE_BITS - 1,
++            THRESHOLD_ONE_BITS,
++            THRESHOLD_ONE_BITS + 1,
++            THRESHOLD_TWO_BITS,
++            THRESHOLD_TWO_BITS + 1,
++            u64::MAX,
++        ] {
++            for product in [0, 1, u64::MAX / 2, 1 << 63, u64::MAX] {
++                assert_eq!(
++                    scale_once(product, bits),
++                    hopper_native::sysvar::scale_by_exemption_threshold(product, bits)
++                );
++            }
++        }
++    }
+ 
+     #[test]
+     fn prefunding_preserves_every_lamport_above_the_target() {
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -5189,6 +5189,16 @@
+                             }
+                         }
+                     }
++                }
++                None if rent_uses == 1
++                    && !nests_a_context
++                    && matches!(
++                        classify_wrapper(&cf.ty),
++                        Some(WrapperKind::InitAccount { .. })
++                    )
++                    && cf.attr.seeds.is_some() =>
++                {
++                    quote! { ::hopper::__runtime::rent::minimum_balance_once_signed }
+                 }
+                 None => read_rent.clone(),
+             };
+@@ -16932,6 +16942,40 @@
+         );
+     }
+ 
++    #[test]
++    fn unsigned_creation_and_shared_rent_keep_their_readers() {
++        let plain = expanded(quote! {
++            #[derive(Accounts)]
++            pub struct Open<'info> {
++                #[account(mut)]
++                pub payer: Signer<'info>,
++                #[account(init, payer = payer)]
++                pub tally: InitAccount<'info, Tally>,
++                pub system_program: Program<'info, System>,
++            }
++        });
++        let open = function(&plain, "__hopper_init_tally");
++        assert!(open.contains("rent :: minimum_balance_once"), "{open}");
++        assert!(!open.contains("minimum_balance_once_signed"), "{open}");
++
++        let pair = expanded(quote! {
++            #[derive(Accounts)]
++            pub struct OpenPair<'info> {
++                #[account(mut)]
++                pub payer: Signer<'info>,
++                #[account(init, payer = payer, seeds = [b"left"], bump)]
++                pub left: InitAccount<'info, Tally>,
++                #[account(init, payer = payer, seeds = [b"right"], bump)]
++                pub right: InitAccount<'info, Tally>,
++                pub system_program: Program<'info, System>,
++            }
++        });
++        for name in ["__hopper_init_left", "__hopper_init_right"] {
++            let body = function(&pair, name);
++            assert!(body.contains("rent :: minimum_balance_live"), "{body}");
++        }
++    }
++
+     /// `init` writes each variable seed it signs the creation with, at its
+     /// position in the layout's seeds.
+     #[test]
+@@ -16970,7 +17014,7 @@
+             "`seeds::stored` creates seeded: {init}"
+         );
+         assert!(
+-            init.contains("rent = :: hopper :: __runtime :: rent :: minimum_balance_once"),
++            init.contains("rent = :: hopper :: __runtime :: rent :: minimum_balance_once_signed"),
+             "one account created, one uncached rent read: {init}"
+         );
+         // The bump is the caller's, so it is checked to be the canonical
+--- a/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs
+@@ -562,3 +562,90 @@
+         "{message}"
+     );
+ }
++
++/// Replay the stored-authority benchmark, including a valid noncanonical
++/// address. A quoted balance and a canonical bump use different init code.
++#[test]
++#[ignore = "requires HOPPER_ANY_CONTROL_SBF and HOPPER_ANY_COUNTER_SBF"]
++fn stored_authority_with_live_rent_matches_the_previous_build() {
++    let mut old = Harness::new("HOPPER_ANY_CONTROL_SBF");
++    let mut new = Harness::new("HOPPER_ANY_COUNTER_SBF");
++    let authority = Pubkey::new_from_array([1; 32]);
++    let (canonical, high) = old.counter_of(&authority);
++    let (other, lower) = (1..high)
++        .rev()
++        .find_map(|bump| {
++            Pubkey::create_program_address(&[SEED, authority.as_ref(), &[bump]], &old.program)
++                .ok()
++                .map(|key| (key, bump))
++        })
++        .unwrap();
++    let compare = |label: &str, before: InstructionResult, after: InstructionResult| {
++        assert_eq!(before.raw_result, after.raw_result, "{label}");
++        assert_eq!(
++            before.resulting_accounts, after.resulting_accounts,
++            "{label}"
++        );
++        assert!(
++            after.compute_units_consumed <= before.compute_units_consumed,
++            "{label}"
++        );
++        println!(
++            "any-bump {}",
++            serde_json::json!({
++                "case": label, "result": format!("{:?}", after.raw_result),
++                "controlCu": before.compute_units_consumed, "candidateCu": after.compute_units_consumed,
++            })
++        );
++        after
++    };
++    for rate in [2_575, 6_960] {
++        old.mollusk.sysvars_mut().rent.lamports_per_byte = rate;
++        new.mollusk.sysvars_mut().rent.lamports_per_byte = rate;
++        let required = new.rent();
++        for (key, bump) in [(canonical, high), (other, lower)] {
++            for balance in [0, 1, required - 1, required, required + 1, 1 << 32] {
++                let label = format!("rate {rate}, bump {bump}, balance {balance}");
++                let create = |h: &Harness| {
++                    h.initialize(
++                        authority,
++                        (key, Account::empty(balance, &Pubkey::default())),
++                        false,
++                        &[0, bump],
++                    )
++                };
++                let result = compare(&label, create(&old), create(&new));
++                assert_eq!(result.raw_result, Ok(()));
++                let account = result.get_account(&key).unwrap();
++                assert_eq!(account.owner, new.program);
++                assert_eq!(account.lamports, required.max(balance));
++                assert_eq!(
++                    wallet().lamports - result.get_account(&authority).unwrap().lamports,
++                    required.saturating_sub(balance)
++                );
++                assert_eq!(account.data.len(), COUNTER_LEN);
++                assert_eq!(&account.data[AUTHORITY_AT..BUMP_AT], authority.as_ref());
++                assert_eq!(account.data[BUMP_AT], bump);
++                assert_eq!(count(account), 0);
++                if balance != 0 {
++                    continue;
++                }
++                let increment = |h: &Harness| h.increment(authority, (key, account.clone()));
++                let next = compare(&format!("{label} update"), increment(&old), increment(&new));
++                assert_eq!(next.raw_result, Ok(()));
++                let mut expected = account.clone();
++                expected.data[COUNT_AT] = 1;
++                assert_eq!(next.get_account(&key), Some(&expected));
++                let wrong = Pubkey::new_from_array([2; 32]);
++                let invalid = |h: &Harness| h.increment(wrong, (key, account.clone()));
++                let denied = compare(
++                    &format!("{label} other signer"),
++                    invalid(&old),
++                    invalid(&new),
++                );
++                assert_eq!(denied.raw_result, Err(InstructionError::InvalidSeeds));
++                assert_eq!(denied.get_account(&key), Some(account));
++            }
++        }
++    }
++}

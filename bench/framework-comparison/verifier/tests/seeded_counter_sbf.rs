@@ -22,21 +22,35 @@
 //! `HOPPER_QUOTED_COUNTER_SBF` does the same for `counter/hopper-quoted`,
 //! whose `initialize` is told the balance to create the account with.
 
+#[path = "support/layout_bits.rs"]
+mod layout_bits;
+
 use mollusk_svm::program::keyed_account_for_system_program;
 use mollusk_svm::program::loader_keys::LOADER_V3;
 use mollusk_svm::result::InstructionResult;
 use mollusk_svm::Mollusk;
 use solana_account::Account;
-use solana_instruction::error::InstructionError;
 use solana_instruction::{AccountMeta, Instruction};
+use solana_instruction_error::InstructionError;
 use solana_pubkey::Pubkey;
 
 const SEED: &[u8] = b"counter";
 /// Header, count, then the stored seeds: authority and bump.
-const COUNTER_LEN: usize = 16 + 8 + 32 + 1;
-const COUNT_AT: usize = 16;
-const AUTHORITY_AT: usize = 24;
-const BUMP_AT: usize = 56;
+const HEADER: usize = if cfg!(feature = "wide-header") {
+    16
+} else if cfg!(feature = "header12") {
+    12
+} else if cfg!(feature = "header11") {
+    11
+} else if cfg!(feature = "header10") {
+    10
+} else {
+    9
+};
+const COUNTER_LEN: usize = HEADER + 8 + 32 + 1;
+const COUNT_AT: usize = HEADER;
+const AUTHORITY_AT: usize = HEADER + 8;
+const BUMP_AT: usize = HEADER + 40;
 /// The discriminator every layout that declares its seeds carries.
 const SEEDED_DISC: u8 = 0x5D;
 
@@ -52,6 +66,7 @@ impl Harness {
         let elf = std::fs::read(&path).unwrap_or_else(|error| panic!("read {path}: {error}"));
         let program = Pubkey::new_from_array([0xc7; 32]);
         let mut mollusk = Mollusk::default();
+        mollusk.sysvars_mut().rent.lamports_per_byte = 2_575;
         mollusk.add_program_with_loader_and_elf(&program, &LOADER_V3, &elf);
         Self { mollusk, program }
     }
@@ -61,7 +76,7 @@ impl Harness {
     }
 
     fn rent(&self) -> u64 {
-        self.mollusk.sysvars.rent.minimum_balance(COUNTER_LEN)
+        self.mollusk.rent().minimum_balance(COUNTER_LEN)
     }
 
     fn initialize(
@@ -241,14 +256,46 @@ fn the_same_bytes_elsewhere_are_not_a_counter() {
         .raw_result
         .is_err());
 
+    for byte in match HEADER {
+        16 => 12..16,
+        12 => 2..4,
+        11 => 2..3,
+        10 => 1..2,
+        _ => 0..1,
+    } {
+        let mut invalid_epoch = account.clone();
+        invalid_epoch.data[byte] ^= if HEADER <= 10 { 0x80 } else { 2 };
+        assert_eq!(
+            h.increment(authority, (address, invalid_epoch)).raw_result,
+            Err(InstructionError::InvalidAccountData),
+            "schema epoch byte {byte}"
+        );
+    }
+
     // Discriminator, version, each byte of the layout fingerprint.
-    for byte in [0, 1, 4, 5, 6, 7, 8, 9, 10, 11] {
+    let end = HEADER.min(12);
+    if HEADER == 9 {
+        for tag in 0..=u8::MAX {
+            if tag == SEEDED_DISC {
+                continue;
+            }
+            let mut other = account.clone();
+            other.data[0] = tag;
+            assert_eq!(
+                h.increment(authority, (address, other)).raw_result,
+                Err(InstructionError::InvalidAccountData),
+                "tag {tag:#04x}"
+            );
+        }
+    }
+    let controls = (0..(end - 8).min(2)).map(|byte| (byte, 1));
+    for (byte, mask) in controls.chain(layout_bits::mutations(HEADER)) {
         let mut other_layout = account.clone();
-        other_layout.data[byte] ^= 1;
+        other_layout.data[byte] ^= mask;
         assert_eq!(
             h.increment(authority, (address, other_layout)).raw_result,
             Err(InstructionError::InvalidAccountData),
-            "header byte {byte}"
+            "header byte {byte}, mask {mask:#04x}"
         );
     }
 
@@ -492,16 +539,6 @@ fn a_quoted_balance_funds_the_account_and_no_sysvar_is_read() {
         result.compute_units_consumed
     );
 
-    // The account holds exactly what it was told to. The runtime refuses a
-    // transaction that leaves a new account below rent exemption; one
-    // Mollusk instruction is not a transaction, so the balance is what this
-    // test can show.
-    let mut low = vec![0, bump];
-    low.extend_from_slice(&(rent - 1).to_le_bytes());
-    let result = h.initialize(authority, (address, Account::default()), false, &low);
-    assert_eq!(result.raw_result, Ok(()));
-    assert_eq!(result.get_account(&address).unwrap().lamports, rent - 1);
-
     let increment = h.increment(authority, (address, account.clone()));
     assert_eq!(increment.raw_result, Ok(()));
 
@@ -516,4 +553,118 @@ fn a_quoted_balance_funds_the_account_and_no_sysvar_is_read() {
         result.raw_result,
         Err(InstructionError::AccountNotRentExempt)
     );
+}
+
+#[test]
+#[ignore = "requires compiled HOPPER_QUOTED_COUNTER_SBF fixture"]
+fn a_quote_one_lamport_short_fails_the_runtime_rent_check() {
+    let h = Harness::new("HOPPER_QUOTED_COUNTER_SBF");
+    let authority = Pubkey::new_from_array([1; 32]);
+    let (address, bump) = h.counter_of(&authority);
+    let low = h.rent() - 1;
+    let mut data = vec![0, bump];
+    data.extend_from_slice(&low.to_le_bytes());
+
+    // Mollusk checks transaction rent after the instruction returns.
+    let failure = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        h.initialize(authority, (address, Account::default()), false, &data);
+    }))
+    .expect_err("the runtime accepted a new underfunded account");
+    let message = failure.downcast_ref::<String>().expect("rent diagnostic");
+    assert!(message.contains("CHECK FAILED: rent"), "{message}");
+    assert!(
+        message.contains(&format!("Account {address} ")),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!("lamports: {low}, data_len: {COUNTER_LEN}")),
+        "{message}"
+    );
+}
+
+/// Replay the stored-authority benchmark, including a valid noncanonical
+/// address. A quoted balance and a canonical bump use different init code.
+#[test]
+#[ignore = "requires HOPPER_ANY_CONTROL_SBF and HOPPER_ANY_COUNTER_SBF"]
+fn stored_authority_with_live_rent_matches_the_previous_build() {
+    let mut old = Harness::new("HOPPER_ANY_CONTROL_SBF");
+    let mut new = Harness::new("HOPPER_ANY_COUNTER_SBF");
+    let authority = Pubkey::new_from_array([1; 32]);
+    let (canonical, high) = old.counter_of(&authority);
+    let (other, lower) = (1..high)
+        .rev()
+        .find_map(|bump| {
+            Pubkey::create_program_address(&[SEED, authority.as_ref(), &[bump]], &old.program)
+                .ok()
+                .map(|key| (key, bump))
+        })
+        .unwrap();
+    let compare = |label: &str, before: InstructionResult, after: InstructionResult| {
+        assert_eq!(before.raw_result, after.raw_result, "{label}");
+        assert_eq!(
+            before.resulting_accounts, after.resulting_accounts,
+            "{label}"
+        );
+        assert!(
+            after.compute_units_consumed <= before.compute_units_consumed,
+            "{label}"
+        );
+        println!(
+            "any-bump {}",
+            serde_json::json!({
+                "case": label, "result": format!("{:?}", after.raw_result),
+                "controlCu": before.compute_units_consumed, "candidateCu": after.compute_units_consumed,
+            })
+        );
+        after
+    };
+    for rate in [2_575, 6_960] {
+        old.mollusk.sysvars_mut().rent.lamports_per_byte = rate;
+        new.mollusk.sysvars_mut().rent.lamports_per_byte = rate;
+        let required = new.rent();
+        for (key, bump) in [(canonical, high), (other, lower)] {
+            for balance in [0, 1, required - 1, required, required + 1, 1 << 32] {
+                let label = format!("rate {rate}, bump {bump}, balance {balance}");
+                let create = |h: &Harness| {
+                    h.initialize(
+                        authority,
+                        (key, Account::empty(balance, &Pubkey::default())),
+                        false,
+                        &[0, bump],
+                    )
+                };
+                let result = compare(&label, create(&old), create(&new));
+                assert_eq!(result.raw_result, Ok(()));
+                let account = result.get_account(&key).unwrap();
+                assert_eq!(account.owner, new.program);
+                assert_eq!(account.lamports, required.max(balance));
+                assert_eq!(
+                    wallet().lamports - result.get_account(&authority).unwrap().lamports,
+                    required.saturating_sub(balance)
+                );
+                assert_eq!(account.data.len(), COUNTER_LEN);
+                assert_eq!(&account.data[AUTHORITY_AT..BUMP_AT], authority.as_ref());
+                assert_eq!(account.data[BUMP_AT], bump);
+                assert_eq!(count(account), 0);
+                if balance != 0 {
+                    continue;
+                }
+                let increment = |h: &Harness| h.increment(authority, (key, account.clone()));
+                let next = compare(&format!("{label} update"), increment(&old), increment(&new));
+                assert_eq!(next.raw_result, Ok(()));
+                let mut expected = account.clone();
+                expected.data[COUNT_AT] = 1;
+                assert_eq!(next.get_account(&key), Some(&expected));
+                let wrong = Pubkey::new_from_array([2; 32]);
+                let invalid = |h: &Harness| h.increment(wrong, (key, account.clone()));
+                let denied = compare(
+                    &format!("{label} other signer"),
+                    invalid(&old),
+                    invalid(&new),
+                );
+                assert_eq!(denied.raw_result, Err(InstructionError::InvalidSeeds));
+                assert_eq!(denied.get_account(&key), Some(account));
+            }
+        }
+    }
 }

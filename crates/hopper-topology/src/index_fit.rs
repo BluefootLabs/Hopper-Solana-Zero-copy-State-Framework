@@ -340,7 +340,7 @@ pub fn fit<'a>(
         Ok(())
     };
     check_conflicts("training placement", &best.cost, logical.conflicting_pairs)
-        .map_err(&training_error)?;
+        .map_err(training_error)?;
     let check_depth = |sample: &str, extra: usize| -> Result<(), String> {
         if let Some(limit) = profile.max_additional_depth {
             if extra > limit {

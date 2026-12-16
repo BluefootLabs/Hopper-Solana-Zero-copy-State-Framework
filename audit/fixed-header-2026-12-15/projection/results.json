@@ -1,0 +1,145 @@
+{
+  "generated": "2026-12-15 06:39 UTC",
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+    "platform-tools": "v1.57",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "mollusk": "0.18.1",
+  "agave": "4.5.0",
+  "lamports_per_byte": 2575,
+  "release_profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "program_ids": {
+    "hello": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+    "counter": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS"
+  },
+  "source_commit": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "source_tree_clean": false,
+  "build_mode": "rebuilt",
+  "lockfile_sha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+  "hello": [
+    {
+      "label": "Hopper (substrate, sBPFv3)",
+      "bytes": 592,
+      "so": "hello_hopper_substrate.so",
+      "elf_sha256": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+      "hello": 105,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 736,
+      "so": "hello_hopper.so",
+      "elf_sha256": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e",
+      "hello": 112,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Pinocchio (pina reference, rebuilt here)",
+      "bytes": 2520,
+      "so": "hello_pinocchio.so",
+      "elf_sha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "hello": 111,
+      "arch": "v3",
+      "source": "measured here (cross-check)"
+    }
+  ],
+  "counter": [
+    {
+      "label": "Hopper (substrate, sBPFv3)",
+      "bytes": 4680,
+      "so": "counter_hopper_substrate.so",
+      "elf_sha256": "52f8f07ccc05b8f30561021914d964260f5cb9a7bcde21d31c238ae1d0634355",
+      "initialize": 1469,
+      "increment": 336,
+      "account_size": 10,
+      "minimum_lamports": 355350,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 3344,
+      "so": "counter_hopper.so",
+      "elf_sha256": "46491a7d69baed8723ef5a3c3b16a3e4e36afc20f3888dfb8faf92c2da7c761e",
+      "initialize": 1447,
+      "increment": 326,
+      "account_size": 19,
+      "minimum_lamports": 378525,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, sBPFv3, account walk)",
+      "bytes": 4056,
+      "so": "counter_hopper.so",
+      "elf_sha256": "58ca38d8f63da245cf3996da76640dbe6b7aad58399e6d060441913184e71f5a",
+      "initialize": 1472,
+      "increment": 333,
+      "account_size": 19,
+      "minimum_lamports": 378525,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, stored seeds, sBPFv3)",
+      "bytes": 3544,
+      "so": "counter_hopper_seeded.so",
+      "elf_sha256": "40f225672db518e04ab26d881cfa9357db8da21e10ddfba47d7bb4bb33426db0",
+      "initialize": 3040,
+      "increment": 167,
+      "account_size": 51,
+      "minimum_lamports": 460925,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+      "bytes": 3144,
+      "so": "counter_hopper_seeded_any.so",
+      "elf_sha256": "84ee0d597f7b8e3a395cf29196fd6043a0b6b5efcf5f999e3801239fdb643aa1",
+      "initialize": 1457,
+      "increment": 167,
+      "account_size": 51,
+      "minimum_lamports": 460925,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+      "bytes": 2912,
+      "so": "counter_hopper_quoted.so",
+      "elf_sha256": "982e6af320f18ce07db0732fb8ab1a79ce394cf727961a0972b1c768d61ade1a",
+      "initialize": 1335,
+      "increment": 167,
+      "account_size": 51,
+      "minimum_lamports": 460925,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Pinocchio (pina reference, rebuilt here)",
+      "bytes": 5336,
+      "so": "counter_pinocchio.so",
+      "elf_sha256": "df64173bca301141018e6eea3e95f091c704c719f7203f4b96d1e662e81ca30e",
+      "initialize": 1489,
+      "increment": 1719,
+      "account_size": 10,
+      "minimum_lamports": 355350,
+      "arch": "v3",
+      "source": "measured here (cross-check)"
+    }
+  ],
+  "peer_grid": {
+    "fixture_commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "flows": "flows.json",
+    "flows_sha256": "a0535c6eea404b6a2524f48d5073de96fab14bb4b7b352efda35f4cdd38ee7e1"
+  }
+}

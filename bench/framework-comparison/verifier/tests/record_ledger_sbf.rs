@@ -29,6 +29,13 @@ fn invoke(
     let input: Vec<_> = input.into_iter().collect();
     let result =
         svm.process_instruction(&Instruction::new_with_bytes(program, &data, keys), &input);
+    println!(
+        "page-call {}",
+        serde_json::json!({
+            "tag": tag, "args": args, "cu": result.compute_units_consumed,
+            "result": format!("{:?}", result.raw_result)
+        })
+    );
     if result.raw_result.is_ok() {
         bank.extend(result.resulting_accounts);
     } else {
@@ -44,8 +51,8 @@ fn invoke(
 #[ignore = "requires sBPF builds and matching manifests for both ledger placements"]
 fn same_rust_body_moves_value_across_record_placements() {
     let builds = std::path::PathBuf::from(std::env::var_os("HOPPER_RECORD_BUILDS").unwrap());
-    let program = Pubkey::new_unique();
-    let issuer = Pubkey::new_unique();
+    let program = Pubkey::new_from_array([81; 32]);
+    let issuer = Pubkey::new_from_array([82; 32]);
     for (name, lanes) in [("one", 1u64), ("four", 4)] {
         let dir = builds.join(name);
         let manifest: serde_json::Value =
@@ -54,12 +61,31 @@ fn same_rust_body_moves_value_across_record_placements() {
         let hex = manifest["layouts"][0]["layoutId"].as_str().unwrap();
         let layout: [u8; 8] =
             core::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap());
+        let header = manifest["layouts"][0]["fields"][0]["offset"]
+            .as_u64()
+            .unwrap() as usize;
+        let (seed, fingerprint_offset) = match header {
+            16 => (layout, 4),
+            10 => {
+                let [g, h, a, b, c, d, e, f] = layout;
+                ([!a, !b, !c, !d, !e, !f, g, h], 2)
+            }
+            _ => panic!("unexpected ledger header"),
+        };
+        println!(
+            "page-layout {}",
+            serde_json::json!({"lanes":lanes,"header":header,"seed":seed,"layout":layout})
+        );
+        if header == 10 {
+            let address_id = seed.map(|b| format!("{b:02x}")).concat();
+            assert_eq!(manifest["indexes"][0]["addressId"], address_id);
+        }
         let route = |id: u64| {
             let page = (id / 16) ^ (id % lanes);
             Pubkey::find_program_address(
                 &[
                     b"hopper-index-v1",
-                    &layout,
+                    &seed,
                     issuer.as_ref(),
                     &page.to_le_bytes(),
                 ],
@@ -68,6 +94,7 @@ fn same_rust_body_moves_value_across_record_placements() {
             .0
         };
         let mut svm = Mollusk::default();
+        svm.sysvars_mut().rent.lamports_per_byte = 2_575;
         svm.add_program_with_loader_and_elf(
             &program,
             &LOADER_V3,
@@ -76,7 +103,7 @@ fn same_rust_body_moves_value_across_record_placements() {
         let (system, system_account) = mollusk_svm::program::keyed_account_for_system_program();
         let mut bank = Bank::from([
             (system, system_account),
-            (issuer, Account::new(50_000_000, 0, &system)),
+            (issuer, Account::empty(50_000_000, &system)),
         ]);
         let mut expected = BTreeMap::new();
         let metas = |ids: &[u64]| {
@@ -105,6 +132,14 @@ fn same_rust_body_moves_value_across_record_placements() {
                     &[id],
                 )
                 .unwrap();
+                let created = &bank[&page];
+                let rent = svm.rent().minimum_balance(header + 128);
+                assert_eq!(created.lamports, rent);
+                let receipt = serde_json::json!({
+                    "lanes": lanes, "id": id, "key": page.to_string(),
+                    "bytes": created.data.len(), "minimumLamports": rent,
+                });
+                println!("page-open {receipt}");
                 [0u64; 16]
             });
         }
@@ -151,13 +186,64 @@ fn same_rust_body_moves_value_across_record_placements() {
             for (page, values) in &expected {
                 let a = &bank[page];
                 assert_eq!(a.owner, program);
-                assert_eq!(a.data.len(), 144);
-                assert_eq!(&a.data[4..12], &layout);
-                for (cell, bytes) in values.iter().zip(a.data[16..].chunks_exact(8)) {
-                    assert_eq!(cell.to_le_bytes(), bytes);
+                assert_eq!(a.data.len(), header + 128);
+                assert_eq!(&a.data[fingerprint_offset..fingerprint_offset + 8], &layout);
+                for (cell, bytes) in values
+                    .iter()
+                    .zip(a.data[header..].as_chunks::<8>().0.iter())
+                {
+                    assert_eq!(&cell.to_le_bytes(), bytes);
                 }
             }
         }
+        let page = route(8);
+        let corrupt = |byte: usize, mask: u8| {
+            let mut bad = bank.clone();
+            bad.get_mut(&page).unwrap().data[byte] ^= mask;
+            assert_eq!(
+                invoke(&svm, program, &mut bad, metas(&[8]), 1, &[8, 1]),
+                Err(InstructionError::InvalidAccountData)
+            );
+        };
+        corrupt(0, 1);
+        corrupt(1, 1);
+        if header == 10 {
+            corrupt(1, 0x80);
+        } else {
+            corrupt(12, 2);
+        }
+        let mut foreign = bank.clone();
+        foreign.get_mut(&page).unwrap().owner = system;
+        assert_eq!(
+            invoke(&svm, program, &mut foreign, metas(&[8]), 1, &[8, 1]),
+            Err(InstructionError::IncorrectProgramId)
+        );
+        let mut truncated = bank.clone();
+        truncated.get_mut(&page).unwrap().data.pop();
+        assert_eq!(
+            invoke(&svm, program, &mut truncated, metas(&[8]), 1, &[8, 1]),
+            Err(InstructionError::AccountDataTooSmall)
+        );
+        for bit in 0..64 {
+            corrupt(fingerprint_offset + bit / 8, 1 << (bit % 8));
+        }
+        // Present the other format at the correct address and with enough
+        // bytes for either overlay. The fingerprint check must reject it.
+        let mut other = bank.clone();
+        let data = &mut other.get_mut(&page).unwrap().data;
+        data.resize(144, 0);
+        data[1] = 1;
+        if header == 10 {
+            data[4..12].copy_from_slice(&seed);
+            data[12..16].copy_from_slice(&1u32.to_le_bytes());
+        } else {
+            let [a, b, c, d, e, f, g, h] = seed;
+            data[2..10].copy_from_slice(&[g, h, !a, !b, !c, !d, !e, !f]);
+        }
+        assert_eq!(
+            invoke(&svm, program, &mut other, metas(&[8]), 1, &[8, 1]),
+            Err(InstructionError::InvalidAccountData)
+        );
         let args = [8, 1, 16, 1, 0];
         let canonical = metas(&args[..3]);
         let mut swapped = canonical.clone();

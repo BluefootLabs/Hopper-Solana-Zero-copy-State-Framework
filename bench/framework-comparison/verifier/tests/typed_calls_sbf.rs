@@ -81,7 +81,7 @@ impl Harness {
 fn book(lamports: u64) -> (Pubkey, Account) {
     (
         Pubkey::new_from_array([0xb0; 32]),
-        Account::new(lamports, 0, &Pubkey::new_from_array([0; 32])),
+        Account::empty(lamports, &Pubkey::new_from_array([0; 32])),
     )
 }
 
@@ -153,7 +153,7 @@ fn a_held_account_is_lent_to_the_call() {
     let h = Harness::new();
     // The client's own account, built the way its layout says.
     let ledger_key = Pubkey::new_unique();
-    let mut ledger = Account::new(7_000, state::Ledger::LEN, &h.client);
+    let mut ledger = Account::new_with_data(7_000, vec![0; state::Ledger::LEN], &h.client);
     state::Ledger::write_init_header(&mut ledger.data).unwrap();
 
     let mut data = vec![6];
@@ -203,7 +203,7 @@ fn the_program_opens_the_ledger_it_then_lends() {
             ],
         ),
         &[
-            (payer, Account::new(10_000_000, 0, &system)),
+            (payer, Account::empty(10_000_000, &system)),
             (ledger_key, Account::default()),
             (system, system_account),
         ],
@@ -241,7 +241,7 @@ fn an_optional_role_is_filled_in_or_left_out() {
     let h = Harness::new();
     let jar = (
         Pubkey::new_from_array([0x7a; 32]),
-        Account::new(1, 0, &Pubkey::new_from_array([0; 32])),
+        Account::empty(1, &Pubkey::new_from_array([0; 32])),
         true,
     );
     for (with_jar, expected) in [(1u8, 1u64), (0, 0)] {

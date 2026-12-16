@@ -1,0 +1,266 @@
+--- a/audit/framework-baseline-2026-12-11/measure.py
++++ b/audit/framework-baseline-2026-12-11/measure.py
+@@ -86,7 +86,7 @@
+     parser.add_argument("grid", type=Path)
+     parser.add_argument("output", type=Path)
+     parser.add_argument("--baseline", type=Path, help="reject increases in CU, ELF size or account cost")
+-    parser.add_argument("--hopper-header-bytes", type=int, choices=(11, 12, 16), default=16)
++    parser.add_argument("--hopper-header-bytes", type=int, choices=(10, 11, 12, 16), default=16)
+     opts = parser.parse_args()
+     rows = []
+     for case in IDS:
+--- a/bench/framework-comparison/programs/counter/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/counter/hopper/src/lib.rs
+@@ -16,8 +16,8 @@
+ //!   account is one this program created.
+ //! - `StateMut` holds the counter from bind until the handler returns, so
+ //!   `increment` adds to the field in place and the layout is checked once.
+-//! - The account carries Hopper's 11-byte header (discriminator, version,
+-//!   epoch and layout fingerprint), so it is 20 bytes: header, bump, count.
++//! - The account carries Hopper's 10-byte header (discriminator, version,
++//!   epoch and layout fingerprint), so it is 19 bytes: header, bump, count.
+ //!
+ //! Instruction data: `[0, bump]` initializes, `[1]` increments. Both
+ //! handlers log one line, the same observable work the reference programs
+@@ -31,7 +31,7 @@
+ 
+ pub const SEED: &[u8] = b"counter";
+ 
+-#[account(header11, discriminator = 1)]
++#[account(fixed_header, discriminator = 1)]
+ pub struct Counter {
+     #[bump]
+     pub bump: u8,
+--- a/bench/framework-comparison/verifier/tests/counter_frame.rs
++++ b/bench/framework-comparison/verifier/tests/counter_frame.rs
+@@ -12,8 +12,10 @@
+     16
+ } else if cfg!(feature = "header12") {
+     12
++} else if cfg!(feature = "header11") {
++    11
+ } else {
+-    11
++    10
+ };
+ const COUNT_AT: usize = HEADER + 1;
+ const EPOCH: core::ops::Range<usize> = if HEADER == 16 { 12..16 } else { 2..HEADER - 8 };
+@@ -142,21 +144,66 @@
+         altered.data.clear();
+         check(&format!("empty with {label}"), &altered, &created, false);
+     }
++    // A repeated slot in the pointer table must resolve to the original
++    // record, including the privileges the runtime combines for that key.
++    let mut duplicate = update.clone();
++    duplicate.accounts[1].pubkey = PAYER;
++    check("duplicate payer", &duplicate, &current[..1], false);
++    let mut duplicate = update.clone();
++    duplicate.accounts[0].pubkey = key;
++    check("duplicate counter", &duplicate, &current[1..], false);
++    for offset in [0, 8, 16, 24, 31] {
++        let mut changed = current.to_vec();
++        let mut owner = PROGRAM.to_bytes();
++        owner[offset] ^= 1;
++        changed[1].1.owner = Pubkey::new_from_array(owner);
++        check(&format!("owner byte {offset}"), &update, &changed, false);
++    }
++    // The instruction may have trailing bytes. Exercise every alignment
++    // of the program ID before the runtime's account table.
++    for extra in 1..=8 {
++        let mut padded = update.clone();
++        padded.data.resize(1 + extra, 0xaa);
++        let after = check(&format!("trailing {extra}"), &padded, current, true);
++        assert_eq!(&after[1].1.data[COUNT_AT..], &1u64.to_le_bytes());
++    }
+     let next = check("update", &update, current, true);
+     assert_eq!(&next[1].1.data[COUNT_AT..], &1u64.to_le_bytes());
+     for offset in 0..=HEADER {
+         let mut changed = current.to_vec();
+         // Flags are mutable metadata. The low epoch byte must change
+         // to a value other than zero, which denotes legacy epoch one.
+-        changed[1].1.data[offset] ^= if offset == EPOCH.start { 2 } else { 1 };
++        let is_epoch = EPOCH.contains(&offset);
++        changed[1].1.data[offset] ^= if is_epoch && offset == EPOCH.start {
++            2
++        } else {
++            1
++        };
+         let flags = HEADER == 16 && matches!(offset, 2 | 3);
+-        let result = check(&format!("byte {offset}"), &update, &changed, flags);
++        let label = if offset == HEADER {
++            "bump".to_owned()
++        } else if is_epoch && HEADER == 11 {
++            "packed epoch".to_owned()
++        } else if offset >= HEADER - 8 && HEADER != 16 {
++            format!("fingerprint {}", offset - (HEADER - 8))
++        } else {
++            format!("byte {offset}")
++        };
++        let result = check(&label, &update, &changed, flags);
+         if flags {
+             assert_eq!(result[1].1.data[offset], changed[1].1.data[offset]);
+         }
+     }
+     let mut legacy = current.to_vec();
+-    legacy[1].1.data[EPOCH].fill(0);
++    if HEADER == 10 {
++        assert_eq!(legacy[1].1.data[1] >> 6, 1);
++        let mut invalid = current.to_vec();
++        invalid[1].1.data[1] |= 0x80;
++        check("packed epoch", &update, &invalid, false);
++        legacy[1].1.data[1] &= 0x3f;
++    } else {
++        legacy[1].1.data[EPOCH].fill(0);
++    }
+     check("legacy epoch", &update, &legacy, true);
+     let mut changed = current.to_vec();
+     changed[1].1.owner = SYSTEM;
+@@ -170,6 +217,11 @@
+     let mut truncated = current.to_vec();
+     truncated[1].1.data.pop();
+     check("truncated account", &update, &truncated, false);
++    for missing in 2..=8 {
++        let mut changed = current.to_vec();
++        changed[1].1.data.truncate(COUNT_AT + 8 - missing);
++        check(&format!("count short {missing}"), &update, &changed, false);
++    }
+     let mut full = current.to_vec();
+     full[1].1.data[COUNT_AT..].copy_from_slice(&u64::MAX.to_le_bytes());
+     check("overflow", &update, &full, false);
+--- a/crates/hopper-macros-proc/src/program.rs
++++ b/crates/hopper-macros-proc/src/program.rs
+@@ -1894,7 +1894,15 @@
+                 } else {
+                     TokenStream::new()
+                 };
+-                quote! { (#disc, #floor, #bound, #program_mod::#helper #wire) }
++                let owner_words = match (&h.binding, &h.remaining_accounts_max) {
++                    (ContextBinding::Typed { spec }, None)
++                        if handlers.len() > 1 && h.arg_types.is_empty() =>
++                    {
++                        quote! { ; <#spec>::__HOPPER_OWNER_WORDS }
++                    }
++                    _ => TokenStream::new(),
++                };
++                quote! { (#disc, #floor, #bound, #program_mod::#helper #wire #owner_words) }
+             })
+             .collect();
+         if event_sink_live {
+@@ -4838,7 +4846,7 @@
+             "tiny profile must use the count-exact entrypoint: {out}"
+         );
+         assert!(
+-            out.contains("(0u8,<Deposit>::REQUIRED_ACCOUNT_COUNT,<Deposit>::ACCOUNT_ROOM,vault::__hopper_exact_typed)"),
++            out.contains("(0u8,<Deposit>::REQUIRED_ACCOUNT_COUNT,<Deposit>::ACCOUNT_ROOM,vault::__hopper_exact_typed;<Deposit>::__HOPPER_OWNER_WORDS)"),
+             "typed arm carries the context bound: {out}"
+         );
+         assert!(
+--- a/crates/hopper-native/src/raw_input.rs
++++ b/crates/hopper-native/src/raw_input.rs
+@@ -228,6 +228,50 @@
+         // SAFETY: the caller's contract, forwarded.
+         unsafe { take_duplicate(cursor, marker, slot, slots) }
+     }
++}
++
++/// Read two views without exposing a scratch array to the duplicate resolver.
++///
++/// # Safety
++///
++/// The loader input must contain exactly two accounts, with the same
++/// lifetime and serialization as in `deserialize_leading_accounts`. When
++/// `TABLE` is true, `data` must be the complete instruction in that frame
++/// and the SIMD-0449 pointer table must be present.
++#[doc(hidden)]
++#[inline(always)]
++pub unsafe fn account_pair<'info, const TABLE: bool>(
++    input: *mut u8,
++    data: &'info [u8],
++) -> [AccountView<'info>; 2] {
++    // SAFETY: the first record starts after the count. It has no earlier
++    // slot to duplicate. Host fixtures still check its marker.
++    let start = unsafe { input.add(8) };
++    if !FIRST_RECORD_IS_CANONICAL {
++        // SAFETY: slot zero has a readable marker even in a malformed fixture.
++        let marker = unsafe { *start };
++        if marker != NON_DUP_MARKER {
++            malformed_duplicate_marker(marker, 0);
++        }
++    }
++    // SAFETY: slot zero is a canonical record in the supplied frame.
++    let first = unsafe { AccountView::new_unchecked(start.cast()) };
++    let second = if TABLE {
++        // SAFETY: the caller guarantees two canonical table pointers,
++        // including a repeated pointer when slot one duplicates slot zero.
++        (unsafe { deserialize_accounts_0449(input, data) })[1].clone()
++    } else {
++        // SAFETY: a second record follows the first and has a marker byte.
++        let next = unsafe { next_record(start, first.data_len()) };
++        // SAFETY: the count guarantees slot one is present.
++        match unsafe { *next } {
++            // SAFETY: the marker identifies a complete, distinct record.
++            NON_DUP_MARKER => unsafe { AccountView::new_unchecked(next.cast()) },
++            0 => first.clone(),
++            marker => malformed_duplicate_marker(marker, 1),
++        }
++    };
++    [first, second]
+ }
+ 
+ /// The one materializing walk behind every scanning entrypoint.
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1101,7 +1101,7 @@
+ /// equals its bound, the usual case, pays one compare for both limits.
+ #[macro_export]
+ macro_rules! hopper_exact_entrypoint {
+-    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal $(, $from_frame:expr)? )? ) ),* $(,)? ) => {
++    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal $(, $from_frame:expr)? )? $(; $owner_words:expr)? ) ),* $(,)? ) => {
+         $(
+             // The walk materializes at most `MAX_TX_ACCOUNTS` views, so a
+             // floor past that could never be met.
+@@ -1273,6 +1273,21 @@
+                     if DEFER_EMPTY && ix_len == 0 {
+                         return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
+                     }
++                    $(
++                        if $owner_words && $floor == 2 && BOUND == 2 {
++                            // Keep both views local while the owner words feed the PDA hash.
++                            // SAFETY: this arm checked an exact count of two. The feature
++                            // selects the loader format, and the runtime view transparently
++                            // wraps the native view. Both live until the helper returns.
++                            unsafe {
++                                let pair = $crate::__hopper_native::raw_input::account_pair::<{
++                                    $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
++                                }>(input, instruction_data);
++                                let accounts = core::slice::from_raw_parts(pair.as_ptr().cast(), 2);
++                                return $helper(program_id, accounts, instruction_data);
++                            }
++                        }
++                    )?
+                     let mut views;
+                     let accounts: &[$crate::AccountView<'_>] = if
+                         $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED && WIDEST > 1
+--- a/scripts/bench-framework-comparison.py
++++ b/scripts/bench-framework-comparison.py
+@@ -48,9 +48,9 @@
+ 
+ # `[disc:u8][bump:u8][count:u64 LE]`, the layout pina calls BUMP_THEN_COUNT.
+ BUMP_THEN_COUNT = {"size": 10, "discriminator": "01", "bump_offset": 1, "count_offset": 2}
+-# Hopper's fixed header11 account: 11-byte header (discriminator at byte
++# Hopper's fixed account: 10-byte header (discriminator at byte
+ # 0) then the same `[bump][count]` body.
+-HOPPER_HEADERED = {"size": 20, "discriminator": "01", "bump_offset": 11, "count_offset": 12}
++HOPPER_HEADERED = {"size": 19, "discriminator": "01", "bump_offset": 10, "count_offset": 11}
+ # The headered account of a layout that declares its seeds: header, count,
+ # then the stored seeds (the authority the address derives from) and the
+ # bump. Its first byte is the discriminator reserved for such layouts.
+@@ -337,7 +337,7 @@
+         f"Rent uses {results['lamports_per_byte']:,} lamports per byte including 128 bytes of overhead.",
+         "", hello_table(results), "", v3_counter_table(results), "",
+         "The Pinocchio reference logs hello without checking an instruction tag. The Hopper macro checks it.",
+-        "The 32-byte authority and shorter header add 31 bytes overall. Quoted rent adds eight instruction bytes and still checks the balance.",
++        "The 32-byte authority adds 32 bytes. Quoted rent adds eight instruction bytes and still checks the balance.",
+         "Account walk reads consecutive account records instead of the runtime pointer table.", "",
+     ])
+ 

@@ -86,7 +86,7 @@ impl Harness {
                 ],
             ),
             &[
-                (lane, Account::new(1, 0, &Pubkey::new_from_array([0; 32]))),
+                (lane, Account::empty(1, &Pubkey::new_from_array([0; 32]))),
                 (callee, self.program.clone()),
             ],
         )

@@ -176,6 +176,7 @@ readme = "README.md"
 keywords = ["solana", "zero-copy", "framework", "state", "no-std"]
 categories = ["no-std", "embedded"]
 exclude = [
+    "tools/mollusk-message-compat",
     # Execution archives are retained in the repository, outside the library download.
     "audit/**",
     "research/**",
@@ -427,3 +428,7 @@ overflow-checks = false
 overflow-checks = false
 [profile.release.package.hopper-lang]
 overflow-checks = false
+
+# Only Mollusk and mollusk-svm-result require message v5.
+[patch.crates-io]
+solana-message = { path = "tools/mollusk-message-compat" }

@@ -1,5 +1,22 @@
 # hopper-macros
 
+Seeded initialization can pair a final `u64` with an immutable `u64`
+argument. `seed_pair` selects the allocation before rent is calculated.
+The PDA always signs with the original eight bytes. The companion value
+stays outside the signing seeds. The bump ends both account forms.
+[Example](../../docs/WRITING_HOPPER_PROGRAMS.md#pair-a-number-with-an-immutable-value)
+
+The `tag9` account option keeps all eight fingerprint bytes. The
+first field starts at byte 9. With stored seeds, omit the discriminator.
+The derive requires version one and schema epoch one.
+Use the generated field offsets when reading a bump or writing state.
+[Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
+
+For a derived PDA with a dedicated creation call, `hopper_init!` computes the rent
+shortfall beside the signed creation call. Contexts that share the creation code also
+share the out-of-line calculation. Both accept a prefunded account and transfer
+only what it lacks. [Measured programs and tests](../../audit/binary-size-2026-12-15/README.md)
+
 [![Crates.io](https://img.shields.io/crates/v/hopper-macros.svg)](https://crates.io/crates/hopper-macros)
 [![Docs.rs](https://img.shields.io/docsrs/hopper-macros)](https://docs.rs/hopper-macros)
 

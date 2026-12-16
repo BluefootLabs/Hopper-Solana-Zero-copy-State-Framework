@@ -1,41 +1,9 @@
 #!/usr/bin/env python3
-"""Build and measure Hopper's hello and counter programs.
+"""Build locked sBPF v3 fixtures and measure accepted instructions on Agave 4.5.
 
-The programs under `bench/framework-comparison/programs/` are Hopper's own:
-a hello and a PDA counter, each written once on the raw tier and once with
-the framework. Hello and counter are also the two workloads pina
-(https://github.com/pina-rs/pina) measures for Pina, Pinocchio, Quasar and
-Anchor, so this driver uses pina's build recipe and check contract and the
-Hopper rows can be read next to that published table:
-
-* release profile injected through the same environment variables pina's
-  `scripts/benchmark-frameworks.ts` sets (`lto = "fat"`, `codegen-units = 1`,
-  `opt-level = 3`, `overflow-checks = false`), plus `cargo build-sbf --lto`;
-* the same fixed program ids and instruction bytes, with each program's
-  account layout handed to the verifier
-  (`bench/framework-comparison/verifier`), which checks the resulting state;
-* the same observable work: hello logs one line, and each counter
-  instruction logs one line, as every program in pina's table does;
-* size is the whole `.so` in bytes, compute units are one Mollusk run per
-  instruction, no warmup, no averaging.
-
-Usage:
-
-    py -3.12 scripts/bench-framework-comparison.py [--out bench/framework-comparison/results]
-                                                   [--reference-dir <dir>] [--skip-build]
-
-`--reference-dir` points at a directory holding pina's own pinocchio fixtures
-(`hello/` and `counter/`, each a detached crate) and builds and measures them
-with the identical recipe. The fixtures are pina's and are not kept in this
-repository: bench/framework-comparison/README.md says where they come from. That cross-check is how the verifier is proven to
-reproduce pina's published pinocchio numbers on this toolchain before any
-Hopper number is trusted.
-
-The script writes `<out>/results.json` and `<out>/RESULTS.txt`. It exits
-non-zero if any fixture fails to build or fails its functional checks, if the
-builder reported a stack frame overflow, or if a Hopper row costs more CU or
-bytes than the results.json committed at HEAD (pass `--allow-regression` to
-publish such a change deliberately).
+Use --peer-checkout for the pinned four-workload Pina grid. The local
+Pinocchio reference is optional. --skip-build is for local diagnostics.
+Both verifiers use the same rent schedule and charge one execution per call.
 """
 
 from __future__ import annotations
@@ -44,10 +12,11 @@ import argparse
 import hashlib
 import json
 import os
-import platform
+import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -55,6 +24,11 @@ REPO = Path(__file__).resolve().parents[1]
 FIXTURES = REPO / "bench" / "framework-comparison" / "programs"
 VERIFIER_PACKAGE = "hopper-framework-verifier"
 VERIFIER_BIN = "framework-verifier"
+BUILDER = "4.6.0"
+PLATFORM_TOOLS = "v1.57"
+RENT_PER_BYTE = 2_575  # SIMD-0437, audit/network-2026-12-14/rent.json
+AGAVE = "4.5.0"
+MOLLUSK = "0.18.1"
 
 # pina's per-fixture program ids (scripts/benchmark-frameworks.ts). Shared by
 # every framework so the PDA derivation, and therefore the bump search, is
@@ -74,13 +48,13 @@ RELEASE_PROFILE = {
 
 # `[disc:u8][bump:u8][count:u64 LE]`, the layout pina calls BUMP_THEN_COUNT.
 BUMP_THEN_COUNT = {"size": 10, "discriminator": "01", "bump_offset": 1, "count_offset": 2}
-# Hopper's headered account: 16-byte universal header (discriminator at byte
+# Hopper's fixed account: 9-byte header (packed tag at byte
 # 0) then the same `[bump][count]` body.
-HOPPER_HEADERED = {"size": 25, "discriminator": "01", "bump_offset": 16, "count_offset": 17}
+HOPPER_HEADERED = {"size": 18, "discriminator": "49", "bump_offset": 9, "count_offset": 10}
 # The headered account of a layout that declares its seeds: header, count,
 # then the stored seeds (the authority the address derives from) and the
 # bump. Its first byte is the discriminator reserved for such layouts.
-HOPPER_SEEDED = {"size": 57, "discriminator": "5d", "bump_offset": 56, "count_offset": 16}
+HOPPER_SEEDED = {"size": 50, "discriminator": "5d", "bump_offset": 49, "count_offset": 9}
 
 HELLO_LOG = "Hello, Solana!"
 
@@ -97,13 +71,6 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
     "hello": [
         fixture(
             "hopper-substrate",
-            "Hopper (substrate)",
-            "hello_hopper_substrate",
-            data={"hello": ""},
-        ),
-        fixture("hopper", "Hopper (macro)", "hello_hopper", data={"hello": "00"}),
-        fixture(
-            "hopper-substrate",
             "Hopper (substrate, sBPFv3)",
             "hello_hopper_substrate",
             arch="v3",
@@ -112,25 +79,6 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
         fixture("hopper", "Hopper (macro, sBPFv3)", "hello_hopper", arch="v3", data={"hello": "00"}),
     ],
     "counter": [
-        fixture(
-            "hopper-substrate",
-            "Hopper (substrate)",
-            "counter_hopper_substrate",
-            data={"initialize": "00", "increment": "01"},
-            initialize_takes_bump=True,
-            counter_account=BUMP_THEN_COUNT,
-        ),
-        fixture(
-            "hopper",
-            "Hopper (macro)",
-            "counter_hopper",
-            data={"initialize": "00", "increment": "01"},
-            initialize_takes_bump=True,
-            counter_account=HOPPER_HEADERED,
-        ),
-        # The same two programs built as sBPFv3 (`cargo build-sbf --arch v3`),
-        # the only format SIMD-0500 will accept for new deployments once it
-        # activates (expected November 2026). Measured, not assumed.
         fixture(
             "hopper-substrate",
             "Hopper (substrate, sBPFv3)",
@@ -166,7 +114,7 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
         # stores the authority it signs the creation with, and `increment`
         # compares the signer with it after the owner and layout checks, so
         # the update hashes nothing. Same instructions, same accounts, same
-        # logs; the account is 32 bytes larger. Creation requires the
+        # logs. The authority occupies 32 bytes in the shorter format. Creation requires the
         # canonical bump, which is this row's `initialize`: the verifier's
         # authority has a canonical bump of 250, so five higher bumps are
         # each hashed and tested against the curve.
@@ -210,12 +158,8 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
 
 
 def artifact_dir(artifacts: Path, row: dict[str, object]) -> Path:
-    """Where a row's `.so` lives: `sbf/` for v0 rows, `sbf/<arch>/` otherwise,
-    and `sbf/<arch>-walk/` for a row built with extra features."""
-    arch = row.get("arch")
-    if row.get("features"):
-        return artifacts / f"{arch or 'v0'}-walk"
-    return artifacts / str(arch) if arch else artifacts
+    return artifacts / ("v3-walk" if row.get("features") else "v3")
+
 
 # pina's pinocchio reference fixtures, when a `--reference-dir` is supplied.
 REFERENCE_FIXTURES: dict[str, dict[str, object]] = {
@@ -232,37 +176,6 @@ REFERENCE_FIXTURES: dict[str, dict[str, object]] = {
     ),
 }
 
-# pina's published table, copied from docs/src/framework-comparison.md at
-# pina commit d09c6f379fbf34345515f05ffdc819444ea8ab21 (the page last changed
-# in 7e87b9a2ca4f). Reproduced here so the rendered table is complete; every
-# number in this block is pina's, not ours. pina builds these rows as sBPF v3
-# with platform-tools v1.58 (`cargo build-sbf --tools-version v1.58 --arch v3
-# --lto`), so they are read next to the sBPF v3 rows measured here.
-PINA_PUBLISHED_COMMIT = "d09c6f379fbf34345515f05ffdc819444ea8ab21"
-PINA_PUBLISHED = {
-    "hello": [
-        {"label": "Pina 0.25.1", "bytes": 1560, "hello": 130},
-        {"label": "Pina 0.25.1 (unchecked hello)", "bytes": 1352, "hello": 112},
-        {"label": "Pinocchio 0.12.0 (hand-written)", "bytes": 3160, "hello": 111},
-        {"label": "Quasar (rev 5d6adbb)", "bytes": 1880, "hello": 119},
-        {"label": "Anchor v1 1.2.2", "bytes": 67832, "hello": 362},
-        {"label": "Anchor v2 (lang-v2, 2.0.0-rc.4)", "bytes": 3136, "hello": 158},
-    ],
-    "counter": [
-        {"label": "Pina 0.25.1", "bytes": 5384, "initialize": 1496, "increment": 346},
-        {"label": "Pina 0.25.1 (SIMD-0312)", "bytes": 5056, "initialize": 1505, "increment": 346},
-        {"label": "Pinocchio 0.12.0 (hand-written)", "bytes": 6504, "initialize": 1489, "increment": 1719},
-        {"label": "Quasar (rev 5d6adbb)", "bytes": 12040, "initialize": 3471, "increment": 338},
-        {"label": "Anchor v1 1.2.2", "bytes": 148880, "initialize": 12601, "increment": 2814},
-        {"label": "Anchor v2 (lang-v2, 2.0.0-rc.4)", "bytes": 9408, "initialize": 3557, "increment": 640},
-    ],
-}
-PINA_PINOCCHIO_BYTES = {"hello": 3160, "counter": 6504}
-
-
-# `cargo-build-sbf` prints this, keeps the artifact, and exits 0. A frame past
-# the 4,096-byte SBF stack frame is undefined behavior on chain, so it fails
-# the run here (Pina's `program-size.md` documents the same silent exit).
 FRAME_OVERFLOW_MARKER = "overflows the maximum allowed frame space"
 
 
@@ -278,7 +191,7 @@ def run(cmd: list[str], *, env: dict[str, str] | None = None, cwd: Path | None =
     overflow = [
         line
         for line in (completed.stdout + completed.stderr).splitlines()
-        if FRAME_OVERFLOW_MARKER in line
+        if FRAME_OVERFLOW_MARKER in line or ("Stack offset" in line and "exceeded" in line)
     ]
     if overflow:
         sys.stderr.write("\n".join(overflow) + "\n")
@@ -290,25 +203,38 @@ def run(cmd: list[str], *, env: dict[str, str] | None = None, cwd: Path | None =
 
 
 def tool_versions() -> dict[str, str]:
-    versions = {}
-    for name, cmd in {
-        "cargo-build-sbf": ["cargo", "build-sbf", "--version"],
-        "rustc": ["rustc", "--version"],
-    }.items():
-        try:
-            out = subprocess.run(cmd, text=True, capture_output=True, encoding="utf-8").stdout
-            versions[name] = " ".join(out.split())
-        except OSError as error:
-            versions[name] = f"unavailable ({error})"
-    return versions
+    version = run(["cargo-build-sbf", "--version"]).splitlines()
+    if version[0].strip() != f"cargo-build-sbf {BUILDER}":
+        raise SystemExit(f"need cargo-build-sbf {BUILDER}, got {version[0]}")
+    return {"cargo-build-sbf": version[0].strip(), "platform-tools": PLATFORM_TOOLS,
+            "rustc": run(["rustc", "--version"]).strip()}
+
+
+def check_lock(path: Path) -> None:
+    packages = tomllib.loads(path.read_text(encoding="utf-8"))["package"]
+    for name, expected in (("mollusk-svm", MOLLUSK), ("solana-program-runtime", AGAVE),
+                           ("solana-svm-feature-set", AGAVE), ("solana-bpf-loader-program", AGAVE)):
+        actual = [p["version"] for p in packages if p["name"] == name]
+        if actual != [expected]:
+            raise SystemExit(f"{path}: expected {name} {expected}, got {actual}")
 
 
 def build_fixture(
-    manifest: Path, out_dir: Path, arch: str | None = None, features: str | None = None
+    manifest: Path, out_dir: Path, features: str | None = None
 ) -> None:
     env = dict(os.environ)
     env.update(RELEASE_PROFILE)
-    cmd = ["cargo", "build-sbf", "--tools-version", "v1.57", "--lto", "--arch", arch or "v0"]
+    if "HOPPER_SBF_TARGET_DIR" in env:
+        env["CARGO_TARGET_DIR"] = env["HOPPER_SBF_TARGET_DIR"]
+    cmd = ["cargo-build-sbf", "--tools-version", PLATFORM_TOOLS, "--lto", "--arch", "v3"]
+    if "HOPPER_PLATFORM_TOOLS" in env:
+        compiler = Path(env["HOPPER_PLATFORM_TOOLS"]) / "rust/bin"
+        actual = run([str(compiler / ("rustc.exe" if os.name == "nt" else "rustc")), "--version"])
+        if PLATFORM_TOOLS != "v1.57" or "ae660768a" not in actual:
+            raise SystemExit(f"unexpected Solana Rust compiler for {PLATFORM_TOOLS}: {actual}")
+        env["PATH"] = str(compiler) + os.pathsep + env["PATH"]
+        env["RUSTC"] = str(compiler / ("rustc.exe" if os.name == "nt" else "rustc"))
+        cmd.append("--no-rustup-override")
     cmd += ["--manifest-path", str(manifest), "--sbf-out-dir", str(out_dir)]
     cmd += ["--", "--locked"]
     if features:
@@ -326,12 +252,21 @@ def target_dir() -> Path:
 
 
 def build_verifier() -> Path:
-    run(["cargo", "build", "--locked", "--release", "-p", VERIFIER_PACKAGE], cwd=REPO)
-    exe = ".exe" if platform.system() == "Windows" else ""
-    path = target_dir() / "release" / f"{VERIFIER_BIN}{exe}"
+    run(["cargo", "build", "--locked", "-p", VERIFIER_PACKAGE], cwd=REPO)
+    exe = ".exe" if os.name == "nt" else ""
+    path = target_dir() / "debug" / f"{VERIFIER_BIN}{exe}"
     if not path.exists():
         raise SystemExit(f"verifier binary missing after build: {path}")
     return path
+
+
+def elf_digest(path: Path) -> str:
+    data = path.read_bytes()
+    if (len(data) < 64 or data[:6] != b"\x7fELF\x02\x01"
+            or int.from_bytes(data[18:20], "little") != 247  # EM_BPF
+            or int.from_bytes(data[48:52], "little") != 3):
+        raise ValueError(f"{path} is not an sBPF v3 ELF")
+    return hashlib.sha256(data).hexdigest()
 
 
 def measure(verifier: Path, case: str, so: Path, row: dict[str, object]) -> dict[str, object]:
@@ -361,7 +296,7 @@ def measure(verifier: Path, case: str, so: Path, row: dict[str, object]) -> dict
             cmd.append("--initialize-quotes-rent")
     report = json.loads(run(cmd))
     result = {"label": row["label"], "bytes": report["bytes"], "so": so.name,
-              "elf_sha256": hashlib.sha256(so.read_bytes()).hexdigest()}
+              "elf_sha256": elf_digest(so)}
     for step in report["instructions"]:
         if not step["ok"]:
             raise SystemExit(f"{row['label']} {case}: step {step['name']} failed")
@@ -372,214 +307,54 @@ def measure(verifier: Path, case: str, so: Path, row: dict[str, object]) -> dict
     return result
 
 
-def pct(bytes_: int, base: int) -> str:
-    delta = (bytes_ - base) / base * 100
-    sign = "+" if delta >= 0 else "-"
-    return f"{sign}{abs(delta):.0f}%"
-
-
-def render_markdown(results: dict[str, object]) -> str:
-    versions = results["toolchain"]  # type: ignore[index]
-    lines = [
-        "# Hello and counter: Hopper next to other frameworks",
-        "",
-        f"Generated {results['generated']} by `scripts/bench-framework-comparison.py`.",
-        "",
-        "The Hopper programs are Hopper's own, written once on the raw tier and",
-        "once with the framework. They are built with the release recipe and",
-        "checked under the contract of pina's `benchmarks/framework-comparison`,",
-        "so the rows can be read next to pina's table. Size is the whole `.so`;",
-        "compute units are one Mollusk run per instruction.",
-        "",
-        "Rows marked `measured here` were built and run on this machine:",
-        "",
-        f"- `{versions['cargo-build-sbf']}`",
-        f"- `{versions['rustc']}`",
-        f"- Mollusk {results['mollusk']}",
-        f"- Source `{results['source_commit']}`; clean tree: `{results['source_tree_clean']}`",
-        f"- Artifact build mode: `{results['build_mode']}`; ELF and lockfile SHA-256 hashes in `results.json`",
-        "",
-        "Rows marked `pina published` are copied from pina's",
-        "`docs/src/framework-comparison.md` at pina commit",
-        f"`{PINA_PUBLISHED_COMMIT[:12]}`, with the versions pina names. They were built",
-        "with pina's toolchain, not this one. The rebuilt Pinocchio reference row,",
-        "when present, is the cross-check: it is pina's hand-written Pinocchio",
-        "program (unmodified, from pina commit `aa81c8d1d581`, see the fixture",
-        "note in `../README.md`) built and measured here, so the gap between it and",
-        "the published Pinocchio row is the toolchain delta to keep in mind when",
-        "reading the Hopper rows.",
-        "",
-    ]
-
-    hello = results["hello"]  # type: ignore[index]
-    lines += [
-        "## Hello world",
-        "",
-        "| Framework | Source | Size (bytes) | `hello` CU | vs Pinocchio size |",
-        "| --- | --- | ---: | ---: | ---: |",
-    ]
-    for row in hello:  # type: ignore[union-attr]
-        lines.append(
-            f"| {row['label']} | {row['source']} | {row['bytes']:,} | {row['hello']:,} | "
-            f"{pct(row['bytes'], PINA_PINOCCHIO_BYTES['hello'])} |"
-        )
-
-    counter = results["counter"]  # type: ignore[index]
-    lines += [
-        "",
-        "## Counter",
-        "",
-        "| Framework | Source | Size (bytes) | `initialize` CU | `increment` CU | Account bytes | Rent-exempt lamports | vs Pinocchio size |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ]
-    for row in counter:  # type: ignore[union-attr]
-        lines.append(
-            f"| {row['label']} | {row['source']} | {row['bytes']:,} | {row['initialize']:,} | "
-            f"{row['increment']:,} | {row.get('account_size', '')} | "
-            f"{row.get('minimum_lamports', '')} | {pct(row['bytes'], PINA_PINOCCHIO_BYTES['counter'])} |"
-        )
-
-    lines += [
-        "",
-        "## Reading the counter rows",
-        "",
-        "- The `sBPFv3` rows are the same two programs built with",
-        "  `cargo build-sbf --arch v3`, the format a new deployment uses: since",
-        "  December 2026 mainnet-beta, devnet and testnet all refuse sBPF v0",
-        "  through v2 at deployment and at upgrade (`docs/SOLANA_NETWORK.md`).",
-        "  pina's published rows are sBPF v3 as well, so read them next to",
-        "  these. The other rows are built with `--arch v0`. The verifier runs",
-        "  both under the same Mollusk.",
-        "- Every Hopper framework row takes its account slice from the pointer",
-        "  table the loader writes after the program id (`simd-0449`, a default",
-        "  feature) and walks no account record, so its entry cost does not",
-        "  grow with the number of accounts. The table is serialized on",
-        "  mainnet-beta, devnet and testnet. The `account walk` row is the same",
-        "  program with `account-walk`, for a runtime that does not serialize",
-        "  it. A program whose instructions take at most one account, like the",
-        "  hello program, walks in every build: its one record sits at a fixed",
-        "  offset, which costs less than finding the table.",
-        "- `Hopper (substrate)` is the raw tier: `fast_entrypoint!`, which takes",
-        "  the accounts from the same table and walks no record, with a",
-        "  10-byte `#[hopper::state(compact, disc = 1)]` account,",
-        "  `[disc][bump][count]`. It creates the account with",
-        "  `CreateAccountAllowPrefund`, which lamports sent to the address",
-        "  beforehand cannot block, and `increment` checks the address with one",
-        "  SHA-256 under the stored bump after the owner and layout checks.",
-        "- `Hopper (macro)` is `#[derive(Accounts)]` plus `#[program]`: `init`,",
-        "  `payer`, `seeds`, `bump = <arg>` on `initialize`, `bump = stored` on",
-        "  `increment`. The account carries Hopper's 16-byte universal header, so",
-        "  it is 25 bytes; Anchor's row has the same caveat at 24 bytes. The",
-        "  verifier is told the offsets and checks the same post-state.",
-        "- Both Hopper rows, like Quasar's, check the PDA with SHA-256 and no",
-        "  curve check once the account is known to be one the program created.",
-        "  The hand-written Pinocchio row runs the full derivation syscall on",
-        "  every `increment`, which is most of its cost there.",
-        "- The `stored seeds` rows are the same counter with its seeds declared",
-        "  on the account (`seeds = [SEED, authority: Address]`). `initialize`",
-        "  signs the creation with them and stores the authority and the bump",
-        "  in a block after the fields that no mutable borrow of the layout",
-        "  covers, and `increment` compares the signer with the stored",
-        "  authority after the owner and layout checks, where the other rows",
-        "  hash. The account is 57 bytes: header, count, authority, bump.",
-        "  The bump is the last byte and is never zero, so an account that was",
-        "  cut short and grew back is refused. Instructions, accounts and logs",
-        "  are the same.",
-        "- The first of them requires the canonical bump at creation, as Quasar",
-        "  and Anchor do by searching for it. Checking a supplied bump costs",
-        "  nothing when it is 255 and one hash and one curve test for each",
-        "  higher bump otherwise. The verifier's authority has a canonical bump",
-        "  of 250, so this row pays for five. The `any bump` rows accept",
-        "  whichever valid bump they are given, as Pinocchio and Pina do.",
-        "- The `quoted rent` row is told the balance to create the account with",
-        "  in eight more bytes of instruction data, where every other row reads",
-        "  the Rent sysvar. The runtime refuses a transaction that leaves a new",
-        "  account below rent exemption; the verifier makes that test for every",
-        "  row. Read its `initialize` next to the row above it, not next to a",
-        "  program that reads the sysvar.",
-        "- Every program logs one line per counter instruction.",
-        "- The pinned Anchor fixture disables default features and enables",
-        "  `alloc`; its row does not include the default `guardrails` feature.",
-        "- Pinocchio and Pina take the bump from instruction data; Quasar and",
-        "  Anchor search for it on chain inside `initialize`. Both Hopper rows",
-        "  take it from instruction data.",
-        "",
-    ]
-    return "\n".join(lines)
-
-
 RESULTS_JSON = "bench/framework-comparison/results/results.json"
+BASELINE = REPO / "audit/member-storage-2026-12-15"
 
 
-# The sBPF v3 counter table the guides quote: the label each row is shown
-# under, and the results.json row it reads.
-V3_COUNTER_ROWS = (
-    ("Hopper, seeds on the account, any bump, balance quoted", "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)"),
-    ("Hopper, seeds on the account, any bump", "Hopper (macro, stored seeds, any bump, sBPFv3)"),
-    ("Hopper, seeds on the account, canonical bump", "Hopper (macro, stored seeds, sBPFv3)"),
-    ("Hopper, address hashed", "Hopper (macro, sBPFv3)"),
-    ("Hopper raw", "Hopper (substrate, sBPFv3)"),
-    ("Pina 0.25.1, published", "Pina 0.25.1"),
-    ("Pina 0.25.1 with SIMD-0312, published", "Pina 0.25.1 (SIMD-0312)"),
-    ("Quasar, published", "Quasar (rev 5d6adbb)"),
-    ("Anchor v2 rc.4, published", "Anchor v2 (lang-v2, 2.0.0-rc.4)"),
-    ("Pinocchio 0.12.0 by hand, published", "Pinocchio 0.12.0 (hand-written)"),
-)
-
-
-def v3_counter_table(results: dict[str, object]) -> str:
-    rows = {row["label"]: row for row in results["counter"]}
-    missing = [label for _, label in V3_COUNTER_ROWS if label not in rows]
-    if missing:
-        raise SystemExit("the v3 counter table needs rows " + ", ".join(missing))
-    table = ["| PDA counter, sBPF v3 | Program size | Create | Update |", "|---|---:|---:|---:|"]
-    for name, label in V3_COUNTER_ROWS:
-        row = rows[label]
-        table.append(f"| {name} | {row['bytes']:,} B | {row['initialize']:,} CU | {row['increment']:,} CU |")
+def v3_counter_table(results: dict) -> str:
+    table = ["| PDA counter, sBPF v3 | Program bytes | Create CU | Update CU | Account bytes | Rent (lamports) |",
+             "|---|---:|---:|---:|---:|---:|"]
+    for row in results["counter"]:
+        label = row["label"].replace(", sBPFv3", "")
+        table.append(f"| {label} | {row['bytes']:,} | {row['initialize']:,} | {row['increment']:,} | "
+                     f"{row['account_size']:,} | {row['minimum_lamports']:,} |")
     return "\n".join(table)
 
 
-def check_doc_tables(out: Path) -> int:
-    """Check the tables the developer guides quote against results.json: the
-    sBPF v0 three-column table and the sBPF v3 counter table."""
-    results = json.loads((out / "results.json").read_text(encoding="utf-8"))
-    labels = (REFERENCE_FIXTURES["hello"]["label"], "Hopper (substrate)", "Hopper (macro)")
-    table = [
-        f"| Local Mollusk run, {results['generated'][:10]} (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |",
-        "|---|---:|---:|---:|",
-    ]
-    for case, title, template in (
-        ("hello", "Hello world", "{hello:,} CU, {bytes:,} B"),
-        ("counter", "PDA counter, create", "{initialize:,} CU"),
-        ("counter", "PDA counter, update", "{increment:,} CU"),
-        ("counter", "PDA counter, program size", "{bytes:,} B"),
-    ):
-        rows = {row["label"]: row for row in results[case]}
-        if any(label not in rows for label in labels):
-            raise SystemExit(f"{case} documentation needs both Hopper rows and the rebuilt Pinocchio reference")
-        cells = [title, *(template.format_map(rows[label]) for label in labels)]
-        table.append("| " + " | ".join(cells) + " |")
+def hello_table(results: dict) -> str:
+    table = ["| Hello, sBPF v3 | Program bytes | CU |", "|---|---:|---:|"]
+    for row in results["hello"]:
+        label = row["label"].replace(", sBPFv3", "")
+        table.append(f"| {label} | {row['bytes']:,} | {row['hello']:,} |")
+    return "\n".join(table)
 
-    v0 = "\n".join(table)
-    v3 = v3_counter_table(results)
-    expectations = (
-        ("BENCHMARKS.md", (v0, v3)),
-        ("docs/FROM_PINOCCHIO.md", (v0,)),
-        ("docs/WHY_HOPPER.md", (v0, v3)),
-        ("README.md", (v3,)),
-    )
-    stale = [
-        guide
-        for guide, tables in expectations
-        if any(table not in (REPO / guide).read_text(encoding="utf-8") for table in tables)
-    ]
-    if stale:
-        print("Stale benchmark tables in " + ", ".join(stale), file=sys.stderr)
-        print(v0, file=sys.stderr)
-        print(v3, file=sys.stderr)
-        return 1
-    print(f"All {len(expectations)} developer guides' tables match {out / 'results.json'}")
-    return 0
+
+def render_markdown(results: dict) -> str:
+    return "\n".join([
+        "# Framework comparison", "",
+        f"{results['generated']} · sBPF v3 · Agave {results['agave']} · Mollusk {results['mollusk']}",
+        f"{results['toolchain']['cargo-build-sbf']} · platform-tools {results['toolchain']['platform-tools']} · {results['toolchain']['rustc']}",
+        f"Rent uses {results['lamports_per_byte']:,} lamports per byte including 128 bytes of overhead.",
+        "", hello_table(results), "", v3_counter_table(results), "",
+        "The Pinocchio reference logs hello without checking an instruction tag. The Hopper macro checks it.",
+        "Stored seeds add a 32-byte authority. Quoted rent adds eight instruction bytes and still checks the balance.",
+        "Account walk reads consecutive account records instead of the runtime pointer table.", "",
+    ])
+
+
+def check_doc_tables(out: Path) -> int:
+    results = json.loads((out / "results.json").read_bytes())
+    failed = False
+    for name in ("BENCHMARKS.md", "docs/FROM_PINOCCHIO.md", "docs/WHY_HOPPER.md"):
+        doc = (REPO / name).read_text(encoding="utf-8")
+        for table in (hello_table(results), v3_counter_table(results)):
+            if table not in doc:
+                print(f"{name} needs this measured table:\n{table}", file=sys.stderr)
+                failed = True
+    if v3_counter_table(results) not in (REPO / "README.md").read_text(encoding="utf-8"):
+        print("README.md needs the measured sBPF v3 counter table", file=sys.stderr)
+        failed = True
+    return int(failed)
 
 
 def committed_results() -> dict[str, object] | None:
@@ -597,15 +372,14 @@ def ratchet(results: dict[str, object], baseline: dict[str, object] | None) -> l
 
     Same rule as Pina's compute-unit CI policy: any unapproved increase on a
     same-outcome instruction fails, so a change that costs more must say so
-    (`--allow-regression`) and record why. Peer rows are published values and
-    are not compared.
+    (`--allow-regression`) and record why. The peer grid checks all four workloads separately.
     """
     if baseline is None:
         return []
     lines: list[str] = []
     for case in HOPPER_FIXTURES:
-        before = {row["label"]: row for row in baseline.get(case, []) if row.get("source") == "measured here"}
-        after = {row["label"]: row for row in results.get(case, []) if row.get("source") == "measured here"}
+        before = {row["label"]: row for row in baseline.get(case, []) if row.get("source") == "measured here" and row.get("arch") != "v0"}
+        after = {row["label"]: row for row in results.get(case, []) if row.get("source") == "measured here" and row.get("arch") == "v3"}
         for label, old in before.items():
             if label not in after:
                 lines.append(f"{case} / {label}: missing measured row")
@@ -621,23 +395,83 @@ def ratchet(results: dict[str, object], baseline: dict[str, object] | None) -> l
     return lines
 
 
+def local_regressions(results: dict, committed: dict | None) -> list[str]:
+    """Keep gains from the last full run even when HEAD has older local variants."""
+    retained = json.loads((BASELINE / "results.json").read_bytes())
+    return list(dict.fromkeys(ratchet(results, retained) + ratchet(results, committed)))
+
+
+def prepare_observer(checkout: Path, scratch: Path) -> Path:
+    """Instrument the pinned verifier without editing the peer checkout."""
+    source = checkout / "benchmarks/framework-comparison/verifier/src/main.rs"
+    template = FIXTURES.parent / "observer"
+    (scratch / "src").mkdir(parents=True)
+    shutil.copyfile(template / "Cargo.toml.in", scratch / "Cargo.toml")
+    shutil.copyfile(template / "Cargo.lock", scratch / "Cargo.lock")
+    shutil.copytree(REPO / "tools/mollusk-message-compat", scratch / "compat")
+    code = source.read_text(encoding="utf8").replace(".sysvars.rent", ".rent()")
+    init = "let mut mollusk = Mollusk::default();"
+    if code.count(init) != 1:
+        raise ValueError("upstream VM initialization changed")
+    code = code.replace(init, init + f" mollusk.sysvars_mut().rent.lamports_per_byte = {RENT_PER_BYTE};")
+    for role, variable, marker in [
+        ("counter", "counter_account", 'find_account(&initialize_result, &counter, "initialize");'),
+        ("vault", "vault_acc", 'find_account(&init_res, &vault, "vault initialize");'),
+        ("treasury", "treasury_acc", 'find_account(&res, &treasury, "init_treasury");'),
+        ("member", "member1_pda_acc", 'find_account(&res, &member1_pda, "add_member(1)");'),
+        ("proposal", "proposal0_acc", 'find_account(&res, &proposal0_pda, "create_proposal");'),
+    ]:
+        if code.count(marker) != 1:
+            raise ValueError(f"upstream {role} observation point changed")
+        observation = (
+            f'assert_eq!({variable}.owner, program_id);\n'
+            f'let size = {variable}.data.len();\n'
+            f'eprintln!("LAYOUT {role} {{size}} {{}}", mollusk.rent().minimum_balance(size));'
+        )
+        code = code.replace(marker, marker + "\n" + observation)
+    (scratch / "src/main.rs").write_text(code, encoding="utf8")
+    return scratch / "Cargo.toml"
+
+
+def build_grid(checkout: Path, out: Path) -> None:
+    rows = []
+    for case in ("hello", "counter", "vault", "treasury"):
+        for peer in ("hopper", "pinocchio", "quasar", "anchor_v1", "anchor_v2", "pina", "pina-alt"):
+            folder = "pina" if peer == "pina-alt" else peer
+            root = FIXTURES if peer == "hopper" else checkout / "benchmarks/framework-comparison/programs"
+            manifest = root / case / folder / "Cargo.toml"
+            lock = REPO / "Cargo.lock" if peer == "hopper" else manifest.with_name("Cargo.lock")
+            dest = out / "grid" / case / peer
+            dest.mkdir(parents=True, exist_ok=True)
+            features = []
+            if peer == "pina-alt":
+                features = ["benchmark-unchecked" if case == "hello" else "simd-0312"]
+            build_fixture(manifest, dest, ",".join(features))
+            elf = dest / f"{case}_{folder}.so"
+            rows.append(dict(case=case, framework=peer, ok=True, features=features,
+                             lockSha256=hashlib.sha256(lock.read_bytes()).hexdigest(),
+                             bytes=elf.stat().st_size, sha256=elf_digest(elf)))
+    (out / "builds.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf8")
+
+
 def measure_peer_grid(checkout: Path, out: Path, skip_build: bool, allow_regression: bool) -> dict[str, str]:
     recipe = REPO / "audit" / "framework-baseline-2026-12-11"
-    pinned = "7e49c7dde4b2b0d937c02507296e8bee00a1e954"
+    pinned = "565bfc4e43bc8714601a31ea748a5f4c18e58ca9"
     revision = run(["git", "rev-parse", "HEAD"], cwd=checkout).strip()
     if revision != pinned or run(["git", "status", "--porcelain"], cwd=checkout).strip():
         raise SystemExit(f"the peer grid needs a clean Pina checkout at {pinned}")
-    observer_target = target_dir() / "pina-observer"
-    observer = observer_target / "release" / ("framework-verifier.exe" if os.name == "nt" else "framework-verifier")
-    if not skip_build:
-        run([sys.executable, str(recipe / "build.py"), str(REPO), str(checkout), str(out)],
+    observer = target_dir() / "debug" / ("peer-observer.exe" if os.name == "nt" else "peer-observer")
+    check_lock(FIXTURES.parent / "observer/Cargo.lock")
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        manifest = prepare_observer(checkout, Path(staging))
+        run(["cargo", "build", "--locked", "--manifest-path", str(manifest)],
             env=dict(os.environ, CARGO_TARGET_DIR=str(target_dir())))
-        with tempfile.TemporaryDirectory(dir=out) as staging:
-            run([sys.executable, str(recipe / "observe-layouts.py"), str(checkout), str(Path(staging) / "verifier")],
-                env=dict(os.environ, CARGO_TARGET_DIR=str(observer_target)))
+    if not skip_build:
+        build_grid(checkout, out)
     command = [sys.executable, str(recipe / "measure.py"), str(observer), str(out / "grid"), str(out / "flows.json")]
+    command += ["--hopper-header-bytes", str(HOPPER_HEADERED["bump_offset"])]
     if not allow_regression:
-        command += ["--baseline", str(recipe / "verified-flows.json")]
+        command += ["--baseline", str(BASELINE / "flows.json")]
     run(command)
     if run(["git", "rev-parse", "HEAD"], cwd=checkout).strip() != pinned or run(
         ["git", "status", "--porcelain"], cwd=checkout
@@ -647,15 +481,52 @@ def measure_peer_grid(checkout: Path, out: Path, skip_build: bool, allow_regress
             "flows_sha256": hashlib.sha256((out / "flows.json").read_bytes()).hexdigest()}
 
 
+def verify_grid(out: Path, results: dict) -> None:
+    builds = json.loads((out / "builds.json").read_bytes())
+    flows = json.loads((out / "flows.json").read_bytes())
+    check_observations(builds, flows, results)
+    for row in builds:
+        case, peer = row["case"], row["framework"]
+        [elf] = (out / "grid" / case / peer).glob("*.so")
+        if row["sha256"] != elf_digest(elf):
+            raise SystemExit(f"{case}/{peer} build hash changed")
+
+
+def check_observations(builds: list[dict], flows: list[dict], results: dict) -> None:
+    binaries = {(r["case"], r["framework"]): (r["sha256"], r["bytes"]) for r in builds}
+    if len(binaries) != 28 or len(builds) != 28 or len(flows) != 28:
+        raise SystemExit("incomplete framework grid")
+    for row in flows:
+        case, peer = row["case"], row["framework"]
+        if binaries.pop((case, peer), None) != (row["sha256"], row["bytes"]):
+            raise SystemExit(f"{case}/{peer} differs from its build record")
+        if not row["instructions"] or not all(s["ok"] for s in row["instructions"]):
+            raise SystemExit(f"{case}/{peer} did not complete")
+        for layout in row["layouts"].values():
+            if layout["minimumLamports"] != (layout["bytes"] + 128) * RENT_PER_BYTE:
+                raise SystemExit(f"{case}/{peer} measured a different rent schedule")
+        if peer == "hopper" and case in HOPPER_FIXTURES:
+            [control] = [r for r in results[case] if r["label"] == "Hopper (macro, sBPFv3)"]
+            if control["elf_sha256"] != row["sha256"] or any(
+                control[s["name"]] != s["compute_units"] for s in row["instructions"]
+            ):
+                raise SystemExit(f"{case} differs between the two verifiers")
+            if case == "counter" and row["layouts"]["counter"]["bytes"] != control["account_size"]:
+                raise SystemExit("the two verifiers disagree about counter size")
+
+
 def main() -> int:
+    global PLATFORM_TOOLS
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--platform-tools", choices=("v1.57", "v1.58"), default=PLATFORM_TOOLS,
+                        help="select the retained compiler or the v1.58 comparison")
     parser.add_argument("--out", default=str(REPO / "bench" / "framework-comparison" / "results"))
     parser.add_argument("--peer-checkout", type=Path,
                         help="also run the pinned four-workload grid against a local Pina checkout")
     parser.add_argument("--check-docs", action="store_true", help="check guide tables against results.json without building")
     parser.add_argument(
         "--reference-dir",
-        default=str(REPO / "bench" / "framework-comparison" / "reference"),
+        type=Path,
         help="pina's pinocchio fixtures (hello/, counter/) to rebuild as the cross-check",
     )
     parser.add_argument("--no-reference", action="store_true", help="skip the pinocchio cross-check rows")
@@ -664,20 +535,29 @@ def main() -> int:
     parser.add_argument(
         "--allow-regression",
         action="store_true",
-        help="publish results even when a Hopper row costs more CU or bytes than the committed results.json",
+        help="record a diagnostic run even when costs exceed the retained or committed measurements",
     )
     args = parser.parse_args()
+    PLATFORM_TOOLS = args.platform_tools
     if args.check_docs:
         return check_doc_tables(Path(args.out))
+    if not args.peer_checkout and not args.reference_dir:
+        args.reference_dir = FIXTURES.parent / "reference"
+    if args.peer_checkout and not args.reference_dir:
+        args.reference_dir = args.peer_checkout.resolve() / "benchmarks/framework-comparison/programs"
+        for case, ref in REFERENCE_FIXTURES.items():
+            ref["directory"] = f"{case}/pinocchio"
     if args.no_reference:
         args.reference_dir = None
-    elif not (Path(args.reference_dir) / "counter" / "Cargo.toml").is_file():
+    elif not args.reference_dir or not (args.reference_dir / str(REFERENCE_FIXTURES["counter"]["directory"]) / "Cargo.toml").is_file():
         raise SystemExit(
             f"pina's pinocchio fixtures are not in {args.reference_dir}. "
-            "bench/framework-comparison/README.md says where to copy them from; "
+            "pass --peer-checkout with the pinned Pina checkout, or use --reference-dir. "
             "--no-reference leaves the cross-check rows out."
         )
 
+    versions = tool_versions()
+    check_lock(REPO / "Cargo.lock")
     source_commit = run(["git", "rev-parse", "HEAD"], cwd=REPO).strip()
     source_status = run(["git", "status", "--porcelain"], cwd=REPO)
     if args.require_clean and (source_status.strip() or args.skip_build):
@@ -697,7 +577,7 @@ def main() -> int:
                 if (manifest, arch, features) in built:
                     continue
                 built.add((manifest, arch, features))
-                build_fixture(manifest, artifact_dir(artifacts, row), arch, features)
+                build_fixture(manifest, artifact_dir(artifacts, row), features)
         if args.reference_dir:
             for case, row in REFERENCE_FIXTURES.items():
                 manifest = Path(args.reference_dir) / str(row["directory"]) / "Cargo.toml"
@@ -705,17 +585,12 @@ def main() -> int:
 
     verifier = build_verifier()
 
-    mollusk = "unknown"
-    lock = (REPO / "Cargo.lock").read_text(encoding="utf-8").splitlines()
-    for index, line in enumerate(lock):
-        if line.strip() == 'name = "mollusk-svm"' and index + 1 < len(lock):
-            mollusk = lock[index + 1].split('"')[1]
-            break
-
     results: dict[str, object] = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "toolchain": tool_versions(),
-        "mollusk": mollusk,
+        "toolchain": versions,
+        "mollusk": MOLLUSK,
+        "agave": AGAVE,
+        "lamports_per_byte": RENT_PER_BYTE,
         "release_profile": RELEASE_PROFILE,
         "program_ids": PROGRAM_IDS,
         "source_commit": source_commit,
@@ -730,29 +605,32 @@ def main() -> int:
             so = artifact_dir(artifacts, row) / f"{row['crate']}.so"
             measured = measure(verifier, case, so, row)
             measured["source"] = "measured here"
-            measured["arch"] = row.get("arch", "v0")
+            measured["arch"] = "v3"
             table.append(measured)
         if args.reference_dir:
             row = REFERENCE_FIXTURES[case]
             so = artifacts / f"{row['crate']}.so"
             measured = measure(verifier, case, so, row)
+            measured["arch"] = "v3"
             measured["source"] = "measured here (cross-check)"
             table.append(measured)
-        for published in PINA_PUBLISHED[case]:
-            table.append({**published, "source": "pina published"})
         results[case] = table
 
+    for row in results["counter"]:
+        if row["minimum_lamports"] != (row["account_size"] + 128) * RENT_PER_BYTE:
+            raise SystemExit("the local verifier used a different rent schedule")
     if args.peer_checkout:
         results["peer_grid"] = measure_peer_grid(args.peer_checkout.resolve(), out, args.skip_build, args.allow_regression)
+        verify_grid(out, results)
     if (run(["git", "rev-parse", "HEAD"], cwd=REPO).strip() != source_commit
             or run(["git", "status", "--porcelain"], cwd=REPO) != source_status):
         raise SystemExit("source changed during benchmark capture; no results published")
-    regressions = ratchet(results, committed_results())
+    regressions = local_regressions(results, committed_results())
     for line in regressions:
         sys.stderr.write(f"regression: {line}\n")
     if regressions and not args.allow_regression:
         raise SystemExit(
-            "a Hopper row costs more than the committed results.json; review the change and rerun "
+            "a Hopper row regressed against the retained or committed results. Review the change and rerun "
             "with --allow-regression to publish it deliberately"
         )
     (out / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")

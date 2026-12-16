@@ -1,0 +1,509 @@
+--- a/crates/hopper-core/src/abi/mod.rs
++++ b/crates/hopper-core/src/abi/mod.rs
+@@ -11,11 +11,13 @@
+ mod boolean;
+ mod field_ref;
+ mod integers;
++mod permissions;
+ mod typed_address;
+ 
+ pub use boolean::WireBool;
+ pub use field_ref::{FieldMut, FieldRef};
+ pub use integers::{WireI128, WireI16, WireI32, WireI64, WireU128, WireU16, WireU32, WireU64};
++pub use permissions::PermissionByte;
+ pub use typed_address::{
+     Authority, Mint, Program, Token, TokenAccount, TypedAddress, UntypedAddress,
+ };
+--- /dev/null
++++ b/crates/hopper-core/src/abi/permissions.rs
+@@ -0,0 +1,117 @@
++//! A set of permissions with an independent enabled bit.
++
++/// Pack a nonempty set of up to seven permissions and an enabled flag.
++///
++/// Store the result in a `u8` account field. Bits 0 through 6 carry the
++/// permission mask. Bit 7 enables the set. Both empty encodings (`0x00`
++/// and `0x80`) deny every request, including an empty request.
++///
++/// Disabling a set retains its bits. Use [`Self::allows`] to authorize an
++/// operation. [`Self::flags`] also returns the bits of disabled sets.
++///
++/// ```
++/// use hopper_core::abi::PermissionByte;
++/// let paused = PermissionByte::encode(3, false).unwrap();
++/// assert_eq!(PermissionByte::flags(paused), 3);
++/// assert!(!PermissionByte::allows(paused, 1));
++/// let live = PermissionByte::encode(3, true).unwrap();
++/// assert!(PermissionByte::allows(live, 3));
++/// assert!(!PermissionByte::allows(live, 4));
++/// ```
++pub struct PermissionByte;
++
++impl PermissionByte {
++    const ENABLED: u8 = 0x80;
++
++    /// Reject a zero mask or any mask that uses the enabled bit.
++    #[inline(always)]
++    pub const fn encode(flags: u8, enabled: bool) -> Result<u8, hopper_runtime::ProgramError> {
++        if flags == 0 || flags >= Self::ENABLED {
++            return Err(hopper_runtime::ProgramError::InvalidArgument);
++        }
++        Ok(if enabled {
++            flags | Self::ENABLED
++        } else {
++            flags
++        })
++    }
++
++    /// Return the stored flags regardless of whether they are enabled.
++    #[inline(always)]
++    pub const fn flags(byte: u8) -> u8 {
++        byte & !Self::ENABLED
++    }
++
++    /// An empty set stays disabled even if bit 7 is set.
++    #[inline(always)]
++    pub const fn enabled(byte: u8) -> bool {
++        byte > Self::ENABLED
++    }
++
++    /// Require an enabled set and every requested bit. Reject empty or invalid masks.
++    #[inline(always)]
++    pub const fn allows(byte: u8, required: u8) -> bool {
++        required != 0
++            && required < Self::ENABLED
++            && Self::enabled(byte)
++            && byte & required == required
++    }
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn permissions_match_independent_fields() {
++    let flags: u8 = kani::any();
++    let active: bool = kani::any();
++    let required: u8 = kani::any();
++    match PermissionByte::encode(flags, active) {
++        Ok(byte) => {
++            assert!(flags != 0 && flags <= 127);
++            assert_eq!(PermissionByte::flags(byte), flags);
++            assert_eq!(PermissionByte::enabled(byte), active);
++            assert_eq!(
++                PermissionByte::allows(byte, required),
++                active && required != 0 && flags & required == required
++            );
++        }
++        Err(error) => {
++            assert!(flags == 0 || flags > 127);
++            assert_eq!(error, hopper_runtime::ProgramError::InvalidArgument);
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::PermissionByte;
++
++    #[test]
++    fn every_nonempty_set_round_trips_with_both_states() {
++        for flags in 0..=u8::MAX {
++            for enabled in [false, true] {
++                let packed = PermissionByte::encode(flags, enabled);
++                if !(1..=127).contains(&flags) {
++                    assert_eq!(packed, Err(hopper_runtime::ProgramError::InvalidArgument));
++                    continue;
++                }
++                let byte = packed.unwrap();
++                assert_eq!(PermissionByte::flags(byte), flags);
++                assert_eq!(PermissionByte::enabled(byte), enabled);
++            }
++        }
++    }
++
++    #[test]
++    fn all_bit_patterns_and_masks_match_the_permission_rule() {
++        for byte in 0..=u8::MAX {
++            for mask in 0..=u8::MAX {
++                let expected = byte > 128 && mask != 0 && (byte & 127) & mask == mask;
++                assert_eq!(
++                    PermissionByte::allows(byte, mask),
++                    expected,
++                    "{byte} {mask}"
++                );
++            }
++        }
++    }
++}
+--- a/src/prelude.rs
++++ b/src/prelude.rs
+@@ -227,7 +227,8 @@
+ pub type Result<T = (), E = ProgramError> = core::result::Result<T, E>;
+ 
+ pub use hopper_core::abi::{
+-    WireBool, WireI128, WireI16, WireI32, WireI64, WireU128, WireU16, WireU32, WireU64,
++    PermissionByte, WireBool, WireI128, WireI16, WireI32, WireI64, WireU128, WireU16, WireU32,
++    WireU64,
+ };
+ pub use hopper_runtime::{EnumByte, OptionByte, UnitEnum};
+ 
+--- a/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
+@@ -46,8 +46,8 @@
+ 
+ #[account(tag9, seeds = [MEMBER, treasury: Address, authority: Address], any_bump)]
+ pub struct Member {
+-    pub role: u8,
+-    pub active: u8,
++    /// Role bits 0 and 1 survive suspension. Bit 7 enables the role.
++    pub permissions: u8,
+     pub spent: u64,
+     pub limit: u64,
+ }
+@@ -267,8 +267,7 @@
+             .ok_or(ProgramError::ArithmeticOverflow)?;
+ 
+         let member = &mut ctx.accounts.member;
+-        member.role = role;
+-        member.active = 1;
++        member.permissions = PermissionByte::encode(role, true)?;
+         member.limit.set(limit);
+         Ok(())
+     }
+@@ -282,9 +281,8 @@
+     ) -> ProgramResult {
+         require!((1..=3).contains(&role), ProgramError::InvalidArgument);
+         let member = &mut ctx.accounts.member;
+-        member.role = role;
++        member.permissions = PermissionByte::encode(role, active != 0)?;
+         member.limit.set(limit);
+-        member.active = u8::from(active != 0);
+         Ok(())
+     }
+ 
+@@ -306,7 +304,10 @@
+         let treasury = &mut ctx.accounts.treasury;
+         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
+         let member = &ctx.accounts.member;
+-        require!(member.active != 0, ProgramError::IncorrectAuthority);
++        require!(
++            PermissionByte::enabled(member.permissions),
++            ProgramError::IncorrectAuthority
++        );
+         require!(amount <= member.limit.get(), ProgramError::InvalidArgument);
+         treasury.proposal_nonce.checked_add_assign(1)?;
+ 
+@@ -323,7 +324,7 @@
+         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
+         let voter = &ctx.accounts.voter_member;
+         require!(
+-            voter.active != 0 && voter.role & APPROVES != 0,
++            PermissionByte::allows(voter.permissions, APPROVES),
+             ProgramError::IncorrectAuthority
+         );
+         let voter = ctx.accounts.voter.key();
+@@ -347,7 +348,7 @@
+         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
+         let member = &mut ctx.accounts.executor_member;
+         require!(
+-            member.active != 0 && member.role & EXECUTES != 0,
++            PermissionByte::allows(member.permissions, EXECUTES),
+             ProgramError::IncorrectAuthority
+         );
+         let proposal = &mut ctx.accounts.proposal;
+--- a/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
+@@ -43,7 +43,11 @@
+     9
+ };
+ const TREASURY_LEN: usize = HEADER + 3 + 32 + 8 + 8 + 32 + 1;
+-const MEMBER_LEN: usize = HEADER + 2 + 8 + 8 + 64 + 1;
++const MEMBER_FIELDS: usize = if HEADER == 9 { 1 } else { 2 };
++const SPENT: usize = HEADER + MEMBER_FIELDS;
++const MEMBER_TREASURY: usize = SPENT + 16;
++const MEMBER_WALLET: usize = MEMBER_TREASURY + 32;
++const MEMBER_LEN: usize = MEMBER_WALLET + 32 + 1;
+ const PROPOSAL_LEN: usize = HEADER + 2 + 32 + 32 + 8 + 32 + 32 + 8 + 1;
+ 
+ fn wallet(lamports: u64) -> Account {
+@@ -217,7 +221,17 @@
+ 
+ /// Run the published flow through `approve_proposal`, checking state as it
+ /// goes, and return the compute of each measured step.
++fn encoded(role: u8, active: bool) -> u8 {
++    role | ((active as u8) << 7)
++}
++
+ fn run_to_approval(t: &Treasury) -> (Flow, Vec<(&'static str, u64)>) {
++    run_with_fields(t, MEMBER_FIELDS)
++}
++
++fn run_with_fields(t: &Treasury, fields: usize) -> (Flow, Vec<(&'static str, u64)>) {
++    let spent = HEADER + fields;
++    let stored = spent + 16;
+     let mut steps = Vec::new();
+     let (treasury_key, treasury_bump) = t.treasury;
+ 
+@@ -332,18 +346,16 @@
+         admin = account(&result, &ADMIN);
+         treasury = account(&result, &treasury_key);
+         let member = account(&result, &member_key);
+-        assert_eq!(member.data.len(), MEMBER_LEN);
+-        assert_eq!(&member.data[HEADER..HEADER + 2], &[role, 1]);
+-        assert_eq!(
+-            (word(&member, HEADER + 2), word(&member, HEADER + 10)),
+-            (0, limit)
+-        );
+-        assert_eq!(
+-            &member.data[HEADER + 18..HEADER + 50],
+-            treasury_key.as_ref()
+-        );
+-        assert_eq!(&member.data[HEADER + 50..HEADER + 82], wallet_key.as_ref());
+-        assert_eq!(member.data[HEADER + 82], bump);
++        assert_eq!(member.data.len(), stored + 65);
++        if fields == 1 {
++            assert_eq!(member.data[HEADER], encoded(role, true));
++        } else {
++            assert_eq!(&member.data[HEADER..HEADER + 2], &[role, 1]);
++        }
++        assert_eq!((word(&member, spent), word(&member, spent + 8)), (0, limit));
++        assert_eq!(&member.data[stored..stored + 32], treasury_key.as_ref());
++        assert_eq!(&member.data[stored + 32..stored + 64], wallet_key.as_ref());
++        assert_eq!(member.data[stored + 64], bump);
+         members.push(member);
+     }
+     assert_eq!(treasury.data[HEADER + 1], 2);
+@@ -365,7 +377,7 @@
+     assert_eq!(result.raw_result, Ok(()));
+     steps.push(("update_member", result.compute_units_consumed));
+     member_one = account(&result, &t.member_one.0);
+-    assert_eq!(word(&member_one, HEADER + 10), 2_000_000);
++    assert_eq!(word(&member_one, spent + 8), 2_000_000);
+ 
+     // create_proposal(250_000, bump) by member one
+     let mut data = vec![7];
+@@ -456,10 +468,7 @@
+     let treasury = account(&result, &t.treasury.0);
+     assert_eq!(treasury.lamports, flow.treasury.lamports - 250_000);
+     assert_eq!(account(&result, &RECIPIENT).lamports, 1_250_000);
+-    assert_eq!(
+-        word(&account(&result, &t.member_one.0), HEADER + 2),
+-        250_000
+-    );
++    assert_eq!(word(&account(&result, &t.member_one.0), SPENT), 250_000);
+     assert_eq!(account(&result, &t.proposal.0).data[HEADER], 1);
+ 
+     // remove_member(member two)
+@@ -654,7 +663,7 @@
+     // context declares `seeds = [MEMBER, treasury, _]`, so the treasury
+     // the member stores is compared and the wallet it stores is not.
+     let mut foreign = flow.member_one.clone();
+-    foreign.data[HEADER + 18..HEADER + 50].copy_from_slice(stranger.as_ref());
++    foreign.data[MEMBER_TREASURY..MEMBER_WALLET].copy_from_slice(stranger.as_ref());
+     let mut data = vec![5, 3];
+     data.extend_from_slice(&1u64.to_le_bytes());
+     data.push(1);
+@@ -674,7 +683,7 @@
+     );
+     // Any wallet's member of this treasury is updated: the `_` seed.
+     let mut another_wallet = flow.member_one.clone();
+-    another_wallet.data[HEADER + 50..HEADER + 82].copy_from_slice(stranger.as_ref());
++    another_wallet.data[MEMBER_WALLET..MEMBER_LEN - 1].copy_from_slice(stranger.as_ref());
+     assert_eq!(update(another_wallet).raw_result, Ok(()));
+ 
+     // A proposal of another treasury is neither approved nor executed
+@@ -747,9 +756,8 @@
+         assert_eq!(account(&result, &RECIPIENT).lamports, 1_000_000, "{what}");
+     };
+ 
+-    // The stored treasury and wallet follow the header and the
+-    // 18 bytes of fields. One flipped bit in either is another member.
+-    for offset in HEADER + 18..MEMBER_LEN - 1 {
++    // A change to either stored address would identify another member.
++    for offset in MEMBER_TREASURY..MEMBER_LEN - 1 {
+         let mut changed = flow.member_one.clone();
+         changed.data[offset] ^= 1;
+         refused(
+@@ -1008,3 +1016,183 @@
+         assert_eq!(account(&b, &new.treasury.0), before.treasury);
+     }
+ }
++
++fn update_member(t: &Treasury, f: &Flow, role: u8, active: u8) -> InstructionResult {
++    let mut data = vec![5, role];
++    data.extend_from_slice(&2_000_000u64.to_le_bytes());
++    data.push(active);
++    t.run(
++        &data,
++        &[
++            (ADMIN, true, false, f.admin.clone()),
++            (t.treasury.0, false, false, f.treasury.clone()),
++            (t.member_one.0, false, true, f.member_one.clone()),
++        ],
++    )
++}
++
++#[test]
++#[ignore = "requires the two-byte and single-byte member fixtures"]
++fn compare_member_permissions() {
++    let old = Treasury::from_env("HOPPER_MEMBER_CONTROL_SBF");
++    let new = Treasury::new();
++    let (a, _) = run_with_fields(&old, 2);
++    let (b, _) = run_to_approval(&new);
++    assert_eq!(a.treasury, b.treasury);
++    assert_eq!(a.proposal, b.proposal);
++    assert_eq!(a.member_one.data.len(), b.member_one.data.len() + 1);
++    assert_ne!(&a.member_one.data[1..HEADER], &b.member_one.data[1..HEADER]);
++
++    // The two programs share every address. Neither may accept the other's member.
++    for (t, original, other) in [(&new, &b, &a), (&old, &a, &b)] {
++        let mut wrong = clone(original);
++        wrong.member_one = other.member_one.clone();
++        let result = execute(t, &wrong);
++        assert!(result.raw_result.is_err());
++        assert_eq!(account(&result, &t.member_one.0), other.member_one);
++        assert_eq!(account(&result, &t.treasury.0), original.treasury);
++        assert_eq!(account(&result, &t.proposal.0), original.proposal);
++        wrong.member_one = original.member_one.clone();
++        wrong.member_one.data[..HEADER].copy_from_slice(&other.member_one.data[..HEADER]);
++        let result = execute(t, &wrong);
++        assert_eq!(result.raw_result, Err(InstructionError::InvalidAccountData));
++        assert_eq!(account(&result, &t.member_one.0), wrong.member_one);
++    }
++
++    let check = |kind: &str,
++                 role: u8,
++                 active: u8,
++                 before: &InstructionResult,
++                 after: &InstructionResult| {
++        assert_eq!(
++            before.raw_result, after.raw_result,
++            "{kind} role={role} active={active}"
++        );
++        assert!(
++            after.compute_units_consumed <= before.compute_units_consumed,
++            "{kind} {role} {active}"
++        );
++        if matches!(active, 0 | 1 | 255) && matches!(role, 0..=4 | 128 | 255) {
++            println!(
++                "member-call {}",
++                serde_json::json!({
++                    "call": kind, "role": role, "active": active, "result": format!("{:?}", after.raw_result),
++                    "controlCu": before.compute_units_consumed, "candidateCu": after.compute_units_consumed
++                })
++            );
++        }
++    };
++
++    for role in 0..=u8::MAX {
++        let (before, after) = (
++            update_member(&old, &a, role, 1),
++            update_member(&new, &b, role, 1),
++        );
++        check("role", role, 1, &before, &after);
++        if !(1..=3).contains(&role) {
++            assert_eq!(after.raw_result, Err(InstructionError::InvalidArgument));
++            assert_eq!(account(&after, &new.member_one.0), b.member_one);
++            continue;
++        }
++        for active in 0..=u8::MAX {
++            let (before, after) = (
++                update_member(&old, &a, role, active),
++                update_member(&new, &b, role, active),
++            );
++            check("update", role, active, &before, &after);
++            assert_eq!(after.raw_result, Ok(()));
++            let m = account(&before, &old.member_one.0);
++            let n = account(&after, &new.member_one.0);
++            assert_eq!(&m.data[HEADER..HEADER + 2], &[role, u8::from(active != 0)]);
++            assert_eq!(n.data[HEADER], encoded(role, active != 0));
++            assert_eq!(&m.data[HEADER + 2..], &n.data[HEADER + 1..]);
++            if !matches!(active, 0 | 1 | 255) {
++                continue;
++            }
++            let mut prior = clone(&a);
++            prior.member_one = m;
++            let mut current = clone(&b);
++            current.member_one = n;
++            let create = |t: &Treasury, f: &Flow| {
++                let mut treasury = f.treasury.clone();
++                treasury.data[HEADER + 35..HEADER + 43].copy_from_slice(&0u64.to_le_bytes());
++                let mut data = vec![7];
++                data.extend_from_slice(&250_000u64.to_le_bytes());
++                data.push(t.proposal.1);
++                t.run(
++                    &data,
++                    &[
++                        (MEMBER_ONE, true, true, wallet(1_000_000_000)),
++                        (t.treasury.0, false, true, treasury),
++                        (t.member_one.0, false, false, f.member_one.clone()),
++                        (RECIPIENT, false, false, wallet(1_000_000)),
++                        (t.proposal.0, false, true, Account::default()),
++                        t.system(),
++                    ],
++                )
++            };
++            let before = create(&old, &prior);
++            let after = create(&new, &current);
++            check("create", role, active, &before, &after);
++            assert_eq!(
++                after.raw_result,
++                if active == 0 {
++                    Err(InstructionError::IncorrectAuthority)
++                } else {
++                    Ok(())
++                }
++            );
++            assert_eq!(
++                account(&before, &old.proposal.0),
++                account(&after, &new.proposal.0)
++            );
++            assert_eq!(
++                account(&before, &old.treasury.0),
++                account(&after, &new.treasury.0)
++            );
++            let approve = |t: &Treasury, f: &Flow| {
++                t.run(
++                    &[8],
++                    &[
++                        (MEMBER_ONE, true, false, wallet(1_000_000)),
++                        (t.treasury.0, false, false, f.treasury.clone()),
++                        (t.member_one.0, false, false, f.member_one.clone()),
++                        (t.proposal.0, false, true, f.proposal.clone()),
++                    ],
++                )
++            };
++            for (kind, mask, before, after) in [
++                ("execute", 2, execute(&old, &prior), execute(&new, &current)),
++                ("approve", 1, approve(&old, &prior), approve(&new, &current)),
++            ] {
++                check(kind, role, active, &before, &after);
++                let allowed = active != 0 && role & mask != 0;
++                assert_eq!(
++                    after.raw_result,
++                    if allowed {
++                        Ok(())
++                    } else {
++                        Err(InstructionError::IncorrectAuthority)
++                    }
++                );
++                assert_eq!(
++                    account(&before, &old.proposal.0),
++                    account(&after, &new.proposal.0)
++                );
++                assert_eq!(
++                    account(&before, &old.treasury.0),
++                    account(&after, &new.treasury.0)
++                );
++                assert_eq!(
++                    &account(&before, &old.member_one.0).data[HEADER + 2..],
++                    &account(&after, &new.member_one.0).data[HEADER + 1..]
++                );
++                if !allowed {
++                    assert_eq!(account(&after, &new.proposal.0), current.proposal);
++                    assert_eq!(account(&after, &new.member_one.0), current.member_one);
++                    assert_eq!(account(&after, &new.treasury.0), current.treasury);
++                }
++            }
++        }
++    }
++}

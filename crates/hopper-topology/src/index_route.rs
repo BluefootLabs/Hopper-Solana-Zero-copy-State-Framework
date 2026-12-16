@@ -219,6 +219,28 @@ mod tests {
         };
         let mut ids = [u64::MAX, 4, 17, 1, 0, 17].map(|id| id.to_string());
         let first = plan("3", &ids).unwrap();
+        let packed = manifest.replace(
+            "\"layoutId\":\"185868464c84f828\"",
+            "\"layoutId\":\"f828e7a797b9b37b\",\"fields\":[{\"offset\":10}]",
+        );
+        assert!(candidates(&packed, "Inventory", program, merchant, "3", &ids).is_err());
+        let packed = packed.replace(
+            "\"scheme\":",
+            "\"addressId\":\"185868464c84f828\",\"scheme\":",
+        );
+        assert_eq!(
+            first,
+            candidates(&packed, "Inventory", program, merchant, "3", &ids).unwrap()
+        );
+        assert!(candidates(
+            &packed.replace("1858", "1958"),
+            "Inventory",
+            program,
+            merchant,
+            "3",
+            &ids
+        )
+        .is_err());
         ids.reverse();
         assert_eq!(first, plan("3", &ids).unwrap());
         let value: Value = serde_json::from_str(&first).unwrap();

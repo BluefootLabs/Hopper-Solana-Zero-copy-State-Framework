@@ -715,8 +715,11 @@ pub(super) fn borrow_history<'a>(
 }
 
 // instruction_layout validated the complete sequence of 33-byte account metas.
-pub(super) fn metas<'a>(ix: &IntrospectedInstruction<'a>) -> core::slice::ChunksExact<'a, u8> {
-    ix.data[ix.accounts_offset..ix.program_id_offset].chunks_exact(33)
+pub(super) fn metas<'a>(ix: &IntrospectedInstruction<'a>) -> core::slice::Iter<'a, [u8; 33]> {
+    ix.data[ix.accounts_offset..ix.program_id_offset]
+        .as_chunks::<33>()
+        .0
+        .iter()
 }
 
 /// Host-side export used by `program_manifest!` to give clients the on-chain

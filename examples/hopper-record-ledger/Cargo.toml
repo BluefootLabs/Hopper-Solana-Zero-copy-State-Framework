@@ -10,6 +10,7 @@ description = "One ledger settlement over logical records on one or several Sola
 crate-type = ["cdylib"]
 
 [features]
+packed-pages = []
 grouped = []
 profiled = []
 two-lane = []

@@ -74,7 +74,7 @@ pub(super) fn keccak256(parts: &[&[u8]]) -> [u8; 32] {
     state[(KECCAK_RATE - 1) / 8] ^= 0x80u64 << (8 * ((KECCAK_RATE - 1) % 8));
     keccak_f(&mut state);
     let mut digest = [0u8; 32];
-    for (chunk, lane) in digest.chunks_exact_mut(8).zip(state) {
+    for (chunk, lane) in digest.as_chunks_mut::<8>().0.iter_mut().zip(state) {
         chunk.copy_from_slice(&lane.to_le_bytes());
     }
     digest
@@ -247,7 +247,7 @@ pub(super) fn sha512(parts: &[&[u8]]) -> [u8; 64] {
     block[112..].copy_from_slice(&length.wrapping_mul(8).to_be_bytes());
     sha512_compress(&mut state, &block);
     let mut digest = [0u8; 64];
-    for (chunk, word) in digest.chunks_exact_mut(8).zip(state) {
+    for (chunk, word) in digest.as_chunks_mut::<8>().0.iter_mut().zip(state) {
         chunk.copy_from_slice(&word.to_be_bytes());
     }
     digest

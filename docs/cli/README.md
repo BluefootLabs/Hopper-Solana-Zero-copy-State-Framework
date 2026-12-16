@@ -12,6 +12,7 @@ live cluster.
 | `hopper init` | (see CLI_REFERENCE) | Scaffold a new Hopper program crate |
 | `hopper build` | [build.md](build.md) | Build to SBF (default) or host (`--host`) |
 | `hopper test` | (see CLI_REFERENCE) | Run `cargo test` for the package |
+| `hopper pack` | [CLI reference](../CLI_REFERENCE.md) | Write a compact sBPF v3 deployment copy |
 | `hopper deploy` | [deploy.md](deploy.md) | Quote live rent (`--dry-run`) or build + deploy a fresh program |
 | `hopper upgrade` | [upgrade.md](upgrade.md) | Redeploy against an existing program id |
 | `hopper close` | [close.md](close.md) | Close a program/buffer, reclaim rent |

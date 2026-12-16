@@ -143,9 +143,8 @@ fn process_init_book(program_id: &Address, accounts: &[AccountView], data: &[u8]
         // Compare bounded blocks so the SBF compiler can use word loads.
         // A byte-at-a-time scan of this large account exceeds the ordinary
         // instruction budget. The remainder check still covers every byte.
-        let mut blocks = bytes.chunks_exact(32);
-        if blocks.any(|block| block != [0; 32]) || blocks.remainder().iter().any(|byte| *byte != 0)
-        {
+        let (blocks, tail) = bytes.as_chunks::<32>();
+        if blocks.iter().any(|block| block != &[0; 32]) || tail.iter().any(|byte| *byte != 0) {
             return Err(ProgramError::AccountAlreadyInitialized);
         }
     }

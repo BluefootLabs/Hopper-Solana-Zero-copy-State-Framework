@@ -1,0 +1,108 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "host": {
+    "rustc": "1.99.1 (58cf8f9c3)",
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "workspace": {
+      "passed": 3585,
+      "failed": 0,
+      "ignored": 144
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "clippy": "cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings",
+    "clippyExit": 0
+  },
+  "programs": {
+    "vm": "Mollusk 0.18.1 / Agave 4.5.0",
+    "arch": "sBPF v3",
+    "gridBuilds": 28,
+    "gridSha256": "c8a83f04a8f6eb18082b58e3104c610fc286012a1ab2f99aa60ae56077ced6e6",
+    "duplicateBuildsIdentical": true,
+    "duplicateResultsIdentical": true,
+    "checks12": 24,
+    "checks16": 24,
+    "additionalCompiledChecks": 18
+  },
+  "miri": {
+    "script": "scripts/miri-core.sh",
+    "toolchain": "miri 0.1.0 (995a63205e 2026-12-14)",
+    "passed": 70
+  },
+  "fuzz": {
+    "cargoFuzz": "0.13.2",
+    "rust": "nightly-2026-08-01 (ad3d0bc14)",
+    "args": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": 1116340,
+      "fuzz_decode_header": 25625572,
+      "fuzz_decode_segments": 14598174,
+      "fuzz_instruction_frame": 15043457,
+      "fuzz_pod_overlay": 23880202
+    }
+  },
+  "kani": {
+    "version": "0.67.0",
+    "runtime": 9,
+    "spl": 74,
+    "native": {
+      "inventory": 1264,
+      "verified": 1264,
+      "failed": 0,
+      "nativeSourceFiles": 45,
+      "nativeSourceSha256": "aed37c7b74177be3f9f0631f5b287415777a3046eb3fa168f6724cb988dea1e6",
+      "sourceHashInput": "Sorted lines of SHA-256 over LF-normalized Rust source, two spaces, repository-relative path in crates/hopper-native/src, and LF.",
+      "batches": [
+        {
+          "verified": 165
+        },
+        {
+          "verified": 662,
+          "overlapWithFirst": 157
+        },
+        {
+          "verified": 594,
+          "exact": true,
+          "jobs": 4
+        }
+      ],
+      "harnessesByGroup": {
+        "const_and_sysvar_agree_at_launch_snapshot": 1,
+        "const_rent_exempt_minimum_never_overflows": 1,
+        "differential_fast_walk_two_accounts": 90,
+        "differential_one_canonical_account": 81,
+        "differential_scan_frame_two_accounts": 91,
+        "differential_skip_only_tail_beyond_max": 48,
+        "differential_three_accounts_symbolic_markers": 24,
+        "differential_two_accounts_symbolic_markers": 810,
+        "differential_zero_accounts": 1,
+        "oracle_rejects_exactly_the_malformed_markers": 100,
+        "skip_only_tail_crosses_malformed_marker_dl0": 1,
+        "skip_only_tail_crosses_malformed_marker_dl_nonzero": 1,
+        "stride_lemma_matches_checked_align_offset_formula": 1,
+        "sysvar_minimum_balance_integer_part_never_overflows": 1,
+        "trap_fires_in_fast_walk_dl0": 1,
+        "trap_fires_in_fast_walk_dl_nonzero": 1,
+        "trap_fires_in_scan_frame_dl0": 1,
+        "trap_fires_in_scan_frame_dl_nonzero": 1,
+        "trap_fires_on_any_duplicate_marker_at_slot_zero": 1,
+        "trap_fires_on_malformed_marker_in_materialize_range_dl0": 1,
+        "trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero": 1,
+        "trap_frame_layout_is_exact_dl0": 1,
+        "trap_frame_layout_is_exact_dl_nonzero": 1,
+        "trap_frame_layout_is_exact_slot_zero": 1,
+        "trap_slot_zero_marker_0x00_self_reference": 1,
+        "trap_slot_zero_marker_0x01_forward_reference": 1,
+        "trap_slot_zero_marker_0xfe_max_forward_reference": 1
+      },
+      "harnessNamesSha256": "eb0f6a235c290796c31ee1d052a71f4853b7d3e4c50c0599e91ec03707ac6a5b"
+    }
+  }
+}

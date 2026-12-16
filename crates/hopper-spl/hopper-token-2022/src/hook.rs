@@ -647,7 +647,7 @@ mod tests {
             ),
             Err(HookError::UnsupportedSeed)
         );
-        for seed in entry[1..33].chunks_exact_mut(2) {
+        for seed in entry[1..33].as_chunks_mut::<2>().0 {
             seed.copy_from_slice(&[3, 0]);
         }
         let data = build(&[entry]);

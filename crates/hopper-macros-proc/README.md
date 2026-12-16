@@ -1,5 +1,32 @@
 # hopper-derive
 
+For a bind-time creation, `seeds = [b"bid", market, market.next_bid]`
+reads a fixed-width field from an existing typed account. A `tag9` layout
+can pair the last `u64` seed with an immutable `u64` argument using
+`seed_pair = price` on both the layout and the `StateMut` init. Export
+`Bid::LAYOUT_MANIFEST` and `BidWide::LAYOUT_MANIFEST` for clients. Each
+describes the fixed seed offsets for its own width.
+[Wire formats](../../docs/WRITING_HOPPER_PROGRAMS.md#pair-a-number-with-an-immutable-value)
+
+For `#[account(tag9, discriminator = 1)]`, the derive packs the tag,
+version and epoch into byte zero. Versions 0–7 and discriminators 1–7
+fit. Discriminator 5 at version 3 would write the reserved seed marker.
+The derive rejects that pair. With `#[account(tag9, seeds = [...])]`
+it sets the exact marker `0x5d` and requires version one and epoch one.
+The seed recipe contributes to the full eight-byte fingerprint.
+[Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
+
+In multi-instruction tiny programs, a typed instruction without arguments
+or remaining accounts can reuse the owner address during PDA verification.
+The entrypoint uses a local pair only when the account floor and limit
+are both two. [Comparison](../../audit/counter-layout-2026-12-15/README.md)
+
+The accounts derive uses a local rent calculation for a signed
+`InitAccount` when the context reads rent once and has no nested contexts.
+Multiple reads still use the cache. Quoted rent and keypair creation keep
+their existing checks. [Measured changes](../../audit/counter-size-2026-12-15/README.md)
+
+
 [![Crates.io](https://img.shields.io/crates/v/hopper-derive.svg)](https://crates.io/crates/hopper-derive)
 [![Docs.rs](https://img.shields.io/docsrs/hopper-derive)](https://docs.rs/hopper-derive)
 
@@ -12,6 +39,20 @@ validation, and dispatch code for the `#[hopper::state]`,
 The proc-macro layer is optional. Programs can also use Hopper's declarative
 macros and runtime APIs directly. Generated code lowers to Hopper's typed
 layout, validation, and dispatch surfaces.
+
+A new fixed account at schema epoch one can use `#[account(fixed_header)]`.
+The version occupies six bits and the epoch occupies two. The body begins
+at byte 10. Versions 64 through 255 use `header11` so the version fits.
+Use `#[account(header11)]` or `#[account(header12)]` to pin the body offset.
+All three retain the full eight-byte fingerprint and support stored seeds
+and a stored bump.
+The layout must have fields and cannot have a dynamic tail.
+An indexed layout may use `fixed_header` through version 63 without
+declared stored seeds. `INDEX_ADDRESS_ID` is the stable seed for
+`indexed_page`. `LAYOUT_ID` identifies the wire format. Both the
+creation context and `index_address` use the same seed.
+The default header stays 16 bytes. Changing the attribute changes the
+fingerprint and requires a migration for existing accounts.
 
 ## Recent additions
 

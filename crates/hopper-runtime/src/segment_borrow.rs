@@ -266,7 +266,7 @@ pub fn encode_touch_map(
     // an index the compiler cannot prove in range keeps a panic that
     // prints it, and that message links about 5 KB of number formatting.
     let (header, body) = buf.split_at_mut(TOUCH_MAP_HEADER_LEN);
-    let mut rows = body.chunks_exact_mut(TOUCH_MAP_RECORD_LEN);
+    let mut rows = body.as_chunks_mut::<TOUCH_MAP_RECORD_LEN>().0.iter_mut();
     for rec in records {
         if count >= MAX_TOUCH_RECORDS {
             flags |= TOUCH_MAP_FLAG_OVERFLOWED;

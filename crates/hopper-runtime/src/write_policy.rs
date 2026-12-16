@@ -1290,6 +1290,23 @@ impl SbfGateState {
     }
 
     #[inline(always)]
+    fn check_lamport_pair(&self, from: &Address, to: &Address) -> ProgramResult {
+        match self.checker {
+            Some(check) => self.check_balances(check, from, to),
+            None => Ok(()),
+        }
+    }
+
+    // Both lookups run against the same immutable store. No transfer
+    // or CPI can occur between the debit and credit checks.
+    #[cold]
+    #[inline(never)]
+    fn check_balances(&self, check: GateChecker, from: &Address, to: &Address) -> ProgramResult {
+        check(&self.store, from, GateOperation::Lamports, 0)?;
+        check(&self.store, to, GateOperation::Lamports, 0)
+    }
+
+    #[inline(always)]
     fn any_active(&self) -> bool {
         self.checker.is_some()
     }
@@ -1388,6 +1405,11 @@ mod gate_store {
     #[inline(always)]
     pub(super) fn check(address: &Address, check: GateCheck) -> ProgramResult {
         with_store(|store| store.check(address, check))
+    }
+
+    #[inline(always)]
+    pub(super) fn check_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
+        with_store(|state| state.check_lamport_pair(from, to))
     }
 
     /// One heap load and compare; inlined at every guarded mutation site.
@@ -1682,12 +1704,20 @@ pub(crate) fn check_lamport_mutation(address: &Address) -> ProgramResult {
 /// by the caller requires the delegation check.
 #[inline(always)]
 pub(crate) fn check_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
-    if !gate_store::any_active() {
-        return Ok(());
+    #[cfg(target_os = "solana")]
+    {
+        gate_store::check_lamport_pair(from, to)
     }
-    check_active_lamport_pair(from, to)
+    #[cfg(not(target_os = "solana"))]
+    {
+        if !gate_store::any_active() {
+            return Ok(());
+        }
+        check_active_lamport_pair(from, to)
+    }
 }
 
+#[cfg(not(target_os = "solana"))]
 #[cold]
 #[inline(never)]
 fn check_active_lamport_pair(from: &Address, to: &Address) -> ProgramResult {
@@ -1830,6 +1860,49 @@ mod gate_store_layout_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sbf_balance_pair_checks_both_roles_in_order_under_nested_policies() {
+        let (_b0, from) = make_account(66);
+        let (_b1, to) = make_account(67);
+        let accounts = [from, to];
+        let (a, b) = (accounts[0].address(), accounts[1].address());
+        static BOTH: WritePolicy = WritePolicy::with_lamports(&[], &[0, 1]);
+        static DEBIT_ONLY: WritePolicy = WritePolicy::with_lamports(&[], &[0]);
+        static NEITHER: WritePolicy = WritePolicy::with_lamports(&[], &[]);
+        let mut state = SbfGateState {
+            checker: None,
+            store: GateStore::new(),
+        };
+        assert_eq!(state.check_lamport_pair(a, b), Ok(()));
+        let outer = state.install_with_args(&accounts, &BOTH, &[]).unwrap();
+        assert_eq!(state.check_lamport_pair(a, b), Ok(()));
+        let inner = state
+            .install_with_args(&accounts, &DEBIT_ONLY, &[])
+            .unwrap();
+        assert_eq!(
+            state.check_lamport_pair(a, b),
+            Err(write_policy_violation(1))
+        );
+        state.remove(inner);
+        assert_eq!(state.check_lamport_pair(a, b), Ok(()));
+        let inner = state.install_with_args(&accounts, &NEITHER, &[]).unwrap();
+        assert_eq!(
+            state.check_lamport_pair(a, b),
+            Err(write_policy_violation(0))
+        );
+        assert_eq!(
+            state.check_lamport_pair(b, a),
+            Err(write_policy_violation(1))
+        );
+        state.remove(outer);
+        assert_eq!(
+            state.check_lamport_pair(a, b),
+            Err(write_policy_violation(0))
+        );
+        state.remove(inner);
+        assert_eq!(state.check_lamport_pair(a, b), Ok(()));
+    }
 
     #[test]
     fn sbf_dispatch_preserves_nested_and_failed_install_enforcement() {

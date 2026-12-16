@@ -1,0 +1,148 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "host": {
+    "rustc": "1.99.1 (58cf8f9c3)",
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "workspace": {
+      "passed": 3591,
+      "failed": 0,
+      "ignored": 144
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "clippy": "cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings",
+    "clippyExit": 0,
+    "rustfmtPackages": 123,
+    "fixedLayoutRejections": {
+      "allPassed": true,
+      "cases": [
+        {
+          "case": "honest",
+          "exitCode": 0,
+          "expectedResultVerified": true
+        },
+        {
+          "case": "pod",
+          "exitCode": 101,
+          "expectedResultVerified": true
+        },
+        {
+          "case": "verified",
+          "exitCode": 101,
+          "expectedResultVerified": true
+        },
+        {
+          "case": "collection",
+          "exitCode": 101,
+          "expectedResultVerified": true
+        },
+        {
+          "case": "event",
+          "exitCode": 101,
+          "expectedResultVerified": true
+        }
+      ]
+    }
+  },
+  "programs": {
+    "vm": "Mollusk 0.18.1 / Agave 4.5.0",
+    "arch": "sBPF v3",
+    "gridBuilds": 28,
+    "gridSha256": "a2b44eb365ae537c8cdb5e552b368c15c48d825865944de7d2bcc2a77d8f00ea",
+    "firstRun": "2026-12-15 04:34 UTC",
+    "secondRun": "2026-12-15 04:35 UTC",
+    "duplicateBuildsIdentical": true,
+    "duplicateResultsIdentical": true,
+    "compiledChecks": {
+      "passed": 24,
+      "failed": 0,
+      "ignored": 0
+    },
+    "differentialSuites": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "replays": {
+      "counter": 24,
+      "vault": 32
+    }
+  },
+  "miri": {
+    "script": "scripts/miri-core.sh",
+    "toolchain": "miri 0.1.0 (995a63205e 2026-12-14)",
+    "passed": 70,
+    "additionalErrorAbiTests": 2
+  },
+  "fuzz": {
+    "cargoFuzz": "0.13.2",
+    "rust": "nightly-2026-08-01 (ad3d0bc14)",
+    "args": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": 1463646,
+      "fuzz_decode_header": 29227092,
+      "fuzz_decode_segments": 17717824,
+      "fuzz_instruction_frame": 17853420,
+      "fuzz_pod_overlay": 28456897
+    }
+  },
+  "kani": {
+    "version": "0.67.0",
+    "runtime": 11,
+    "spl": 74,
+    "native": {
+      "evidence": "../../header12-2026-12-14/verification.json",
+      "reused": true,
+      "verified": 1264,
+      "nativeSourceFiles": 45,
+      "nativeSourceSha256": "aed37c7b74177be3f9f0631f5b287415777a3046eb3fa168f6724cb988dea1e6"
+    }
+  },
+  "cycleFilesSha256NormalizedLf": {
+    "audit/framework-baseline-2026-12-11/measure.py": "4acb4b57b7a7915a2b030818de280d1ea4131c1b3b03fe5f7e79d75a08d83ffe",
+    "bench/framework-comparison/programs/counter/hopper-quoted/src/lib.rs": "d10dc050d31b91d8ebeb59609c9eb7cf5c4aa1f402182d10e74a1d6e368998b4",
+    "bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs": "b2ba7d6f34622e64548d97d16789a6c5ba9c47331b0387702b52e358ea96dae3",
+    "bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs": "084299a938b2a20e0f45e7253feea612b3c1228017d041a0da4d3b52f8767ec6",
+    "bench/framework-comparison/programs/counter/hopper/src/lib.rs": "45b95ad8bd8382e9e8d79267b5496ddd10e122c20f5c98c38d17380f3eacbdc3",
+    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs": "19e6cab2882d4ef0c427a3526b40ac09df10b8bfe136b26e948ebcda163a973f",
+    "bench/framework-comparison/programs/vault/hopper/src/lib.rs": "453a46308b4f97c22f607fa4f14b8e80af328f0193be0803a84d8eff618b9b54",
+    "bench/framework-comparison/verifier/Cargo.toml": "1e575f1b69ed3802428e44b35f739177a15428270469b38be2363a8ec89efec3",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "1f2ea02947b489fddee3ec4d5b6c78c438a4f6853a54e56447b03cdebfb1c8d8",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "f4837aeb44885a2cf721b12fea9ac1b7e33512eff3a0effa172953d17444273b",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs": "55ef37de8858a7aabaaeb7068bd03a37a634963bd26bd6a25d76184367e6b64c",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "8b6b4df043ded46c2f0b09b80e0443ef06d3473dd7bf3a05286f0592ca286739",
+    "crates/hopper-core/src/accounts/migrating.rs": "66a496f1389b1bd5ecb597ed4b4d85fca7fb693457d9c7f5529b81dfb0a2ef5d",
+    "crates/hopper-core/src/accounts/segmented.rs": "55c338b8e4d18e301fa32c29a3b7b0753926fb9031a5e21d5c4412c5e18992d3",
+    "crates/hopper-core/src/check/modifier.rs": "2f08e0e537719e6ed4d0dfa9752bc82c8d63d441057778112e6758cf3b92a454",
+    "crates/hopper-core/src/manifest.rs": "1a5a4ee929808596a15b44ee9a692089788bf772cd5812f79fb4617c917e39ec",
+    "crates/hopper-macros-proc/src/context/alias_plan.rs": "cb299518652a6c93b7f187394aa3c59356dabc5714819409a8327d7f6090d7fd",
+    "crates/hopper-macros-proc/src/state.rs": "433477449d4a818f23e9cbe60bbb781d72e27bf4073399e8d837764c9f48ee73",
+    "crates/hopper-macros/src/lib.rs": "a31b5f069c873f7a60b72d38ec2bfa57ceaf03efda282373c95268582da522c7",
+    "crates/hopper-runtime/src/error.rs": "611262eac38a1e49a0570c7c2065b5bdadcd857e88baae21cb254acd9da16dbb",
+    "crates/hopper-runtime/src/layout.rs": "75ab3ed6eb3f8cb203f015469be0b3bbd9f9bf4e30b0339c5772084256acd22f",
+    "crates/hopper-runtime/src/lib.rs": "0dfb0e8e82b1bd6df7e7399c78cd005d9bf58a25b05bfd25162312c020e2c823",
+    "crates/hopper-runtime/src/migrate.rs": "af1bd0949196909c23082f754d2d69df53e11bfb260fbb7a4c4208528061aa07",
+    "crates/hopper-schema/src/anchor_idl.rs": "402800600db41ed7d34a40002b2ca1520a5293cfd1e3b06f9cbc03ef99ce7824",
+    "crates/hopper-schema/src/c_client.rs": "5be41f913ecc1e11e00837624e745f669ad58b0f2d1b20d61ed8fac97e99f463",
+    "crates/hopper-schema/src/clientgen.rs": "62c988bf42d0ee89dead44283768ef8845a15dd8a6b7f1e22e227d4c0336644e",
+    "crates/hopper-schema/src/codama.rs": "589b62db40cda26ab26a7104ca83c6a83b19c8a61eb0d0082790d956e623ec7b",
+    "crates/hopper-schema/src/codama_idl.rs": "56d52ed48b5117b037d9613e44f834f8709c76978883aecb7f0893f6227f197e",
+    "crates/hopper-schema/src/go_client.rs": "d3264db7985150eb01cda3da09742342c2d7651f33a5b63f8b1b91e7266f841e",
+    "crates/hopper-schema/src/lib.rs": "8a17d0f2635aacd4d73eb6a53a6ff78d3ada2cd3c079a1698f3f2ab0026be0c3",
+    "crates/hopper-schema/src/python_client.rs": "9ddc75c3e374853f194eebffb9c06e90726fe29d6499c9eb0bffde5e555acb8e",
+    "crates/hopper-schema/src/rust_client.rs": "70307b392709d6e9e4e070c9c3728fb71a17434ae9b7afb046ae2645f768302e",
+    "crates/hopper-sdk/src/fingerprint.rs": "b5a5222acb1028aade2d0bcb8a6d766ac42830fc6fc9e6400efc674c2a185bfe",
+    "crates/hopper-sdk/src/reader.rs": "17148ade5976fbf612eeb188b3bab2425f9cc5fa72839bd88858042070987fd2",
+    "scripts/bench-framework-comparison.py": "a510e4b18c4371edf01f9d18e9f48bf4f86ca5bcc3ecdc609ef627811553c599",
+    "tests/header11.rs": "33db4d9acec82f9f9e00562738aaa4d8ebf7b809b3ead6b13cc0de70b4c161f6",
+    "tools/hopper-cli/src/cmd/meta.rs": "17c0997f17bf0c7bb2ad81b01c62d8909aba907ca26a931b0f1332420c5d9c44",
+    "tools/hopper-cli/src/main.rs": "55de01f0b84b60a046f0fcedb22b4dfcc12bb70d97b7e3d51c44d72551e4a7e1"
+  }
+}

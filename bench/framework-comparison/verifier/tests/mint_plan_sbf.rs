@@ -67,7 +67,7 @@ fn setup(
         ],
     );
     let accounts = vec![
-        (payer, Account::new(1_000_000_000, 0, &system)),
+        (payer, Account::empty(1_000_000_000, &system)),
         (mint, mint_account),
         (token, token_account),
         mollusk_svm::program::keyed_account_for_system_program(),
@@ -82,7 +82,7 @@ fn all_extension_subsets_initialize_with_exact_canonical_state_and_rent() {
     for (legacy, mask) in [(true, 0)].into_iter().chain((0..64).map(|m| (false, m))) {
         let expected = extensions(mask);
         let size = ExtensionType::try_calculate_account_len::<Mint>(&expected).unwrap();
-        let rent = svm.sysvars.rent.minimum_balance(size);
+        let rent = svm.rent().minimum_balance(size);
         let mint = Pubkey::new_unique();
         let (ix, accounts) = setup(program, legacy, mask, 0, mint, Account::default());
         let result = svm.process_instruction(&ix, &accounts);
@@ -130,7 +130,7 @@ fn all_extension_subsets_initialize_with_exact_canonical_state_and_rent() {
 fn prefunding_and_pda_signers_charge_only_the_live_rent_shortfall() {
     let (svm, program) = harness();
     let size = ExtensionType::try_calculate_account_len::<Mint>(&extensions(63)).unwrap();
-    let rent = svm.sysvars.rent.minimum_balance(size);
+    let rent = svm.rent().minimum_balance(size);
     for prefund in [1, rent, rent + 123] {
         for pda in [false, true] {
             let payer = Pubkey::new_from_array([31; 32]);
@@ -145,7 +145,7 @@ fn prefunding_and_pda_signers_charge_only_the_live_rent_shortfall() {
                 63,
                 if pda { 3 } else { 0 },
                 mint,
-                Account::new(prefund, 0, &Pubkey::default()),
+                Account::empty(prefund, &Pubkey::default()),
             );
             ix.data[4] = bump;
             let result = svm.process_instruction(&ix, &accounts);
@@ -168,7 +168,7 @@ fn invalid_creation_and_initialization_leave_accounts_unchanged() {
     let (svm, program) = harness();
     let token = mollusk_svm_programs_token::token2022::ID;
     let size = ExtensionType::try_calculate_account_len::<Mint>(&extensions(63)).unwrap();
-    let rent = svm.sysvars.rent.minimum_balance(size + 1);
+    let rent = svm.rent().minimum_balance(size + 1);
     for case in 0..13 {
         let mint = Pubkey::new_unique();
         let (mut ix, mut accounts) = setup(program, false, 63, 0, mint, Account::default());
@@ -181,24 +181,24 @@ fn invalid_creation_and_initialization_leave_accounts_unchanged() {
             5 => accounts[0].1.lamports = 0,
             6 => {
                 ix.data[2] = 1;
-                accounts[1].1 = Account::new(rent, size - 1, &token);
+                accounts[1].1 = Account::new_with_data(rent, vec![0; size - 1], &token);
             }
             7 => {
                 ix.data[2] = 1;
-                accounts[1].1 = Account::new(rent, size + 1, &token);
+                accounts[1].1 = Account::new_with_data(rent, vec![0; size + 1], &token);
             }
             8 => {
                 ix.data[2] = 1;
-                accounts[1].1 = Account::new(1, size, &token);
+                accounts[1].1 = Account::new_with_data(1, vec![0; size], &token);
             }
             9 => {
                 ix.data[2] = 1;
-                accounts[1].1 = Account::new(rent, size, &token);
+                accounts[1].1 = Account::new_with_data(rent, vec![0; size], &token);
                 accounts[1].1.data[45] = 1;
             }
             10 => {
                 ix.data[2] = 2;
-                accounts[1].1 = Account::new(rent, size, &token);
+                accounts[1].1 = Account::new_with_data(rent, vec![0; size], &token);
             } // missing initialized extensions: canonical processor refuses
             11 => {
                 ix.accounts[0].is_signer = false;
@@ -272,7 +272,9 @@ fn exhausted_budget_rolls_back_successful_creation_and_extension_cpis() {
     use std::{cell::RefCell, rc::Rc};
 
     let (mut svm, program) = harness();
-    svm.compute_budget.compute_unit_limit = 10_000;
+    let mut budget = *svm.compute_budget();
+    budget.compute_unit_limit = 10_000;
+    svm.set_compute_budget(budget);
     let logger = Rc::new(RefCell::new(LogCollector::default()));
     svm.logger = Some(logger.clone());
     let mint = Pubkey::new_unique();

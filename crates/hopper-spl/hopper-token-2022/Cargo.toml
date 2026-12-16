@@ -25,7 +25,7 @@ default = []
 
 [dev-dependencies]
 spl-token-2022-interface = "=3.1.1"
-solana-pubkey = "=4.2.1"
+solana-pubkey = "4.4.0"
 
 [lints]
 workspace = true

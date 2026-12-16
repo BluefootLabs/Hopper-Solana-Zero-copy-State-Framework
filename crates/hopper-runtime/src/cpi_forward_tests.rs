@@ -1186,7 +1186,7 @@ fn compact_indexed_forwarding_covers_all_bitmap_words_and_role_ceiling() {
         ),
         Err(ProgramError::InvalidArgument)
     );
-    for (slot, role) in metas.iter().zip(roles.chunks_exact(2)) {
+    for (slot, role) in metas.iter().zip(roles.as_chunks::<2>().0) {
         // SAFETY: the successful call initialized the complete meta prefix;
         // the failed retry only overwrote initialized slots.
         assert_eq!(
@@ -1249,7 +1249,7 @@ fn prepared_indexed_topology_keeps_roles_and_rechecks_union_privileges() {
     let ix = plan.instruction(b"payload");
     assert_eq!(ix.program_id, &target);
     assert_eq!(ix.data, b"payload");
-    for (meta, role) in ix.accounts.iter().zip(roles.chunks_exact(2)) {
+    for (meta, role) in ix.accounts.iter().zip(roles.as_chunks::<2>().0) {
         assert_eq!(meta.address, set.views[usize::from(role[0])].address());
         assert_eq!(meta.is_writable, role[1] & 1 != 0);
         assert_eq!(meta.is_signer, role[1] & 2 != 0);

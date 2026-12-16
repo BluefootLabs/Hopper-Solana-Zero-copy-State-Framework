@@ -25,7 +25,7 @@ fn harness(program_id: &Pubkey) -> Option<LiteSvmHarness> {
 }
 
 fn v2_account(program_id: &Pubkey, authority: &Pubkey, balance: u64, lamports: u64) -> Account {
-    let mut account = Account::new(lamports, VaultV2::LEN, program_id);
+    let mut account = Account::new_with_data(lamports, vec![0; VaultV2::LEN], program_id);
     write_header(
         &mut account.data,
         VaultV2::DISC,
@@ -71,7 +71,7 @@ fn compiled_deposit_v2_enters_system_program_and_updates_lamports_and_state() {
     let depositor = Pubkey::new_unique();
     let vault = Pubkey::new_unique();
     let amount = 125;
-    let depositor_before = Account::new(5_000, 0, &Pubkey::default());
+    let depositor_before = Account::empty(5_000, &Pubkey::default());
     let vault_before = v2_account(&program_id, &depositor, 25, 10_000);
     let accounts = vec![
         (depositor, depositor_before),
@@ -107,7 +107,7 @@ fn compiled_deposit_v2_insufficient_funds_rolls_back_every_account() {
     };
     let depositor = Pubkey::new_unique();
     let vault = Pubkey::new_unique();
-    let depositor_before = Account::new(50, 0, &Pubkey::default());
+    let depositor_before = Account::empty(50, &Pubkey::default());
     let vault_before = v2_account(&program_id, &depositor, 25, 10_000);
     let accounts = vec![
         (depositor, depositor_before.clone()),

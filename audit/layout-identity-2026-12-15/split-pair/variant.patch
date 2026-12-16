@@ -1,0 +1,199 @@
+--- a/audit/framework-baseline-2026-12-11/measure.py
++++ b/audit/framework-baseline-2026-12-11/measure.py
+@@ -40,6 +40,8 @@
+             size = 17 if peer == "anchor_v1" else 24
+             discriminator, bump, count = selector("account:CounterState"), 16, 8
+         if peer == "hopper":
++            if hopper_header_bytes == 8:
++                discriminator = "b76603b4050ffbe8"
+             if hopper_header_bytes == 9:
+                 discriminator = "49"
+             size, bump, count = hopper_header_bytes + 9, hopper_header_bytes, hopper_header_bytes + 1
+@@ -88,7 +90,7 @@
+     parser.add_argument("grid", type=Path)
+     parser.add_argument("output", type=Path)
+     parser.add_argument("--baseline", type=Path, help="reject increases in CU, ELF size or account cost")
+-    parser.add_argument("--hopper-header-bytes", type=int, choices=(9, 10, 11, 12, 16), default=16)
++    parser.add_argument("--hopper-header-bytes", type=int, choices=(8, 9, 10, 11, 12, 16), default=16)
+     opts = parser.parse_args()
+     rows = []
+     for case in IDS:
+--- a/bench/framework-comparison/verifier/tests/counter_frame.rs
++++ b/bench/framework-comparison/verifier/tests/counter_frame.rs
+@@ -17,7 +17,7 @@
+ } else if cfg!(feature = "header10") {
+     10
+ } else {
+-    9
++    8
+ };
+ const COUNT_AT: usize = HEADER + 1;
+ const EPOCH: core::ops::Range<usize> = match HEADER {
+@@ -202,8 +202,19 @@
+         }
+     }
+     let mut legacy = current.to_vec();
+-    if HEADER <= 10 {
+-        let control = HEADER - 9;
++    if HEADER == 8 {
++        for (label, id) in [
++            ("byte 0", [226, 191, 105, 177, 63, 174, 227, 28]),
++            ("version", [42, 198, 11, 108, 213, 32, 76, 10]),
++            ("packed epoch", [75, 96, 134, 57, 168, 87, 83, 189]),
++        ] {
++            let mut wrong = current.to_vec();
++            wrong[1].1.data[..8].copy_from_slice(&id);
++            check(label, &update, &wrong, false);
++        }
++        legacy[1].1.data[..8].copy_from_slice(&[183, 102, 3, 180, 252, 56, 202, 181]);
++    } else if HEADER <= 10 {
++        let control = HEADER.saturating_sub(9);
+         assert_eq!(legacy[1].1.data[control] >> 6, 1);
+         if HEADER == 9 {
+             let mut version = current.to_vec();
+--- a/crates/hopper-core/src/check/modifier.rs
++++ b/crates/hopper-core/src/check/modifier.rs
+@@ -261,6 +261,7 @@
+ 
+     /// Fixed nine-byte header with a packed tag.
+     const HEADER9: bool = false;
++    const ZERO_ID: [u8;8] = [0;8];
+ 
+     /// Fixed 10-byte header with version and epoch in the same byte.
+     const HEADER10: bool = false;
+@@ -276,6 +277,9 @@
+ pub(crate) fn check_wire_header<T: HopperLayout>(data: &[u8]) -> Result<(), ProgramError> {
+     if T::HEADER9 {
+         check::check_size(data, T::LEN_WITH_HEADER)?;
++        if T::DISC != hopper_runtime::layout::SEEDED_DISC {
++            return hopper_runtime::layout::check_identity(data,T::DISC,T::VERSION,1,&T::LAYOUT_ID,&T::ZERO_ID);
++        }
+         hopper_runtime::layout::check_tag9(
+             data,
+             T::DISC,
+--- a/crates/hopper-macros-proc/src/state.rs
++++ b/crates/hopper-macros-proc/src/state.rs
+@@ -96,7 +96,9 @@
+ 
+ impl StateOptions {
+     fn header_len(&self) -> TokenStream {
+-        if self.tag9 {
++        if self.tag9 && self.seeds.is_none() {
++            quote!(8usize)
++        } else if self.tag9 {
+             quote!(::hopper::__runtime::layout::TAG9_HEADER_LEN)
+         } else if self.fixed_header {
+             quote!(::hopper::__runtime::layout::PACKED_HEADER_LEN)
+@@ -576,6 +578,7 @@
+             1u8
+         })
+     };
++    let mut zero_id = [0u8; 8];
+     if options.tag9 || options.fixed_header || options.epoch8 || options.epoch16 {
+         // Same fields with a different body offset must have distinct identities.
+         let mut hash = Sha256::new();
+@@ -584,7 +587,13 @@
+             hash.update([SEEDED_DISC, version]);
+             hash.update(schema_epoch.to_le_bytes());
+         } else if options.tag9 {
+-            hash.update(b"hopper:tag9:");
++            hash.update(b"hopper:identity8:");
++            hash.update([disc,version]);
++            let mut zero = hash.clone();
++            zero.update([0]);
++            zero.update(layout_id);
++            zero_id.copy_from_slice(&zero.finalize()[..8]);
++            hash.update([1]);
+         } else if options.fixed_header {
+             hash.update(b"hopper:packed-epoch:");
+         } else if options.epoch8 {
+@@ -595,6 +604,7 @@
+         hash.update(layout_id);
+         layout_id.copy_from_slice(&hash.finalize()[..8]);
+     }
++    let zero_literal = byte_array_literal(&zero_id);
+     let layout_id_literal = byte_array_literal(&layout_id);
+     let layout_id_tokens = if seeded_layout {
+         quote! {
+@@ -613,6 +623,7 @@
+             quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
+             quote! {
+                const TAG9: bool = true;
++               const ZERO_ID: [u8;8] = #zero_literal;
+                const TYPE_OFFSET: usize = #header_len;
+             },
+             quote!(.with_tag9()),
+@@ -1237,6 +1248,7 @@
+             const LEN_WITH_HEADER: usize = #name::LEN;
+             const OVERLAY_OFFSET: usize = #header_len;
+             const HEADER9: bool = #header9;
++            const ZERO_ID: [u8;8] = #zero_literal;
+             const HEADER10: bool = #header10;
+             const HEADER11: bool = #header11;
+             const HEADER12: bool = #header12;
+--- a/crates/hopper-runtime/src/layout.rs
++++ b/crates/hopper-runtime/src/layout.rs
+@@ -992,6 +992,7 @@
+ 
+     /// Byte zero stores a three-bit discriminator, three-bit version and two-bit epoch.
+     const TAG9: bool = false;
++    const ZERO_ID: [u8;8] = [0;8];
+ 
+     /// Number of reserved bytes at the end of the layout. Reserved bytes
+     /// provide forward-compatible padding that future versions can claim
+@@ -1012,6 +1013,9 @@
+     fn validate_header(data: &[u8]) -> ProgramResult {
+         if data.len() < Self::required_len() {
+             return ProgramError::err_data_too_small();
++        }
++        if Self::TAG9 && Self::DISC != SEEDED_DISC {
++            return check_identity(data,Self::DISC,Self::VERSION,Self::SCHEMA_EPOCH,&Self::LAYOUT_ID,&Self::ZERO_ID);
+         }
+         if Self::TAG9 {
+             return check_tag9(
+@@ -1235,6 +1239,15 @@
+ 
+ #[inline(always)]
+ pub(crate) fn write_tag9<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
++    if T::SEED_PARTS.is_empty() {
++        let Some(h) = data.first_chunk_mut::<8>() else { return ProgramError::err_data_too_small(); };
++        if !valid_tag9(T::DISC, T::VERSION, T::SCHEMA_EPOCH)
++            || matches!(T::LAYOUT_ID[0], 0 | SEEDED_DISC) || matches!(T::ZERO_ID[0], 0 | SEEDED_DISC) {
++            return ProgramError::err_invalid_data();
++        }
++        *h=T::LAYOUT_ID;
++        return Ok(());
++    }
+     let Some(h) = data.first_chunk_mut::<TAG9_HEADER_LEN>() else {
+         return ProgramError::err_data_too_small();
+     };
+@@ -1254,6 +1267,18 @@
+         SEEDED_DISC
+     };
+     h[1..].copy_from_slice(&T::LAYOUT_ID);
++    Ok(())
++}
++
++#[inline(always)]
++pub fn check_identity(data:&[u8],disc:u8,version:u8,epoch:u32,one:&[u8;8],zero:&[u8;8])->ProgramResult {
++    let Some(h)=data.first_chunk::<8>() else {return ProgramError::err_data_too_small();};
++    if !valid_tag9(disc,version,epoch) || matches!(one[0],0|SEEDED_DISC) || matches!(zero[0],0|SEEDED_DISC) || h[..4] != one[..4] {
++        return ProgramError::err_invalid_data();
++    }
++    if h[4..] != one[4..] && h[4..] != zero[4..] {
++        return ProgramError::err_invalid_data();
++    }
+     Ok(())
+ }
+ 
+--- a/scripts/bench-framework-comparison.py
++++ b/scripts/bench-framework-comparison.py
+@@ -50,7 +50,7 @@
+ BUMP_THEN_COUNT = {"size": 10, "discriminator": "01", "bump_offset": 1, "count_offset": 2}
+ # Hopper's fixed account: 9-byte header (packed tag at byte
+ # 0) then the same `[bump][count]` body.
+-HOPPER_HEADERED = {"size": 18, "discriminator": "49", "bump_offset": 9, "count_offset": 10}
++HOPPER_HEADERED = {"size": 17, "discriminator": "b76603b4050ffbe8", "bump_offset": 8, "count_offset": 9}
+ # The headered account of a layout that declares its seeds: header, count,
+ # then the stored seeds (the authority the address derives from) and the
+ # bump. Its first byte is the discriminator reserved for such layouts.

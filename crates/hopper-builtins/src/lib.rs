@@ -406,15 +406,14 @@ mod tests {
                 .wrapping_mul(0x1b873593)
         };
         let mut hash = 0u32;
-        let mut chunks = bytes.chunks_exact(4);
-        for chunk in &mut chunks {
-            hash ^= mix([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        let (chunks, rest) = bytes.as_chunks::<4>();
+        for &chunk in chunks {
+            hash ^= mix(chunk);
             hash = hash
                 .rotate_left(13)
                 .wrapping_mul(5)
                 .wrapping_add(0xe6546b64);
         }
-        let rest = chunks.remainder();
         if !rest.is_empty() {
             let mut last = [0u8; 4];
             last[..rest.len()].copy_from_slice(rest);

@@ -15,7 +15,9 @@
 //! account stores and hashes nothing. A `_` in the list is a stored seed
 //! the context takes as it is: `seeds = [MEMBER, treasury, _]` is a member
 //! of this treasury, whoever it belongs to. A handler reads the stored
-//! seeds through `seeds()`.
+//! seeds through `seeds()`. The final proposal seed and amount are immutable.
+//! Read them with `seed_pair()`. Both are u64 values regardless of storage
+//! width. The signer always uses the full little-endian proposal number.
 //!
 //! Instruction data is one tag byte, then the arguments in order. The three
 //! creating instructions end with the bump of the account they create.
@@ -34,7 +36,7 @@ pub const APPROVES: u8 = 1;
 /// Role bit: the member may execute a proposal.
 pub const EXECUTES: u8 = 2;
 
-#[account(seeds = [TREASURY, admin: Address], any_bump)]
+#[account(tag9, seeds = [TREASURY, admin: Address], any_bump)]
 pub struct Treasury {
     pub paused: u8,
     pub member_count: u8,
@@ -44,21 +46,20 @@ pub struct Treasury {
     pub total_deposited: u64,
 }
 
-#[account(seeds = [MEMBER, treasury: Address, authority: Address], any_bump)]
+#[account(tag9, seeds = [MEMBER, treasury: Address, authority: Address], any_bump)]
 pub struct Member {
-    pub role: u8,
-    pub active: u8,
+    /// Role bits 0 and 1 survive suspension. Bit 7 enables the role.
+    pub permissions: u8,
     pub spent: u64,
     pub limit: u64,
 }
 
-#[account(seeds = [PROPOSAL, treasury: Address, id: u64], any_bump)]
+#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], seed_pair = amount, any_bump)]
 pub struct Proposal {
     pub executed: u8,
     pub approvals: u8,
     pub proposer: Address,
     pub recipient: Address,
-    pub amount: u64,
     pub last_approver: Address,
 }
 
@@ -157,7 +158,8 @@ pub struct CreateProposal<'info> {
     #[account(
         init,
         payer = proposer,
-        seeds = [PROPOSAL, treasury, &treasury.load::<Treasury>()?.proposal_nonce.get().to_le_bytes()],
+        seeds = [PROPOSAL, treasury, treasury.proposal_nonce],
+        seed_pair = amount,
         bump = bump
     )]
     pub proposal: StateMut<'info, Proposal>,
@@ -267,8 +269,7 @@ mod treasury_program {
             .ok_or(ProgramError::ArithmeticOverflow)?;
 
         let member = &mut ctx.accounts.member;
-        member.role = role;
-        member.active = 1;
+        member.permissions = PermissionByte::encode(role, true)?;
         member.limit.set(limit);
         Ok(())
     }
@@ -282,9 +283,8 @@ mod treasury_program {
     ) -> ProgramResult {
         require!((1..=3).contains(&role), ProgramError::InvalidArgument);
         let member = &mut ctx.accounts.member;
-        member.role = role;
+        member.permissions = PermissionByte::encode(role, active != 0)?;
         member.limit.set(limit);
-        member.active = u8::from(active != 0);
         Ok(())
     }
 
@@ -306,14 +306,16 @@ mod treasury_program {
         let treasury = &mut ctx.accounts.treasury;
         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
         let member = &ctx.accounts.member;
-        require!(member.active != 0, ProgramError::IncorrectAuthority);
+        require!(
+            PermissionByte::enabled(member.permissions),
+            ProgramError::IncorrectAuthority
+        );
         require!(amount <= member.limit.get(), ProgramError::InvalidArgument);
         treasury.proposal_nonce.checked_add_assign(1)?;
 
         let proposal = &mut ctx.accounts.proposal;
         proposal.proposer = *ctx.accounts.proposer.key();
         proposal.recipient = *ctx.accounts.recipient.key();
-        proposal.amount.set(amount);
         Ok(())
     }
 
@@ -323,7 +325,7 @@ mod treasury_program {
         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
         let voter = &ctx.accounts.voter_member;
         require!(
-            voter.active != 0 && voter.role & APPROVES != 0,
+            PermissionByte::allows(voter.permissions, APPROVES),
             ProgramError::IncorrectAuthority
         );
         let voter = ctx.accounts.voter.key();
@@ -347,7 +349,7 @@ mod treasury_program {
         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
         let member = &mut ctx.accounts.executor_member;
         require!(
-            member.active != 0 && member.role & EXECUTES != 0,
+            PermissionByte::allows(member.permissions, EXECUTES),
             ProgramError::IncorrectAuthority
         );
         let proposal = &mut ctx.accounts.proposal;
@@ -359,7 +361,7 @@ mod treasury_program {
             proposal.approvals >= treasury.threshold,
             ProgramError::MissingRequiredSignature
         );
-        let amount = proposal.amount.get();
+        let amount = proposal.seed_pair()?.value;
         member.spent.checked_add_assign(amount)?;
         require!(
             member.spent.get() <= member.limit.get(),

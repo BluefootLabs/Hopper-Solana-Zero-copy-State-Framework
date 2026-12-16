@@ -57,7 +57,7 @@ fn artifact() -> (String, bool) {
 }
 
 fn book(owner: &Pubkey, author: &Address, owed: u64) -> Account {
-    let mut account = Account::new(1_000_000, Book::LEN, owner);
+    let mut account = Account::new_with_data(1_000_000, vec![0; Book::LEN], owner);
     write_header(
         &mut account.data,
         Book::DISC,
@@ -71,7 +71,7 @@ fn book(owner: &Pubkey, author: &Address, owed: u64) -> Account {
 }
 
 fn press(owner: &Pubkey, publisher: &Address) -> Account {
-    let mut account = Account::new(5_000_000_000, Press::LEN, owner);
+    let mut account = Account::new_with_data(5_000_000_000, vec![0; Press::LEN], owner);
     write_header(
         &mut account.data,
         Press::DISC,

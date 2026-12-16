@@ -76,7 +76,7 @@ pub fn associated_token_address(wallet: &Pubkey, mint: &Pubkey, program: &Pubkey
 
 /// A funded System account with no data.
 pub fn wallet(lamports: u64) -> Account {
-    Account::new(lamports, 0, &SYSTEM_PROGRAM_ID)
+    Account::empty(lamports, &SYSTEM_PROGRAM_ID)
 }
 
 /// The `amount` field of a base token account, when `account` has one.

@@ -1,0 +1,20 @@
+--- a/bench/framework-comparison/programs/counter/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/counter/hopper/src/lib.rs
+@@ -35,7 +35,7 @@
+ pub struct Counter {
+     #[bump]
+     pub bump: u8,
+-    pub count: u64,
++    pub ticks: u64,
+ }
+ 
+ #[derive(Accounts)]
+@@ -73,7 +73,7 @@
+ 
+     #[instruction(1)]
+     pub fn increment(ctx: Ctx<Increment>) -> ProgramResult {
+-        ctx.accounts.counter.count.checked_add_assign(1)?;
++        ctx.accounts.counter.ticks.checked_add_assign(1)?;
+         log("Counter incremented");
+         Ok(())
+     }

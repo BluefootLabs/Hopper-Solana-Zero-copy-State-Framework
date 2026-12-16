@@ -1,0 +1,11 @@
+--- a/crates/hopper-runtime/src/layout.rs
++++ b/crates/hopper-runtime/src/layout.rs
+@@ -1208,7 +1208,7 @@
+         return ProgramError::err_data_too_small();
+     };
+     // Ignore only the difference between the legacy epoch zero and one.
+-    let prefix = u16::from_le(crate::read_unaligned_value::<u16>(h, 0)?);
++    let prefix = u16::from_le_bytes([h[0], h[1]]);
+     if version >= 64
+         || schema_epoch != 1
+         || prefix & !0x4000 != u16::from_le_bytes([disc, version])

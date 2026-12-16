@@ -168,7 +168,7 @@ fn capped_serials_without_the_root() {
     let owner = Pubkey::new_unique();
     let root = Pubkey::new_unique();
     let mut bank = Bank::from([(system, system_account)]);
-    let wallet = Account::new(1_000_000_000, 0, &system);
+    let wallet = Account::empty(1_000_000_000, &system);
     bank.insert(owner, wallet.clone());
     let mut lanes = Vec::new();
     for _ in 0..8 {
@@ -331,7 +331,7 @@ fn all_small_partitions_conserve_every_serial() {
     let root = keys[0];
     let mut bank = Bank::from([
         (system, system_account),
-        (owner, Account::new(1_000_000_000, 0, &system)),
+        (owner, Account::empty(1_000_000_000, &system)),
     ]);
     run(&svm, &mut bank, &open(program, owner, root, CAP), true);
     let mut pending = vec![(bank, 1usize, 0u8)];
@@ -413,7 +413,7 @@ fn refill_checks_namespace_bounds_and_witnesses() {
     let signers = [owner, owner];
     let mut bank = Bank::from([
         (system, sys),
-        (owner, Account::new(1_000_000_000, 0, &system)),
+        (owner, Account::empty(1_000_000_000, &system)),
     ]);
     for root in [donor, other] {
         run(&svm, &mut bank, &open(program, owner, root, 3), true);

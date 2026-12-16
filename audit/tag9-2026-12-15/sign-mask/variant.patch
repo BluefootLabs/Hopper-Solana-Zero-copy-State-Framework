@@ -1,0 +1,22 @@
+--- a/crates/hopper-runtime/src/rent.rs
++++ b/crates/hopper-runtime/src/rent.rs
+@@ -124,14 +124,11 @@
+         return product;
+     }
+     crate::utils::hint::cold_path();
+-    // Rotating the top bit into bit zero keeps the overflow check on
+-    // the doubled value. An exact double is always even.
+-    let doubled = product.rotate_left(1);
+-    if bits > THRESHOLD_TWO_BITS || doubled & 1 != 0 {
+-        u64::MAX
+-    } else {
+-        doubled
+-    }
++    if bits > THRESHOLD_TWO_BITS {
++        return u64::MAX;
++    }
++    let overflow = ((product as i64) >> 63) as u64;
++    product.rotate_left(1) | overflow
+ }
+ 
+ #[cfg(kani)]

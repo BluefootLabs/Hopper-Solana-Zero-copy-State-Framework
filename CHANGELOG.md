@@ -7,6 +7,54 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## Unreleased
 
+- Add `seed_pair` for a final `u64` PDA seed and an immutable `u64` instruction value. Stored pairs take six or sixteen bytes. Both encodings have a full layout ID, and generated CPI signers recover the original eight seed bytes.
+- Allow bind-time PDA creation to use a typed sibling field such as `treasury.proposal_nonce`. The generated reader takes a checked borrow and copies the field's wire bytes before the CPI.
+- Keep the bump at the end of both paired layouts. A cut followed by zero-filled growth now fails with `InvalidSeeds`. [Replay](audit/seed-boundary-2026-12-16/README.md)
+- Reduce the benchmark proposal from 156 to 146 bytes for the measured flow. Creation, approval and execution now cost 1,552, 174 and 252 CU. The treasury ELF grew 440 bytes to 18,128. Existing proposals need an explicit migration. [Replays and peer controls](audit/account-tail-2026-12-15/README.md)
+
+- Allow `fixed_header` on indexed pages through version 63 at schema epoch one. The ledger holds 16 balances in 138 bytes at the original page addresses. The generated manifest records the address seed separately from the wire fingerprint. Existing pages need an explicit data migration. [Measurements](audit/account-domain-2026-12-15/README.md)
+
+- Add `hopper pack --share-tails` to share identical paths to a common return routine. The counter packs to 2,752 bytes, vault to 5,400 and treasury to 17,000. [Per-peer comparison](audit/gate-calls-2026-12-15/packed.md)
+- Support Hopper write checker calls with `--short-loads --gate-calls` on trusted Rust links with retained relocation records. This step saves 56 vault bytes and 104 treasury bytes before sharing return paths. Unresolved calls still fail. [Link and refusal tests](audit/gate-calls-2026-12-15/README.md)
+- Test two deposit schedules and an independent System Program transfer to the same vault. The vault must keep separate records of funds owed and deposits made.
+
+- Add `hopper pack --short-loads` for direct-call sBPF v3 programs. On top of compact headers and folded returns, the counter loses 88 bytes and saves two CU each on creation and update. Checked hello loses eight bytes. The [deployment comparison](audit/account-words-2026-12-15/packed.md) includes the same options on peers.
+- Exercise the full approval count and both execution states on the [compiled proposal account](audit/account-words-2026-12-15/README.md#proposal-storage), including overflow and unchanged state on refusal.
+
+- Add `PermissionByte` to pack up to seven permissions and an enabled flag in a `u8`. The treasury example now needs 91 bytes per member and 17,688 program bytes. Updating a member, approving a proposal and executing it each save one CU. Existing member accounts need a layout migration. [Measurements and compatibility checks](audit/member-storage-2026-12-15/README.md)
+- Drain a closing account under one data borrow, check both balance permissions before moving funds and clear the record through the runtime. The vault shrank from 6,080 to 5,960 bytes and close fell from 118 to 107 CU. Treasury shrank to 17,720 bytes and member removal fell from 185 to 175 CU. [Results and refusal tests](audit/vault-dispatch-2026-12-15/README.md)
+- Share the final subtraction when returning built-in and custom errors. Counter, vault and treasury each shrink by eight ELF bytes. Counter ties Pinocchio r2 at 3,200 bytes. All 17 instruction costs and five account layouts are unchanged. [Measurements](audit/vault-dispatch-2026-12-15/scorecard.md)
+- Test all 64 fingerprint bits in each compiled account type. Replay incompatible layouts at the same PDA and swap valid fingerprints across treasury accounts. [Replays](audit/layout-identity-2026-12-15/README.md)
+
+- Support `#[account(tag9, seeds = [...])]` for new fixed accounts at version one and epoch one. The reserved byte must match exactly. The fingerprint still covers eight bytes. Vault, treasury, member and proposal each save 2,575 lamports. Twelve instructions cost less and five held steady. [Builds and replays](audit/seeded-tag-2026-12-15/README.md)
+- Read the discriminator and version from their packed positions in `LayoutContract::check_disc` and `check_version`. Decode seeded tags in generated clients and reject a mismatched fingerprint even when a manifest lists only one seeded type.
+- Resolve the devnet fixture offsets from the measured account lengths and check the stored authority and bump for both vault and treasury.
+
+- Reduce the shared entrypoint error conversion by eight bytes on the counter, vault and treasury. All 17 instruction costs and 184 compiled counter, vault and stored-authority replays held steady. [Comparison and rejected trials](audit/tag9-2026-12-15/README.md)
+- Add `#[account(tag9, discriminator = 1)]` for fixed accounts without stored seeds. The [default counter](audit/tag9-2026-12-15/README.md) uses 18 bytes and 375,950 lamports. All eight fingerprint bytes remain. Existing layouts require an explicit migration.
+- Fix the native borrow guards so a second view can check the shared borrow byte while a guard is live. [Strict-provenance Miri tests](audit/counter-layout-2026-12-15/README.md#borrow-guards) cover nested reads, duplicate slots and guard release across 810 loader frames.
+
+- Bind an exact pair of account views locally when the generated PDA check reuses the owner address. The [19-byte counter with `fixed_header`](audit/counter-layout-2026-12-15/README.md) measured 325 CU in a 3,216-byte ELF before the packed tag change. Existing `header11` accounts keep their format.
+
+- Check each hello and counter variant against both the retained run and Git HEAD, including CU, program size, account length and minimum balance.
+
+- Keep a single rent read beside signed `InitAccount` creation. [Counter and vault each lose 16 bytes](audit/counter-size-2026-12-15/README.md) with unchanged instruction costs and account sizes. Add 32 compiled checks for the stored-authority counter with live rent and a caller-supplied bump.
+
+- Share rejected account counts between neighboring instruction limits and load the installed write policy once per balance transfer. Both debit and credit checks still run in order. Inline the balance calculation for derived PDAs with a dedicated creation call. [Counter, vault and treasury lost 88, 176 and 152 bytes](audit/binary-size-2026-12-15/README.md) with unchanged CU on all 17 instructions.
+
+- Validate the packed epoch and version together in generated TypeScript account decoders. [Run the decoder test](audit/fixed-header-2026-12-15/client/verify.py) against all 256 control bytes.
+- Add `#[account(fixed_header)]` for fixed layouts at schema epoch one. It packs versions through 63 and the epoch into one byte, keeps all eight fingerprint bytes and selects `header11` for larger versions. Existing layouts retain their wire format.
+- Use the shorter header for the stored-seed fixtures. [Four accounts save 2,575 lamports each](audit/fixed-header-2026-12-15/README.md). Eleven calls cost less. Vault and treasury binaries shrink by 24 and 104 bytes. The default counter retains `header11` and gains a truncated-account regression test.
+
+- Reduce the shared dispatcher's custom error conversion. [Counter, vault and treasury each lost eight bytes](audit/header11-2026-12-14/dispatch/README.md), with the same CU on all 17 instructions and 56 counter and vault replays.
+- Read the layout fingerprint at its manifest offset in the SDK, CLI and generated clients. The compiled counter regression test checks all three header formats and rejects increases in refusal costs.
+- Add `#[account(header11)]` for new, fixed layouts at schema epoch one. The epoch occupies one byte and the full fingerprint follows at offset 3. The [five comparison accounts](audit/header11-2026-12-14/README.md) each saved another byte and 2,575 rent-exempt lamports. All 17 instruction costs and all four program sizes held steady. Existing declarations keep their wire format. Switching formats requires migration.
+- Add `#[account(header12)]` for new fixed accounts at schema epoch one. The layout keeps the 64-bit fingerprint and uses the flag word for the epoch. Existing declarations keep their original wire format. The five comparison accounts [saved four bytes and 10,300 lamports each](audit/header12-2026-12-14/README.md). Each creation saved 1 CU and three programs shrank. The [first 11-byte experiment](audit/header12-2026-12-14/epoch8/README.md) raised compute costs on seven calls and was dropped.
+
+- Move the workspace and both benchmark verifiers to Mollusk 0.18.1 and Agave 4.5.0. Pin host Rust 1.99.1 and `cargo-build-sbf` 4.6.0. [The new baseline](audit/agave-4.5-2026-12-14/README.md) uses sBPF v3 and reports rent alongside account bytes.
+- Resolve nested Cargo workspaces from the nearest manifest with a workspace table. Comments containing `[workspace]` no longer redirect package selection.
+- Generate Rust field shorthand for unchanged state fields. Wire conversions remain explicit. The quoted-rent test now verifies the runtime rejection of a one-lamport shortfall.
+
 - `hopper deploy` and `hopper upgrade` stop before the upload when the target cluster would refuse the binary's format. Mainnet-beta, devnet and testnet have all refused sBPF v0, v1 and v2 for a new program or an upgrade since SIMD-0500 activated, and Solana CLI releases before 4.5.0 upload the whole buffer before the loader says so. The command reads the version from the binary and, for an older one, the feature account from the cluster, then names the slot and the rebuild. A cluster without the restriction, such as a local validator started without it, still takes the older formats.
 - `hopper doctor` names the current build tool when it is missing: `cargo install cargo-build-sbf --locked`. It named `solana-cargo-build-sbf`, which stopped at 4.0.0, and the Solana installer, which has not included the tool since Agave 4.5.0.
 - [Solana network compatibility](docs/SOLANA_NETWORK.md) has a December 14 feature check: the deployment restriction on all three clusters, the SHA-512 syscall on mainnet-beta, rent at 2,575 lamports per byte, and upgrades that resize the program data account. It also lists what changed for a project in the Agave 4.5.0 tools, and the getting-started guides name the build tool to install.

@@ -1,8 +1,37 @@
 //! Addressing for a logical u64-indexed array distributed over Solana accounts.
 
-/// Domain separator for page PDAs. Remaining seeds are the eight layout ID
+/// Domain separator for page PDAs. Remaining seeds are the eight address ID
 /// bytes, the namespace address and the little-endian page number, in order.
 pub const INDEX_SEED: &[u8] = b"hopper-index-v1";
+
+/// Encode the page seed as the fingerprint of a ten-byte indexed header.
+/// The six bytes that overlap the wide fingerprint at offsets 4..10 each
+/// change to their complement. The two displaced bytes move to the front.
+/// Even padding the shorter account cannot make both fingerprints match.
+pub const fn packed_page_fingerprint(seed: [u8; 8]) -> [u8; 8] {
+    let [a, b, c, d, e, f, g, h] = seed;
+    [g, h, !a, !b, !c, !d, !e, !f]
+}
+
+/// Recover the stable page address seed from a packed indexed fingerprint.
+/// Other page formats use their layout ID unchanged.
+pub const fn packed_page_seed(fingerprint: [u8; 8]) -> [u8; 8] {
+    let [g, h, a, b, c, d, e, f] = fingerprint;
+    [!a, !b, !c, !d, !e, !f, g, h]
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn packed_page_identity_is_reversible_and_disjoint() {
+    let seed: [u8; 8] = kani::any();
+    let wire = packed_page_fingerprint(seed);
+    assert_eq!(packed_page_seed(wire), seed);
+    assert_eq!(packed_page_fingerprint(packed_page_seed(seed)), seed);
+    assert_ne!(wire, seed);
+    let i: usize = kani::any();
+    kani::assume(i < 6);
+    assert_eq!(wire[i + 2], !seed[i]);
+}
 
 /// Sparse slot-bit selections use a distinct manifest scheme. The PDA seed
 /// domain stays stable and the typed layout ID commits to the selected mask.

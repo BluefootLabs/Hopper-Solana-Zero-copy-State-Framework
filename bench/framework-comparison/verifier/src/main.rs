@@ -1,15 +1,11 @@
 //! Measures the compute units a compiled SBF program spends on one instruction
 //! flow, and proves the flow still works.
 //!
-//! This is a like-for-like port of pina's `framework_verifier`
-//! (`benchmarks/framework-comparison/verifier`, pinned at commit
-//! `aa81c8d1d5816bb932832adce1c5550cd74b6782`): same command line, same
-//! account states, same assertions, same single-run Mollusk measurement, so
-//! a number produced here sits next to pina's published table on equal
-//! terms. The deltas are the Mollusk release (0.15, the workspace pin), the
-//! log-collector accessor that release exposes, one more assertion (the
-//! account `initialize` leaves has to be rent exempt, for every program),
-//! and `--initialize-quotes-rent` for a program that is told the balance.
+//! The hello and counter contracts follow Pina's framework_verifier
+//! (aa81c8d1d5816bb932832adce1c5550cd74b6782). Each call runs once
+//! on Mollusk 0.18.1 and Agave 4.5.0 at the December 14 cluster rent rate.
+//! Every counter must be rent exempt after creation, including programs
+//! that receive the rent amount through `--initialize-quotes-rent`.
 //!
 //! Usage:
 //!
@@ -26,7 +22,7 @@
 //! assumed, because the frameworks disagree: Pina, Pinocchio, Quasar and the
 //! Hopper substrate store a one-byte discriminator then the bump then the
 //! count; Anchor prefixes an eight-byte discriminator and pads for alignment;
-//! Hopper's macro path carries its 16-byte universal header.
+//! Hopper's fixed macro fixtures carry a nine-byte header with the full layout ID.
 //!
 //! Output is one JSON object on stdout. A non-zero exit means the program
 //! failed functionally, which the driver treats as a measurement error rather
@@ -112,7 +108,7 @@ fn main() {
             // A program that funds the account with the caller's figure is
             // handed the rent-exempt minimum for the declared size, which is
             // what a client reads from `getMinimumBalanceForRentExemption`.
-            let rent_exempt_minimum = mollusk.sysvars.rent.minimum_balance(arguments.account_size);
+            let rent_exempt_minimum = mollusk.rent().minimum_balance(arguments.account_size);
             if arguments.initialize_quotes_rent {
                 initialize_data.extend_from_slice(&rent_exempt_minimum.to_le_bytes());
             }
@@ -361,6 +357,7 @@ fn render(
 
 fn load(elf: &[u8], program_id: &Pubkey) -> Mollusk {
     let mut mollusk = Mollusk::default();
+    mollusk.sysvars_mut().rent.lamports_per_byte = 2_575;
     mollusk.add_program_with_loader_and_elf(program_id, &LOADER_V3, elf);
     mollusk.logger = Some(Rc::new(RefCell::new(LogCollector::default())));
     mollusk

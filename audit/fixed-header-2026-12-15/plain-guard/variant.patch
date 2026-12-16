@@ -1,0 +1,17 @@
+--- a/crates/hopper-runtime/src/account.rs
++++ b/crates/hopper-runtime/src/account.rs
+@@ -2033,7 +2033,13 @@
+         // is active, and the slice is read and dropped before this function
+         // returns, so none can begin while it is alive.
+         let data = unsafe { self.borrow_unchecked() };
+-        check_typed_projection::<T>(data.len(), T::TYPE_OFFSET)?;
++        if let Err(err) = check_typed_projection::<T>(data.len(), T::TYPE_OFFSET) {
++            if T::PACKED_EPOCH && T::SEED_PARTS.is_empty() {
++                crate::utils::hint::cold_path();
++                core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::Release);
++            }
++            return Err(err);
++        }
+         T::validate_header(data)?;
+         if data.len() < T::required_len() {
+             return ProgramError::err_data_too_small();

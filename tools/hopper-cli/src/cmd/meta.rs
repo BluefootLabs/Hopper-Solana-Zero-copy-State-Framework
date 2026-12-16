@@ -407,57 +407,86 @@ pub fn cmd_manager_accounts_read(args: &[String]) {
     }
     let disc = info.data[0];
     println!("disc     : 0x{:02x}", disc);
-    // The header is disc, version, two flag bytes, the fingerprint at
-    // bytes 4 to 12, and the schema epoch.
-    let (version, layout_id) = if info.data.len() >= 16 {
-        let ver = info.data[1];
-        let mut id = [0u8; 8];
-        id.copy_from_slice(&info.data[4..12]);
-        (Some(ver), Some(id))
-    } else {
-        (None, None)
-    };
-    match layout_name_for(&manifest_json, disc, layout_id) {
-        Some(name) => println!("layout   : {name}"),
+    match account_layout(&manifest_json, &info.data) {
+        Some((name, fingerprint)) => {
+            println!("layout   : {name}");
+            if let Some((version, id)) = fingerprint {
+                println!("version  : {version}");
+                println!("layout_id: {id}");
+            }
+        }
         None => println!("layout   : (no match in manifest for disc 0x{:02x})", disc),
-    }
-    if let Some(v) = version {
-        println!("version  : {v}");
-    }
-    if let Some(id) = layout_id {
-        println!(
-            "layout_id: {}",
-            id.iter().map(|b| format!("{:02x}", b)).collect::<String>()
-        );
     }
 }
 
-/// The layout an account is, by its header fingerprint when a layout in
-/// the manifest has it, and by its discriminator otherwise. Layouts that
-/// declare seeds all carry one discriminator, so the byte names a layout
-/// only when a single layout in the manifest has it.
-fn layout_name_for(manifest_json: &str, disc: u8, layout_id: Option<[u8; 8]>) -> Option<String> {
-    let v: serde_json::Value = serde_json::from_str(manifest_json).ok()?;
-    let layouts = v.get("layouts")?.as_array()?;
-    let name = |l: &serde_json::Value| l.get("name").and_then(|x| x.as_str()).map(String::from);
-    let with_disc: Vec<&serde_json::Value> = layouts
-        .iter()
-        .filter(|l| l.get("disc").and_then(|x| x.as_u64()) == Some(u64::from(disc)))
-        .collect();
-    if let Some(id) = layout_id {
-        let hex: String = id.iter().map(|b| format!("{:02x}", b)).collect();
-        let by_fingerprint = with_disc.iter().find(|l| {
-            l.get("layoutId")
-                .or_else(|| l.get("layout_id"))
-                .and_then(|x| x.as_str())
-                .is_some_and(|stored| stored.eq_ignore_ascii_case(&hex))
-        });
-        if let Some(l) = by_fingerprint {
-            return name(l);
+/// Seeded layouts share a discriminator. Compare each candidate at its own
+/// fingerprint offset before assigning a name to the account.
+type AccountLayout = (String, Option<(u8, String)>);
+fn account_layout(manifest: &str, data: &[u8]) -> Option<AccountLayout> {
+    let disc = *data.first()?;
+    let manifest: serde_json::Value = serde_json::from_str(manifest).ok()?;
+    let layouts = manifest.get("layouts")?.as_array()?;
+    let mut fallback = None;
+    let mut candidates = 0;
+    for layout in layouts {
+        if layout.get("disc").and_then(|v| v.as_u64()) != Some(u64::from(disc)) {
+            continue;
+        }
+        candidates += 1;
+        let name = layout.get("name")?.as_str()?;
+        let body = layout.pointer("/fields/0/offset").and_then(|v| v.as_u64());
+        let expected = layout
+            .get("layoutId")
+            .or_else(|| layout.get("layout_id"))
+            .and_then(|v| v.as_str());
+        if body == Some(1) || expected.is_none() {
+            fallback = Some((name.to_owned(), None));
+            continue;
+        }
+        let offset = match body {
+            Some(10) => 2,
+            Some(11) => 3,
+            _ => 4,
+        };
+        let Some(bytes) = data.get(offset..offset + 8) else {
+            continue;
+        };
+        let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        if expected.is_some_and(|stored| stored.eq_ignore_ascii_case(&id)) {
+            let version = if offset == 2 { data[1] & 0x3f } else { data[1] };
+            return Some((name.to_owned(), Some((version, id))));
         }
     }
-    if disc == hopper_schema::SEEDED_DISC && with_disc.len() > 1 {
-        return None;
+    if candidates == 1 {
+        fallback
+    } else {
+        None
     }
-    with_disc.first().and_then(|l| name(l))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::account_layout;
+
+    #[test]
+    fn seeded_accounts_use_their_manifest_offsets() {
+        let manifest = r#"{"layouts":[
+            {"name":"Older","disc":93,"layoutId":"0102030405060708","fields":[{"offset":16}]},
+            {"name":"Packed","disc":93,"layoutId":"1122334455667788","fields":[{"offset":10}]},
+            {"name":"Short","disc":93,"layoutId":"0807060504030201","fields":[{"offset":11}]}
+        ]}"#;
+        let packed = [93, 65, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 253];
+        assert_eq!(
+            account_layout(manifest, &packed),
+            Some(("Packed".into(), Some((1, "1122334455667788".into()))))
+        );
+        let short = [93, 1, 1, 8, 7, 6, 5, 4, 3, 2, 1, 253];
+        assert_eq!(account_layout(manifest, &short).unwrap().0, "Short");
+        assert!(account_layout(manifest, &short[..10]).is_none());
+        let older = [93, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 0, 0, 0];
+        assert_eq!(account_layout(manifest, &older).unwrap().0, "Older");
+        let mut damaged = short;
+        damaged[3] ^= 1;
+        assert!(account_layout(manifest, &damaged).is_none());
+    }
 }

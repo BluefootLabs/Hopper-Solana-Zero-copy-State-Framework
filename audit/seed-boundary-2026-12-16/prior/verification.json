@@ -1,0 +1,282 @@
+{
+  "source": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+    "platform-tools": "v1.57",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "runtime": "Agave 4.5.0 / Mollusk 0.18.1 / solana-sbpf 0.27.0",
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "lockfileSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+  "peerCommit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+  "host": {
+    "workspace": {
+      "passed": 3628,
+      "failed": 0,
+      "ignored": 153
+    },
+    "docs": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 304
+    },
+    "trybuild": "compile_fail_cases passed",
+    "clippyWarningsDenied": true
+  },
+  "vm": {
+    "compiler": {
+      "passed": 32,
+      "failed": 0,
+      "ignored": 0
+    },
+    "packed": {
+      "passed": 32,
+      "failed": 0,
+      "ignored": 0
+    },
+    "memberControlSha256": "f5579e565f4543d68e3addf97b89b529a793400ecd2e3fb8e6d369280de5f3e1",
+    "additionalImagesReplayed": 21,
+    "sourceIdentifierReadsOriginalSavedSeed": true,
+    "omittedHistoricalComparisons": [
+      "held_transfer_reduces_treasury_deposit_cost_with_flow_parity",
+      "held_transfer_reduces_vault_deposit_cost_without_changing_state",
+      "the_canonical_vault_runs_the_same_flow_and_refuses_other_bumps"
+    ],
+    "observer": {
+      "compiler": {
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      "packed": {
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0
+      },
+      "receiver": "checked macro hello",
+      "unauthorized": "MissingRequiredSignature"
+    }
+  },
+  "miri": {
+    "rustc": "1.102.0-nightly (995a63205 2026-12-14)",
+    "fixedAndPaired": {
+      "passed": 11,
+      "failed": 0,
+      "ignored": 0
+    },
+    "coreAndNative": {
+      "passed": 76,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "kani": {
+    "version": "0.67.0",
+    "runtime": {
+      "verified": 17,
+      "harnesses": [
+        "error::custom_error_matches_loader_code",
+        "layout::header12_checks_all_identity_bytes",
+        "layout::header11_checks_all_identity_bytes",
+        "layout::packed_header_checks_each_component",
+        "layout::tag9_checks_each_component",
+        "layout::seed_pair_preserves_both_words",
+        "rejected_count_keeps_the_direction_of_the_error",
+        "rent::funding_shortfall_never_overcharges",
+        "rent::local_rent_scale_matches_native",
+        "segment_borrow::kani_proofs::release_removes_exact_borrow_and_preserves_others",
+        "segment_borrow::kani_proofs::fingerprint_collision_different_addresses_do_not_conflict",
+        "segment_borrow::kani_proofs::overlapping_reads_are_shared_for_same_account",
+        "segment_borrow::kani_proofs::overlapping_write_blocks_same_account_accesses",
+        "segment_borrow::kani_proofs::range_overlap_is_symmetric_for_arbitrary_u32s",
+        "tail::kani_proofs::tail_payload_bounds_checks_arbitrary_prefixes",
+        "tail::kani_proofs::bounded_vec_mutators_preserve_capacity",
+        "tail::kani_proofs::bounded_string_decode_never_exceeds_capacity"
+      ]
+    },
+    "spl": {
+      "verified": 74,
+      "harnesses": [
+        "layout::kani_proofs::system_upgrade_nonce_account_matches_reference",
+        "layout::kani_proofs::system_authorize_nonce_account_matches_reference",
+        "layout::kani_proofs::system_initialize_nonce_account_matches_reference",
+        "layout::kani_proofs::system_withdraw_nonce_account_matches_reference",
+        "layout::kani_proofs::system_advance_nonce_account_matches_reference",
+        "layout::kani_proofs::system_create_account_matches_reference",
+        "layout::kani_proofs::system_assign_matches_reference",
+        "layout::kani_proofs::system_allocate_matches_reference",
+        "layout::kani_proofs::system_transfer_matches_reference",
+        "layout::kani_proofs::spl_set_authority_none_matches_reference",
+        "layout::kani_proofs::spl_set_authority_some_matches_reference",
+        "layout::kani_proofs::spl_initialize_account3_matches_reference",
+        "layout::kani_proofs::spl_initialize_account2_matches_reference",
+        "layout::kani_proofs::spl_single_byte_matches_reference",
+        "layout::kani_proofs::spl_burn_checked_matches_reference",
+        "layout::kani_proofs::spl_mint_to_checked_matches_reference",
+        "layout::kani_proofs::spl_approve_checked_matches_reference",
+        "layout::kani_proofs::spl_transfer_checked_matches_reference",
+        "layout::kani_proofs::spl_burn_matches_reference",
+        "layout::kani_proofs::spl_mint_to_matches_reference",
+        "layout::kani_proofs::spl_approve_matches_reference",
+        "layout::kani_proofs::spl_transfer_matches_reference",
+        "layout::kani_proofs::system_upgrade_nonce_account_layout",
+        "layout::kani_proofs::system_authorize_nonce_account_layout",
+        "layout::kani_proofs::system_initialize_nonce_account_layout",
+        "layout::kani_proofs::system_withdraw_nonce_account_layout",
+        "layout::kani_proofs::system_advance_nonce_account_layout",
+        "layout::kani_proofs::system_create_account_allow_prefund_layout",
+        "layout::kani_proofs::system_create_account_layout",
+        "layout::kani_proofs::system_assign_layout",
+        "layout::kani_proofs::system_allocate_layout",
+        "layout::kani_proofs::system_transfer_layout",
+        "layout::kani_proofs::spl_set_authority_none_layout",
+        "layout::kani_proofs::spl_set_authority_some_layout",
+        "layout::kani_proofs::spl_initialize_account3_layout",
+        "layout::kani_proofs::spl_initialize_account2_layout",
+        "layout::kani_proofs::spl_single_byte_discriminators",
+        "layout::kani_proofs::spl_burn_checked_layout",
+        "layout::kani_proofs::spl_mint_to_checked_layout",
+        "layout::kani_proofs::spl_approve_checked_layout",
+        "layout::kani_proofs::spl_transfer_checked_layout",
+        "layout::kani_proofs::spl_burn_layout",
+        "layout::kani_proofs::spl_mint_to_layout",
+        "layout::kani_proofs::spl_approve_layout",
+        "layout::kani_proofs::spl_transfer_layout",
+        "layout::kani_proofs::initialize_account_is_single_byte_1",
+        "layout::kani_proofs::close_account_is_single_byte_9",
+        "layout::kani_proofs::revoke_is_single_byte_5",
+        "layout::kani_proofs::burn_len_is_9",
+        "layout::kani_proofs::burn_amount_le_at_offset_1",
+        "layout::kani_proofs::burn_discriminator",
+        "layout::kani_proofs::mint_to_len_is_9",
+        "layout::kani_proofs::mint_to_amount_le_at_offset_1",
+        "layout::kani_proofs::mint_to_discriminator",
+        "layout::kani_proofs::approve_len_is_9",
+        "layout::kani_proofs::approve_amount_le_at_offset_1",
+        "layout::kani_proofs::approve_discriminator",
+        "layout::kani_proofs::transfer_len_is_9",
+        "layout::kani_proofs::transfer_amount_le_at_offset_1",
+        "layout::kani_proofs::transfer_discriminator",
+        "layout::kani_proofs::recover_nested_is_single_byte_2",
+        "layout::kani_proofs::create_idempotent_is_single_byte_1",
+        "layout::kani_proofs::create_is_single_byte_0",
+        "encoding::kani_proofs::write_str_length_prefix_is_u32_le",
+        "encoding::kani_proofs::write_option_u64_some_is_tag_then_le_value",
+        "encoding::kani_proofs::write_option_u64_none_is_single_zero_byte",
+        "encoding::kani_proofs::write_option_some_tag_is_one_tag",
+        "encoding::kani_proofs::write_option_none_is_zero_tag",
+        "encoding::kani_proofs::write_bool_is_zero_or_one",
+        "encoding::kani_proofs::write_u64_le_lands_le_and_advances_eight",
+        "encoding::kani_proofs::write_u32_le_lands_le_and_advances_four",
+        "encoding::kani_proofs::write_u16_le_lands_le_and_advances_two",
+        "encoding::kani_proofs::write_disc_is_write_u8",
+        "encoding::kani_proofs::write_u8_lands_at_cursor_and_advances_one"
+      ]
+    },
+    "systems": {
+      "verified": 2,
+      "harnesses": [
+        "abi::permissions::permissions_match_independent_fields",
+        "placement::packed_page_identity_is_reversible_and_disjoint"
+      ]
+    },
+    "native": {
+      "status": "in progress",
+      "harnessCount": 1266,
+      "coverage": "Full hopper-native run, separate from the completed runtime, system and SPL proofs."
+    }
+  },
+  "fuzzExecutions": {
+    "fuzz_account_view_load": 1194761,
+    "fuzz_decode_header": 7797495,
+    "fuzz_decode_segments": 13750324,
+    "fuzz_instruction_frame": 14027485,
+    "fuzz_pod_overlay": 21602442
+  },
+  "unsafeMapVerifiedSites": 1095,
+  "benchScriptTests": 7,
+  "benchmarkDocumentation": true,
+  "normalizedSourceSha256": {
+    "crates/hopper-runtime/src/layout.rs": "150649163ad95dec85751eb78d9a985c1b283359b8e7a9942800135d902b23cc",
+    "crates/hopper-runtime/src/account_wrappers.rs": "4745ecfb6a89e53bb2a4089d46c41d0a215c001bfb1a3c1d62d12ca8e6f1e3f2",
+    "crates/hopper-macros/src/lib.rs": "a96bfd3fa6b28a184b948f94de1867c7b9f329952be97b629294fc00a03d1b90",
+    "crates/hopper-macros-proc/src/context.rs": "c20ec71f925aa1b615a748a2eb26d5290179774b66fa2eff4b9b8cc9e121d274",
+    "crates/hopper-macros-proc/src/state.rs": "8506a86f190a057e955b93b2f3ae1cf916b2ad7bb3e8c0260cdb35fd582202b2",
+    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs": "44f30c1806722efcb01ff969fd8eb0e34f35576baa1c42783232c2286912167f",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs": "d33ff37d247ac8c77e1457f8f8116a0c869c1656633291895b23a836932775bd",
+    "crates/hopper-core/src/check/modifier.rs": "aa77330b097204444273d9f5d70e5b36cb7ba559c8d281a986b0026b2b74e489",
+    "tests/seed_pair.rs": "6e914914477b426f9b32e3031d4f7e6ef5145e15c59c90ba057d2be572038bdf",
+    "Cargo.lock": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "Cargo.toml": "c408a065ec316721c2966d551c59fe779226f4d8612307573d17e1c094865525",
+    "src/lib.rs": "d2ad1b9a90b8c64bc490809c2525a97594967e8be26881cdfac55461e16b3c1d",
+    "scripts/bench-framework-comparison.py": "9337edf1bf57aff1cd4810b78e1986d22bf5e8df86403b4c8b2f8d972929dd43",
+    "bench/framework-comparison/programs/treasury/hopper/Cargo.toml": "b29992d6b0481bdd381ce71eeaae2b3b9f318219da8e3c6de850161aff9097f2",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "571cd02ac3ffd870e5bd20154dad6b3147ec2b5fc6a3e28959c3f1029eb3482a",
+    "bench/framework-comparison/verifier/tests/single_selector_sbf.rs": "d0b4173b0b0e6dafa953570e18454ee2f4877f31b820e52d0589500812cb391b",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "bf81fcdea4c41ad556d71a0d14be4f57089da99d67bec9b3344e78212535463c",
+    "audit/gate-calls-2026-12-15/link.py": "6990f5d594113334c653dc9360e3c5b0c3539825ef8d84072829cc3935040a8f",
+    "audit/gate-calls-2026-12-15/measure.py": "9a743e8edd1e359a179625d4cc34b0c8bfe8b0b1009199760eea5004eb5cd9bf"
+  },
+  "priorArtNormalizedSha256": {
+    "pina/docs/src/adrs/0001-discriminator-first-layout.md": "5dec65c24c3665c049643eefae49eb42f42f0df49aacd02de9d9400c4b61a5df",
+    "pina/docs/src/adrs/0002-zero-copy-account-model.md": "2b045db123d7db0bbeb16c96ee89fb702a4c7aa7395a946c44a1a41498c89401",
+    "pina/docs/src/tutorials/compact-accounts.md": "86b21a4bb0845b99d79e304e56124560e8ed4128b3ca0f835b25252565f0d278",
+    "quasar/derive/src/account/fixed.rs": "8909b53ca15d80b2b030d1125b34fc25e6a327a1f05a6b9884aecef0d7406801",
+    "pina/benchmarks/framework-comparison/programs/counter/pinocchio/src/lib.rs": "cc9809ddd7af8496ce12a48452d33e2b45f8cb141e3704a69254ab1181fafa11",
+    "pina/benchmarks/framework-comparison/programs/vault/pinocchio/src/lib.rs": "ecddf23ebf0ef46b34b98c3cec9481e00c1d25656fc2960f8d2646014a216ec9",
+    "pina/benchmarks/framework-comparison/programs/treasury/pinocchio/src/lib.rs": "8ee6f4e3f5418586a30eb9438748427d8e91a52e8446c984ee95a751c0f6d3a9",
+    "pina/benchmarks/framework-comparison/programs/counter/pina/src/lib.rs": "6655d5768e1c452a491eee2a90feb0aeee51511b334c5fa18446138bb0ca2f14",
+    "pina/benchmarks/framework-comparison/programs/vault/pina/src/lib.rs": "9823944855616ef2bcb4ec07d717e1a9669bdd38c2454f2d1be6318471657682",
+    "pina/benchmarks/framework-comparison/programs/treasury/pina/src/lib.rs": "02ce619e239e1279fda8ffb3274acecfc39e15c143218e304149c10b22ecb38b",
+    "pina/benchmarks/framework-comparison/programs/counter/quasar/src/lib.rs": "0bf30b8e561283fefa31eb8ed8870933aeaca9750ec0f7ee774e3c7252b0314d",
+    "pina/benchmarks/framework-comparison/programs/vault/quasar/src/lib.rs": "bef5ce4e125c4ac5e319bc75477756595b59fc558b8d46a3aa3516b75675e946",
+    "pina/benchmarks/framework-comparison/programs/treasury/quasar/src/lib.rs": "0549c2701aba46aa43c556ac75a41ed8e01090854b122346e0b50c5a3a7f871a"
+  },
+  "receiptSha256": {
+    "amounts.json": "9ad218c67d252cc7284e68314c9a864ad5fc73c56bdab451490d642997db2c92",
+    "builds.json": "a39bdb1c5d515b2c84b6b9d519304cf12ccd87f5a9aa5f8e835236e3bdde529e",
+    "deployments.json": "2ae39bf46036aef05517b5d147065f1304fe3ad7075174cc094e3c4354d372c0",
+    "extensions.json": "268d07d405c49cebd6b27b20672df405b1c5db267ff14f196ed45e307aec4c7c",
+    "field/builds.json": "ff0fdc4dd503abc99518ff87bf97cbfc6390a6fe4f1c4424058219fefb1224eb",
+    "field/flows.json": "11b4e2d4eece2ed2bf84d717ee0f1b597957055ab303439ee044c90263a65453",
+    "field/nonces.json": "cf16f6d5e2e1e2eaae0398efae92576f3d4e5be600a583ba6bc41049377b1dc8",
+    "field/results.json": "40fdd6c272ff0ffc42364c7c5c6bc94d26a185d6c92626c4a7f45271d6d8a806",
+    "field/variant.patch": "62160aa93760e16efe8bd18141259071566b0b642b32393b7c102604f72d85a5",
+    "flows.json": "a35a02a5f5dac36b96e528741703589e084028dc67d8b2c8bca3a6e61db8d39c",
+    "limbs/builds.json": "89af5ce6635e60e0cb5ddd8df8d2a71ac59b592585d848e79f3b0e4e613463bd",
+    "limbs/flows.json": "6cb33d40c722b6e9619662051da0c90333a492f3d219d1cb2b01f112688d4de4",
+    "limbs/nonces.json": "d6c7ecdd59daa26f11939df202bfa46bacd4253bcac30100500fa144a7abac8f",
+    "limbs/results.json": "48237bf0d89cf35d3f5ebea609d12e7d6f93b5bd5a8178c5d674ef1d213cae1b",
+    "limbs/variant.patch": "f379da4570523ba9578a526c065a9c5350ec0a420d95b475fd1dadb9f9ac21ed",
+    "member-control.patch": "e571318d86ff238869795f56edc4dcf8e17d6024e4f3402de5bd9657955c5ad1",
+    "nonces.json": "ca48d5c71069acb62f930dacf29677a993a596cee3109deb93db796215d8fff9",
+    "observer.json": "c2d854873d6258c14738392d581bc5d2cd9780b9ab9564ac2f6e3f4e1c9da1d1",
+    "observer.patch": "276fc8341dcf3137229fb258c131e77100586d1d57b03c7861b1871ce0d2a417",
+    "packed-amounts.json": "a72da6b536bb04a6a6eaa7b75297eb3a4d98eb016a8a8002133e5dbfb829174b",
+    "packed-nonces.json": "a5acc9cbff94c2617e7f492bf62003a95aacee2d7c1e1bf3fcb3c6e328c61267",
+    "pair/builds.json": "77811802f47793e0aa9cc40ed6e0723c4d8c12e230be759601870a79f655a158",
+    "pair/flows.json": "988fdd172c5ebbd3ea429ffd0139050e671e2393b560a00bf2ac366a5829eade",
+    "pair/nonces.json": "fc0b841977082162e6c245b80ca0f3eb9f83df10717b59787c417b8dd61be229",
+    "pair/results.json": "52aef4daa810171f8e41fb961b0c8b62350f4c06b1065e1cb5fde48cc7879fff",
+    "pair/variant.patch": "23f3a0a6b49f87643b11b643e347f41a30c98f12414603bb42f263d112b6230e",
+    "paired/amounts.json": "549a8c059aedf26eeaea855df8a4408eb59de8f5609e2f4f21b0c795a262a4eb",
+    "paired/builds.json": "acf3b304bac72e02c4385adb22c5efd0ab134542ed9e0312a18dbcf6ae35fa10",
+    "paired/deployments.json": "f943466c2199358a436175cee682b13a1b961a1a1de3bfcde7fb58da7dd2ff64",
+    "paired/flows.json": "589984987ac67bb8f66265a9e128d06e68a1fcb2aee7a2c1ff3aa009d5f49c53",
+    "paired/nonces.json": "e1104e85a31285786d5f76abb0d2e46f8964ecb73c8a1a8784f2075a17ff6894",
+    "paired/results.json": "da9f05ea89631c216ef634d9da3021d12f422588aec28c61f1834b48b0631fec",
+    "paired/variant.patch": "8214ed8ea1773df400533e52817938fa3788b11170699445bdf2dd683223b290",
+    "pinocchio-pair-packed.json": "18bc1e73c9c75c818854fa94ead747e4efe9bb3088a9ce04982a25188c6c1e9a",
+    "pinocchio-pair.json": "0b803998bcef18e1c86ae81cd33c10c067d1c33a27dfa98f981cce9f126e87a6",
+    "pinocchio-pair.patch": "d84af9e6aa364aae099f98c77bd0fdfc772c1f9222d09f76361472d413a8a164",
+    "pinocchio-permissions.json": "a122f3760b9a8f8bf86b7d688619daf5d7a16de39d3bad90c35fa90b7d2d84f7",
+    "results.json": "3451f32b8631a4bf33bfe6feebbc6b330916a9408cb6d18da340b9103c10f6ab",
+    "retained.patch": "e3c13f77eaa5b9ecc4175fcf887d57bdc7721c2b36805923541dfa230e69cd17"
+  }
+}

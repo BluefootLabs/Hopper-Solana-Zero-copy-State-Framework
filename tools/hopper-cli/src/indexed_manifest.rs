@@ -57,6 +57,8 @@ struct RuleJson {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct IndexJson {
+    #[serde(rename = "addressId")]
+    address_id: Option<String>,
     scheme: String,
     layout: String,
     field: String,
@@ -102,6 +104,15 @@ impl ManifestDocument {
                 .ok_or_else(|| format!("unknown indexed layout {}", idx.layout))?;
             if layouts.next().is_some() || !seen.insert(layout.name) {
                 return Err(format!("ambiguous indexed layout {}", idx.layout));
+            }
+            let expected = layout.has_packed_epoch().then(|| {
+                crate::hex_encode(&hopper_core::placement::packed_page_seed(layout.layout_id))
+            });
+            if idx.address_id != expected {
+                return Err(format!(
+                    "inconsistent indexed address ID for {}",
+                    idx.layout
+                ));
             }
             let field = layout
                 .fields
@@ -366,8 +377,13 @@ impl ManifestDocument {
             let bits = self.banks.iter().flatten().find(|b| b.index.layout == index.layout)
                 .map_or(&[][..], |b| b.bank_bits);
             let page_mask = if bits.is_empty() { mask } else { 0 };
+            let address_id = if layout.has_packed_epoch() {
+                hopper_core::placement::packed_page_seed(layout.layout_id)
+            } else {
+                layout.layout_id
+            };
             serde_json::json!({
-                "layout": layout.name, "field": index.field, "layoutId": layout.layout_id,
+                "layout": layout.name, "field": index.field, "addressId": address_id,
                 "lanes": index.lanes, "slots": index.slots, "pageMask": page_mask, "bankBits": bits
             })
         }).collect();
@@ -1112,6 +1128,24 @@ mod tests {
             .typescript()
             .contains("export function resolveIndexedRecord("));
         let mut bad: serde_json::Value = serde_json::from_str(json).unwrap();
+        let packed = json
+            .replace("0102030405060708", "0708fefdfcfbfaf9")
+            .replace("\"totalSize\":144", "\"totalSize\":138")
+            .replace("\"offset\":16", "\"offset\":10");
+        assert!(ManifestDocument::parse(&packed).is_err());
+        let packed = packed.replace(
+            "\"scheme\":",
+            "\"addressId\":\"0102030405060708\",\"scheme\":",
+        );
+        let short = ManifestDocument::parse(&packed).unwrap();
+        assert_eq!(short.indexed_module(), doc.indexed_module());
+        let normalized = short.normalized();
+        assert!(normalized.contains("0708fefdfcfbfaf9"));
+        assert_eq!(
+            ManifestDocument::parse(&normalized).unwrap().typescript(),
+            short.typescript()
+        );
+        assert!(ManifestDocument::parse(&packed.replace("01020304", "00020304")).is_err());
         bad["indexes"][0]["slots"] = 8.into();
         assert!(ManifestDocument::parse(&bad.to_string()).is_err());
     }

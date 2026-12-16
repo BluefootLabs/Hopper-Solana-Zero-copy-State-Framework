@@ -31,7 +31,8 @@ fn token_receipt_policy_and_dedup_cpi_match_complete_svm_state() {
         let source = Pubkey::new_unique();
         let destination = Pubkey::new_unique();
         let authority = Pubkey::new_unique();
-        let mut mint_account = Account::new(10_000_000, if extended { 278 } else { 82 }, &token);
+        let mut mint_account =
+            Account::new_with_data(10_000_000, vec![0; if extended { 278 } else { 82 }], &token);
         mint_account.data[..4].copy_from_slice(&1u32.to_le_bytes());
         mint_account.data[4..36].copy_from_slice(authority.as_ref());
         mint_account.data[36..44].copy_from_slice(&1100u64.to_le_bytes());
@@ -46,7 +47,11 @@ fn token_receipt_policy_and_dedup_cpi_match_complete_svm_state() {
             }
         }
         let make_token = |amount: u64| {
-            let mut a = Account::new(10_000_000, if extended { 178 } else { 165 }, &token);
+            let mut a = Account::new_with_data(
+                10_000_000,
+                vec![0; if extended { 178 } else { 165 }],
+                &token,
+            );
             a.data[..32].copy_from_slice(mint.as_ref());
             a.data[32..64].copy_from_slice(authority.as_ref());
             a.data[64..72].copy_from_slice(&amount.to_le_bytes());
@@ -62,7 +67,7 @@ fn token_receipt_policy_and_dedup_cpi_match_complete_svm_state() {
             (source, make_token(1000)),
             (mint, mint_account),
             (destination, make_token(100)),
-            (authority, Account::new(1_000_000, 0, &Pubkey::default())),
+            (authority, Account::empty(1_000_000, &Pubkey::default())),
             (token, token_program),
         ];
         for (expected_debit, minimum, actual, ok) in [
@@ -121,9 +126,9 @@ fn token_receipt_policy_and_dedup_cpi_match_complete_svm_state() {
     let extra = Pubkey::new_unique();
     let system = Pubkey::default();
     let accounts = vec![
-        (source, Account::new(10_000_000, 0, &system)),
-        (destination, Account::new(2_000_000, 0, &system)),
-        (extra, Account::new(3_000_000, 0, &system)),
+        (source, Account::empty(10_000_000, &system)),
+        (destination, Account::empty(2_000_000, &system)),
+        (extra, Account::empty(3_000_000, &system)),
         mollusk_svm::program::keyed_account_for_system_program(),
     ];
     let mut data = vec![1];

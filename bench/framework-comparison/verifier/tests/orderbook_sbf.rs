@@ -33,16 +33,18 @@ impl Harness {
         let mut svm = Mollusk::default();
         // Measure the entire scan even if it exceeds the ordinary 200k
         // instruction budget; the initialization test separately enforces it.
-        svm.compute_budget.compute_unit_limit = 1_400_000;
+        let mut budget = *svm.compute_budget();
+        budget.compute_unit_limit = 1_400_000;
+        svm.set_compute_budget(budget);
         svm.add_program_with_loader_and_elf(&program, &LOADER_V3, &elf);
         let initial = vec![
-            (payer, Account::new(1_000_000_000, 0, &Pubkey::default())),
-            (maker, Account::new(1_000_000, 0, &Pubkey::default())),
+            (payer, Account::empty(1_000_000_000, &Pubkey::default())),
+            (maker, Account::empty(1_000_000, &Pubkey::default())),
             (
                 book,
-                Account::new(svm.sysvars.rent.minimum_balance(LEN), LEN, &program),
+                Account::new_with_data(svm.rent().minimum_balance(LEN), vec![0; LEN], &program),
             ),
-            (stranger, Account::new(1_000_000, 0, &Pubkey::default())),
+            (stranger, Account::empty(1_000_000, &Pubkey::default())),
             mollusk_svm::program::keyed_account_for_system_program(),
         ];
         Self {

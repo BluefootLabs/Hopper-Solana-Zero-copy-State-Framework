@@ -1,0 +1,115 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -27,8 +27,20 @@
+ const TREASURY_SPACE: usize = 85;
+ // Member: disc, bump, permissions, treasury, authority, spent, limit.
+ const MEMBER_SPACE: usize = 83;
+-// Proposal: disc(1) bump(1) executed(1) approvals(1) treasury(32) proposer(32) recipient(32) id(8) amount(8) last_approver(32) = 148
+-const PROPOSAL_SPACE: usize = 148;
++// The last approver precedes a (u16, u32) or (u64, u64) pair.
++const SHORT: usize = 138;
++const WIDE: usize = 148;
++
++#[inline(always)]
++fn terms(data: &[u8]) -> (u64, u64) {
++    if data.len() == SHORT {
++        let id = u16::from_le_bytes([data[132], data[133]]);
++        let amount = u32::from_le_bytes([data[134], data[135], data[136], data[137]]);
++        (id.into(), amount.into())
++    } else {
++        (read_u64(&data[132..140]), read_u64(&data[140..148]))
++    }
++}
+ 
+ const SYSTEM_PROGRAM: Address = Address::new_from_array([0u8; 32]);
+ 
+@@ -486,6 +498,11 @@
+ 	)?;
+ 
+ 	let id_bytes = id.to_le_bytes();
++    let space = if id <= u64::from(u16::MAX) && amount <= u64::from(u32::MAX) {
++        SHORT
++    } else {
++        WIDE
++    };
+ 	let bump_seed = [bump];
+ 	let seeds = [
+ 		Seed::from(SEED_PROPOSAL),
+@@ -496,8 +513,8 @@
+ 	CreateAccount {
+ 		from: proposer,
+ 		to: proposal,
+-		lamports: pinocchio::sysvars::rent::Rent::get()?.try_minimum_balance(PROPOSAL_SPACE)?,
+-		space: PROPOSAL_SPACE as u64,
++		lamports: pinocchio::sysvars::rent::Rent::get()?.try_minimum_balance(space)?,
++		space: space as u64,
+ 		owner: program_id,
+ 	}
+ 	.invoke_signed(&[Signer::from(&seeds)])?;
+@@ -510,9 +527,14 @@
+ 	raw[4..36].copy_from_slice(treasury.address().as_ref());
+ 	raw[36..68].copy_from_slice(proposer.address().as_ref());
+ 	raw[68..100].copy_from_slice(recipient.address().as_ref());
+-	raw[100..108].copy_from_slice(&id_bytes);
+-	raw[108..116].copy_from_slice(&amount.to_le_bytes());
+-	raw[116..148].fill(0);
++	raw[100..132].fill(0);
++    if space == SHORT {
++        raw[132..134].copy_from_slice(&id_bytes[..2]);
++        raw[134..138].copy_from_slice(&amount.to_le_bytes()[..4]);
++    } else {
++        raw[132..140].copy_from_slice(&id_bytes);
++        raw[140..148].copy_from_slice(&amount.to_le_bytes());
++    }
+ 	Ok(())
+ }
+ 
+@@ -568,17 +590,17 @@
+ 	)?;
+ 	let (p_bump, id) = {
+ 		let raw = proposal.try_borrow()?;
+-		if raw.len() != PROPOSAL_SPACE
++		if !matches!(raw.len(), SHORT | WIDE)
+ 			|| raw[0] != DISC_PROPOSAL
+ 			|| &raw[4..36] != treasury.address().as_ref()
+ 			|| raw[2] != 0
+ 		{
+ 			return Err(ProgramError::InvalidAccountData);
+ 		}
+-		if &raw[116..148] == voter.address().as_ref() {
++		if &raw[100..132] == voter.address().as_ref() {
+ 			return Err(ProgramError::InvalidArgument);
+ 		}
+-		(raw[1], read_u64(&raw[100..108]))
++		(raw[1], terms(&raw).0)
+ 	};
+ 	let id_bytes = id.to_le_bytes();
+ 	verify_pda(
+@@ -595,7 +617,7 @@
+ 	raw[3] = raw[3]
+ 		.checked_add(1)
+ 		.ok_or(ProgramError::ArithmeticOverflow)?;
+-	raw[116..148].copy_from_slice(voter.address().as_ref());
++	raw[100..132].copy_from_slice(voter.address().as_ref());
+ 	Ok(())
+ }
+ 
+@@ -628,7 +650,7 @@
+ 	};
+ 	let (p_bump, id, amount) = {
+ 		let raw = proposal.try_borrow()?;
+-		if raw.len() != PROPOSAL_SPACE
++		if !matches!(raw.len(), SHORT | WIDE)
+ 			|| raw[0] != DISC_PROPOSAL
+ 			|| &raw[4..36] != treasury.address().as_ref()
+ 			|| raw[2] != 0
+@@ -639,7 +661,8 @@
+ 		if raw[3] < threshold {
+ 			return Err(ProgramError::MissingRequiredSignature);
+ 		}
+-		(raw[1], read_u64(&raw[100..108]), read_u64(&raw[108..116]))
++		let (id, amount) = terms(&raw);
++        (raw[1], id, amount)
+ 	};
+ 	let id_bytes = id.to_le_bytes();
+ 	verify_pda(

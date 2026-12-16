@@ -1,0 +1,274 @@
+[
+  {
+    "active": 1,
+    "call": "role",
+    "candidateCu": 125,
+    "controlCu": 125,
+    "result": "Err(InvalidArgument)",
+    "role": 0
+  },
+  {
+    "active": 1,
+    "call": "role",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 1
+  },
+  {
+    "active": 0,
+    "call": "update",
+    "candidateCu": 122,
+    "controlCu": 123,
+    "result": "Ok(())",
+    "role": 1
+  },
+  {
+    "active": 0,
+    "call": "execute",
+    "candidateCu": 164,
+    "controlCu": 163,
+    "result": "Err(IncorrectAuthority)",
+    "role": 1
+  },
+  {
+    "active": 0,
+    "call": "approve",
+    "candidateCu": 153,
+    "controlCu": 153,
+    "result": "Err(IncorrectAuthority)",
+    "role": 1
+  },
+  {
+    "active": 1,
+    "call": "update",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 1
+  },
+  {
+    "active": 1,
+    "call": "execute",
+    "candidateCu": 164,
+    "controlCu": 166,
+    "result": "Err(IncorrectAuthority)",
+    "role": 1
+  },
+  {
+    "active": 1,
+    "call": "approve",
+    "candidateCu": 165,
+    "controlCu": 167,
+    "result": "Ok(())",
+    "role": 1
+  },
+  {
+    "active": 255,
+    "call": "update",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 1
+  },
+  {
+    "active": 255,
+    "call": "execute",
+    "candidateCu": 164,
+    "controlCu": 166,
+    "result": "Err(IncorrectAuthority)",
+    "role": 1
+  },
+  {
+    "active": 255,
+    "call": "approve",
+    "candidateCu": 165,
+    "controlCu": 167,
+    "result": "Ok(())",
+    "role": 1
+  },
+  {
+    "active": 1,
+    "call": "role",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 2
+  },
+  {
+    "active": 0,
+    "call": "update",
+    "candidateCu": 122,
+    "controlCu": 123,
+    "result": "Ok(())",
+    "role": 2
+  },
+  {
+    "active": 0,
+    "call": "execute",
+    "candidateCu": 164,
+    "controlCu": 163,
+    "result": "Err(IncorrectAuthority)",
+    "role": 2
+  },
+  {
+    "active": 0,
+    "call": "approve",
+    "candidateCu": 153,
+    "controlCu": 153,
+    "result": "Err(IncorrectAuthority)",
+    "role": 2
+  },
+  {
+    "active": 1,
+    "call": "update",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 2
+  },
+  {
+    "active": 1,
+    "call": "execute",
+    "candidateCu": 211,
+    "controlCu": 213,
+    "result": "Ok(())",
+    "role": 2
+  },
+  {
+    "active": 1,
+    "call": "approve",
+    "candidateCu": 153,
+    "controlCu": 156,
+    "result": "Err(IncorrectAuthority)",
+    "role": 2
+  },
+  {
+    "active": 255,
+    "call": "update",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 2
+  },
+  {
+    "active": 255,
+    "call": "execute",
+    "candidateCu": 211,
+    "controlCu": 213,
+    "result": "Ok(())",
+    "role": 2
+  },
+  {
+    "active": 255,
+    "call": "approve",
+    "candidateCu": 153,
+    "controlCu": 156,
+    "result": "Err(IncorrectAuthority)",
+    "role": 2
+  },
+  {
+    "active": 1,
+    "call": "role",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 3
+  },
+  {
+    "active": 0,
+    "call": "update",
+    "candidateCu": 122,
+    "controlCu": 123,
+    "result": "Ok(())",
+    "role": 3
+  },
+  {
+    "active": 0,
+    "call": "execute",
+    "candidateCu": 164,
+    "controlCu": 163,
+    "result": "Err(IncorrectAuthority)",
+    "role": 3
+  },
+  {
+    "active": 0,
+    "call": "approve",
+    "candidateCu": 153,
+    "controlCu": 153,
+    "result": "Err(IncorrectAuthority)",
+    "role": 3
+  },
+  {
+    "active": 1,
+    "call": "update",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 3
+  },
+  {
+    "active": 1,
+    "call": "execute",
+    "candidateCu": 211,
+    "controlCu": 213,
+    "result": "Ok(())",
+    "role": 3
+  },
+  {
+    "active": 1,
+    "call": "approve",
+    "candidateCu": 165,
+    "controlCu": 167,
+    "result": "Ok(())",
+    "role": 3
+  },
+  {
+    "active": 255,
+    "call": "update",
+    "candidateCu": 123,
+    "controlCu": 122,
+    "result": "Ok(())",
+    "role": 3
+  },
+  {
+    "active": 255,
+    "call": "execute",
+    "candidateCu": 211,
+    "controlCu": 213,
+    "result": "Ok(())",
+    "role": 3
+  },
+  {
+    "active": 255,
+    "call": "approve",
+    "candidateCu": 165,
+    "controlCu": 167,
+    "result": "Ok(())",
+    "role": 3
+  },
+  {
+    "active": 1,
+    "call": "role",
+    "candidateCu": 125,
+    "controlCu": 125,
+    "result": "Err(InvalidArgument)",
+    "role": 4
+  },
+  {
+    "active": 1,
+    "call": "role",
+    "candidateCu": 125,
+    "controlCu": 125,
+    "result": "Err(InvalidArgument)",
+    "role": 128
+  },
+  {
+    "active": 1,
+    "call": "role",
+    "candidateCu": 125,
+    "controlCu": 125,
+    "result": "Err(InvalidArgument)",
+    "role": 255
+  }
+]

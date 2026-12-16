@@ -24,10 +24,10 @@ jobs:
       - name: Install Rust (pinned, rustfmt + clippy)
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
           components: rustfmt, clippy
       - name: Assert pinned Rust toolchain
-        run: rustc --version | grep -E '^rustc 1\.96\.0 '
+        run: rustc --version | grep -E '^rustc 1\.99\.1 '
       - name: rustfmt
         run: cargo fmt --all --check
       - name: clippy
@@ -50,10 +50,10 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Assert pinned Rust toolchain
         shell: bash
-        run: rustc --version | grep -E '^rustc 1\.96\.0 '
+        run: rustc --version | grep -E '^rustc 1\.99\.1 '
       - name: Check workspace all targets
         run: cargo check --workspace --all-targets --locked
 
@@ -70,9 +70,9 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Assert pinned Rust toolchain
-        run: rustc --version | grep -E '^rustc 1\.96\.0 '
+        run: rustc --version | grep -E '^rustc 1\.99\.1 '
       - name: Run the complete host workspace suite
         run: cargo test --workspace --locked --no-fail-fast
       - name: Check generated Go wire bytes and Go and C address derivation
@@ -115,9 +115,9 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Assert pinned Rust toolchain
-        run: rustc --version | grep -E '^rustc 1\.96\.0 '
+        run: rustc --version | grep -E '^rustc 1\.99\.1 '
       - name: Run focused audit tests
         run: |
           cargo test -p hopper-systems --test trust_tests --locked
@@ -177,9 +177,9 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Assert pinned Rust toolchain
-        run: rustc --version | grep -E '^rustc 1\.96\.0 '
+        run: rustc --version | grep -E '^rustc 1\.99\.1 '
       - name: Validate topology, metadata, and packaged file sets
         run: |
           python3 scripts/check-publish-train.py --self-test
@@ -213,10 +213,10 @@ jobs:
       - name: Install pinned Rust and cargo-audit
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Install and assert cargo-audit
         run: |
-          rustc --version | grep -E '^rustc 1\.96\.0 '
+          rustc --version | grep -E '^rustc 1\.99\.1 '
           cargo install cargo-audit --version "${CARGO_AUDIT_VERSION}" --locked
           cargo-audit --version | grep -Fx "cargo-audit ${CARGO_AUDIT_VERSION}"
       - name: Fetch a fresh RustSec database and pin the run to its commit
@@ -280,11 +280,11 @@ jobs:
       - name: Install pinned Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Report readiness without closing or gating on the external audit
         run: |
           set -euo pipefail
-          rustc --version | grep -E '^rustc 1\.96\.0 '
+          rustc --version | grep -E '^rustc 1\.99\.1 '
           mkdir -p target/hopper/release/audit-readiness
           set +e
           cargo run --locked -p hopper-cli -- audit-check --json \
@@ -325,12 +325,12 @@ jobs:
       - name: Install stable Rust for cargo-fuzz
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Install cargo-fuzz
         run: |
-          rustc +1.96.0 --version | grep -E '^rustc 1\.96\.0 '
-          cargo +1.96.0 install cargo-fuzz --version 0.13.2 --locked
-          cargo +1.96.0 fuzz --version | grep -F '0.13.2'
+          rustc +1.99.1 --version | grep -E '^rustc 1\.99\.1 '
+          cargo +1.99.1 install cargo-fuzz --version 0.13.2 --locked
+          cargo +1.99.1 fuzz --version | grep -F '0.13.2'
           rustup toolchain list | grep -F 'nightly-2026-08-01'
       - name: Run fuzz smoke targets
         working-directory: fuzz
@@ -355,10 +355,10 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Install Kani
         run: |
-          rustc --version | grep -E '^rustc 1\.96\.0 '
+          rustc --version | grep -E '^rustc 1\.99\.1 '
           cargo install --locked kani-verifier --version 0.67.0
           cargo kani setup
           cargo kani --version | grep -F '0.67.0'
@@ -378,10 +378,10 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Install Kani
         run: |
-          rustc --version | grep -E '^rustc 1\.96\.0 '
+          rustc --version | grep -E '^rustc 1\.99\.1 '
           cargo install --locked kani-verifier --version 0.67.0
           cargo kani setup
           cargo kani --version | grep -F '0.67.0'
@@ -401,10 +401,10 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Install Kani
         run: |
-          rustc --version | grep -E '^rustc 1\.96\.0 '
+          rustc --version | grep -E '^rustc 1\.99\.1 '
           cargo install --locked kani-verifier --version 0.67.0
           cargo kani setup
           cargo kani --version | grep -F '0.67.0'

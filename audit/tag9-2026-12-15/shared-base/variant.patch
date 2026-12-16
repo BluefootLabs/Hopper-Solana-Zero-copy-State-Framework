@@ -1,0 +1,56 @@
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1487,12 +1487,16 @@
+ #[cold]
+ #[inline(never)]
+ pub fn entry_refusal(error: crate::ProgramError) -> u64 {
+-    match error {
+-        // Subtract the 32-bit additive inverse from 2^32. Nonzero codes
+-        // keep their value and Custom(0) returns 2^32 without a branch.
+-        crate::ProgramError::Custom(code) => (1u64 << 32) - u64::from(code.wrapping_neg()),
+-        builtin => builtin.into(),
+-    }
++    // A builtin adds one to the high word. Custom has tag zero and
++    // subtracts the 32-bit additive inverse from the same base instead.
++    let base = match error {
++        crate::ProgramError::Custom(code) => {
++            crate::utils::hint::cold_path();
++            (1u64 << 32) - u64::from(code.wrapping_neg())
++        }
++        _ => 1u64 << 32,
++    };
++    (error.abi_tag() << 32) + base
+ }
+ 
+ /// The cold error conversion for a single-instruction, one-account dispatch.
+--- a/crates/hopper-runtime/src/error.rs
++++ b/crates/hopper-runtime/src/error.rs
+@@ -75,13 +75,7 @@
+             ProgramError::Custom(0) => CUSTOM_ZERO,
+             ProgramError::Custom(code) => code as u64,
+             builtin => {
+-                // SAFETY: `ProgramError` is `#[repr(u64)]`, which
+-                // guarantees the discriminant is stored as a leading
+-                // `u64` tag readable through a pointer cast (RFC 2195
+-                // primitive-representation layout). `builtin` is one of
+-                // the fieldless variants (Custom was matched above), so
+-                // its tag is the explicit discriminant `1..=25`.
+-                let tag = unsafe { *(&builtin as *const ProgramError as *const u64) };
++                let tag = builtin.abi_tag();
+                 // Variant k encodes to (k + 1) << 32, the old per-arm
+                 // to_builtin(k - 1) table without the 25-arm match.
+                 (tag + 1) << BUILTIN_BIT_SHIFT
+@@ -219,6 +213,13 @@
+ // Call sites become a single branch + call, keeping the inlined fast path tiny.
+ 
+ impl ProgramError {
++    #[inline(always)]
++    pub(crate) fn abi_tag(&self) -> u64 {
++        // SAFETY: repr(u64) puts the initialized u64 discriminant first
++        // in every variant, including Custom. No payload bytes are read.
++        unsafe { *(self as *const ProgramError as *const u64) }
++    }
++
+     #[inline(always)]
+     pub fn err_data_too_small<T>() -> Result<T, Self> {
+         Err(ProgramError::AccountDataTooSmall)

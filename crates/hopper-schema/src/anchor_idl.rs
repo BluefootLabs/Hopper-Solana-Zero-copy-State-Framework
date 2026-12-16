@@ -957,12 +957,24 @@ fn write_error_declarations(
 fn layout_is_compact(layout: &LayoutManifest) -> bool {
     // Keep this in lockstep with clientgen.rs. Macro-generated compact layouts
     // start their first field at account offset 1; an empty compact layout is
-    // shorter than the universal 16-byte header. Headered layouts start their
-    // fields at offset 16 or later.
+    // shorter than a header. Fixed headers use the declared field offset.
     !layout.is_headered()
 }
 
 fn account_discriminators_collide(left: &LayoutManifest, right: &LayoutManifest) -> bool {
+    if left.has_tag9() || right.has_tag9() {
+        let prefix_len = |m: &LayoutManifest| {
+            if layout_is_compact(m) {
+                1
+            } else if m.has_tag9() || m.named_by_fingerprint() {
+                m.header_prefix_len()
+            } else {
+                2
+            }
+        };
+        let common = prefix_len(left).min(prefix_len(right));
+        return left.header_prefix()[..common] == right.header_prefix()[..common];
+    }
     if left.disc != right.disc {
         return false;
     }
@@ -970,15 +982,15 @@ fn account_discriminators_collide(left: &LayoutManifest, right: &LayoutManifest)
     // A compact one-byte prefix collides with every account beginning with the
     // same byte. Two headered layouts remain distinguishable by version.
     // Layouts that declare seeds all carry one discriminator and are named
-    // by the first twelve header bytes, which end in the fingerprint, so
-    // two of them collide only when version and fingerprint are both equal.
+    // by a prefix ending in the fingerprint. One prefix can start another.
     if layout_is_compact(left) || layout_is_compact(right) {
         return true;
     }
     if left.disc == crate::SEEDED_DISC {
-        return left.version == right.version && left.layout_id == right.layout_id;
+        let common = left.header_prefix_len().min(right.header_prefix_len());
+        return left.header_prefix()[..common] == right.header_prefix()[..common];
     }
-    left.version == right.version
+    left.initial_version_byte() == right.initial_version_byte()
 }
 
 fn first_account_discriminator_collision(
@@ -1025,12 +1037,12 @@ fn event_discriminator_is_ambiguous(events: &[EventDescriptor], index: usize) ->
 fn write_account_discriminator(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Result {
     if layout_is_compact(layout) {
         write_tag_discriminator(f, layout.disc)
-    } else if layout.named_by_fingerprint() {
+    } else if layout.has_tag9() || layout.named_by_fingerprint() {
         // A function of the layout alone, so that a layout's discriminator
         // does not change when the program gains another one.
-        write_discriminator(f, &layout.header_prefix())
+        write_discriminator(f, &layout.header_prefix()[..layout.header_prefix_len()])
     } else {
-        write_discriminator(f, &[layout.disc, layout.version])
+        write_discriminator(f, &[layout.disc, layout.initial_version_byte()])
     }
 }
 

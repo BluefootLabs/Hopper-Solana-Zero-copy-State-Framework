@@ -46,24 +46,39 @@ SEED = b"counter"
 # The discriminator every layout that declares its seeds carries.
 SEEDED_DISC = 0x5D
 
-# name, ELF stem, the results.json row it is, kind, and for the counters
-# the account the benchmark verifier checks: total size, discriminator, the
-# offsets of the bump and the little-endian count, and where a stored
-# authority sits.
+HEADER_LENGTHS = (9, 10, 11, 12, 16)
+
+
+def counter_layout(name: str, size: int) -> dict[str, int]:
+    """Resolve the layout of the measured ELF before any deployment."""
+    if name == "counter-raw":
+        if size != 10:
+            raise ValueError(f"{name}: unexpected account size {size}")
+        return {"size": 10, "disc": 1, "bump": 1, "count": 2}
+    hashed = name == "counter-hashed"
+    header = size - (9 if hashed else 41)
+    if header not in HEADER_LENGTHS:
+        raise ValueError(f"{name}: unsupported header length {header}")
+    if hashed:
+        return {"size": size, "disc": 0x49 if header == 9 else 1, "bump": header, "count": header + 1}
+    return {"size": size, "disc": SEEDED_DISC, "bump": size - 1, "count": header, "authority": header + 8}
+
+
+# Name, ELF stem, measured row, kind and creation options.
 FIXTURES = [
     ("hello-raw", "hello_hopper_substrate", "Hopper (substrate, sBPFv3)", "hello", None),
     ("hello-framework", "hello_hopper", "Hopper (macro, sBPFv3)", "hello", None),
     ("counter-raw", "counter_hopper_substrate", "Hopper (substrate, sBPFv3)", "counter",
-     {"size": 10, "disc": 1, "bump": 1, "count": 2}),
+     {}),
     ("counter-hashed", "counter_hopper", "Hopper (macro, sBPFv3)", "counter",
-     {"size": 25, "disc": 1, "bump": 16, "count": 17}),
+     {}),
     ("counter-seeded", "counter_hopper_seeded", "Hopper (macro, stored seeds, sBPFv3)", "counter",
-     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "canonical": True}),
+     {"canonical": True}),
     ("counter-seeded-any", "counter_hopper_seeded_any", "Hopper (macro, stored seeds, any bump, sBPFv3)", "counter",
-     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "any_bump": True}),
+     {"any_bump": True}),
     ("counter-quoted", "counter_hopper_quoted",
      "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)", "counter",
-     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "quoted": True}),
+     {"quoted": True}),
 ]
 
 B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -131,7 +146,8 @@ def main() -> None:
     # The local ELFs have to be the ones the benchmark measured.
     results = json.loads(args.results.read_text(encoding="utf-8"))
     measured: dict[str, dict] = {}
-    for name, stem, label, kind, _ in fixtures:
+    layouts = {}
+    for name, stem, label, kind, options in fixtures:
         rows = [row for row in results[kind] if row["label"] == label]
         if len(rows) != 1:
             raise RuntimeError(f"{name}: results.json has no single row `{label}`")
@@ -139,6 +155,8 @@ def main() -> None:
         elf = (args.sbf_dir / f"{stem}.so").read_bytes()
         if row.get("so") != f"{stem}.so" or row.get("elf_sha256") != sha256(elf):
             raise RuntimeError(f"{name}: the local ELF is not the one results.json measured; rebuild first")
+        if kind == "counter":
+            layouts[name] = counter_layout(name, row["account_size"]) | options
         measured[name] = row
 
     out.mkdir(parents=True, exist_ok=False)
@@ -243,7 +261,7 @@ def main() -> None:
     verify_deployments("before")
     stranger_path, stranger = keypair("stranger")
 
-    for name, _, _, kind, layout in fixtures:
+    for name, _, _, kind, _ in fixtures:
         program_id = programs[name]["id"]
         program_bytes = b58decode(program_id)
         if kind == "hello":
@@ -263,6 +281,7 @@ def main() -> None:
         (bump, counter_bytes), (lower_bump, lower_bytes) = valid[0], valid[1]
         counter, lower = b58encode(counter_bytes), b58encode(lower_bytes)
         programs[name].update({"counter": counter, "bump": bump})
+        layout = layouts[name]
         size = layout["size"]
         minimum = rpc("getMinimumBalanceForRentExemption", [size])
         quoted = layout.get("quoted", False)

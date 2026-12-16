@@ -1,0 +1,26 @@
+[package]
+name = "framework_verifier"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# The verifier is a host-side tool: it loads a compiled SBF ELF into a Mollusk
+# VM and reports the compute units each instruction consumes. It never ships
+# on-chain, so it may allocate and link `std`.
+[workspace]
+
+[[bin]]
+name = "peer-observer"
+path = "src/main.rs"
+
+[dependencies]
+mollusk-svm = "=0.18.1"
+solana-account = "5.4.0"
+solana-instruction = "4.0.0"
+solana-pubkey = "4.4.0"
+solana-sdk-ids = "3"
+solana-svm-log-collector = { version = "=4.5.0", features = ["agave-unstable-api"] }
+
+# Only Mollusk and mollusk-svm-result require message v5.
+[patch.crates-io]
+solana-message = { path = "compat" }

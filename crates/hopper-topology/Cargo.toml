@@ -26,7 +26,7 @@ hopper-token-2022 = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-solana-pubkey = { version = "4.2.1", features = ["curve25519"] }
+solana-pubkey = { version = "4.4.0", features = ["curve25519"] }
 
 [lints]
 workspace = true

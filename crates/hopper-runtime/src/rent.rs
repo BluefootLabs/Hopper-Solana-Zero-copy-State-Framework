@@ -98,6 +98,53 @@ pub fn minimum_balance_once(data_len: usize) -> Result<u64, ProgramError> {
     }
 }
 
+/// One rent read for an account created with a PDA signature. Keep the
+/// fallback and the prefunded balance in the same frame as the CPI.
+#[doc(hidden)]
+#[inline(always)]
+pub fn minimum_balance_once_signed(data_len: usize) -> Result<u64, ProgramError> {
+    #[cfg(target_os = "solana")]
+    {
+        let rent = hopper_native::sysvar::get_rent()?;
+        let product = ACCOUNT_STORAGE_OVERHEAD
+            .saturating_add(data_len as u64)
+            .wrapping_mul(rent.lamports_per_byte_year);
+        Ok(scale_once(product, rent.exemption_threshold.to_bits()))
+    }
+    #[cfg(not(target_os = "solana"))]
+    {
+        minimum_balance_once(data_len)
+    }
+}
+
+#[cfg(any(target_os = "solana", test, kani))]
+#[inline(always)]
+fn scale_once(product: u64, bits: u64) -> u64 {
+    if bits == THRESHOLD_ONE_BITS {
+        return product;
+    }
+    crate::utils::hint::cold_path();
+    // Rotating the top bit into bit zero keeps the overflow check on
+    // the doubled value. An exact double is always even.
+    let doubled = product.rotate_left(1);
+    if bits > THRESHOLD_TWO_BITS || doubled & 1 != 0 {
+        u64::MAX
+    } else {
+        doubled
+    }
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn local_rent_scale_matches_native() {
+    let product: u64 = kani::any();
+    let bits: u64 = kani::any();
+    assert_eq!(
+        scale_once(product, bits),
+        hopper_native::sysvar::scale_by_exemption_threshold(product, bits)
+    );
+}
+
 /// Bit patterns of the two thresholds a cluster has stored, the ones
 /// `hopper_native::sysvar::scale_by_exemption_threshold` matches: `1.0`,
 /// which every public cluster stores today, and the launch-era `2.0`.
@@ -255,6 +302,39 @@ fn prefunded_shortfall(target: u64, current: u64) -> u64 {
     target.saturating_sub(current)
 }
 
+/// A single PDA creation can keep the balance calculation beside the
+/// signed CPI. Programs with several creators share the cold call instead.
+#[doc(hidden)]
+#[inline(always)]
+pub fn pda_funding_shortfall(target: u64, current: u64) -> u64 {
+    if current == 0 {
+        return target;
+    }
+    crate::utils::hint::cold_path();
+    if current >= target {
+        // Keep the comparison as a branch on sBPF. A saturating subtract
+        // materializes a separate overflow flag on this target.
+        #[cfg(target_os = "solana")]
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::Release);
+        return 0;
+    }
+    target.wrapping_sub(current)
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn funding_shortfall_never_overcharges() {
+    let target: u64 = kani::any();
+    let current: u64 = kani::any();
+    let due = funding_shortfall(target, current);
+    assert_eq!(pda_funding_shortfall(target, current), due);
+    if current >= target {
+        assert_eq!(due, 0);
+    } else {
+        assert_eq!(current + due, target);
+    }
+}
+
 /// Per-invocation cache of the Rent sysvar, in the reserved heap scratch
 /// (`hopper_native::RENT_CACHE_HEAP_OFFSET`). All-zero is the empty cache,
 /// which is what the VM's zeroed heap gives every invocation; a CPI callee
@@ -343,6 +423,38 @@ pub fn check_rent_exempt(account: &AccountView<'_>) -> ProgramResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn single_rent_read_matches_every_threshold_boundary() {
+        for bits in [
+            0,
+            THRESHOLD_ONE_BITS - 1,
+            THRESHOLD_ONE_BITS,
+            THRESHOLD_ONE_BITS + 1,
+            THRESHOLD_TWO_BITS,
+            THRESHOLD_TWO_BITS + 1,
+            u64::MAX,
+        ] {
+            for product in [0, 1, u64::MAX / 2, 1 << 63, u64::MAX] {
+                assert_eq!(
+                    scale_once(product, bits),
+                    hopper_native::sysvar::scale_by_exemption_threshold(product, bits)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn prefunding_preserves_every_lamport_above_the_target() {
+        let balances = [0, 1, 2, u32::MAX as u64, 1 << 63, u64::MAX - 1, u64::MAX];
+        for target in balances {
+            for current in balances {
+                let due = target.saturating_sub(current);
+                assert_eq!(funding_shortfall(target, current), due);
+                assert_eq!(pda_funding_shortfall(target, current), due);
+            }
+        }
+    }
 
     /// The refund as it was first written: two scaled amounts and a
     /// saturating difference.

@@ -1,0 +1,518 @@
+{
+  "vault": [
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 31,
+      "controlCu": 31,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 31,
+      "controlCu": 31,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 1355,
+      "controlCu": 1355,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Ok(())",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 35,
+      "controlCu": 35,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(InvalidSeeds)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 31,
+      "controlCu": 31,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 31,
+      "controlCu": 31,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(AccountAlreadyInitialized)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(AccountAlreadyInitialized)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    }
+  ],
+  "storedAuthority": [
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 250, balance 0",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 166,
+      "case": "rate 2575, bump 250, balance 0 update",
+      "controlCu": 166,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 54,
+      "case": "rate 2575, bump 250, balance 0 other signer",
+      "controlCu": 54,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 250, balance 1",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 250, balance 460924",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 250, balance 460925",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 250, balance 460926",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 250, balance 4294967296",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 249, balance 0",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 166,
+      "case": "rate 2575, bump 249, balance 0 update",
+      "controlCu": 166,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 54,
+      "case": "rate 2575, bump 249, balance 0 other signer",
+      "controlCu": 54,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 249, balance 1",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 249, balance 460924",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 249, balance 460925",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 249, balance 460926",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 2575, bump 249, balance 4294967296",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 250, balance 0",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 166,
+      "case": "rate 6960, bump 250, balance 0 update",
+      "controlCu": 166,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 54,
+      "case": "rate 6960, bump 250, balance 0 other signer",
+      "controlCu": 54,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 250, balance 1",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 250, balance 1245839",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 250, balance 1245840",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 250, balance 1245841",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 250, balance 4294967296",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 249, balance 0",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 166,
+      "case": "rate 6960, bump 249, balance 0 update",
+      "controlCu": 166,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 54,
+      "case": "rate 6960, bump 249, balance 0 other signer",
+      "controlCu": 54,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 249, balance 1",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 249, balance 1245839",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 249, balance 1245840",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 249, balance 1245841",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1460,
+      "case": "rate 6960, bump 249, balance 4294967296",
+      "controlCu": 1460,
+      "result": "Ok(())"
+    }
+  ]
+}

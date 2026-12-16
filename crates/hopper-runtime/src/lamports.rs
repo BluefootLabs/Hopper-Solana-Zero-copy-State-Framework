@@ -79,11 +79,44 @@ pub fn transfer_lamports(
     crate::write_policy::check_lamport_pair(from.address(), to.address())?;
     from.require_writable()?;
     to.require_writable()?;
+    apply_transfer(from, to, Some(amount))
+}
 
+/// Hold the data exclusively and move all lamports to a distinct recipient.
+/// The caller checks ownership before closing the account.
+#[doc(hidden)]
+#[inline(always)]
+pub fn drain_for_close<'a>(
+    from: &'a AccountView<'_>,
+    to: &AccountView<'_>,
+) -> Result<crate::RefMut<'a, [u8]>, ProgramError> {
+    if from.is_same_account(to) {
+        return Err(ProgramError::InvalidArgument);
+    }
+    // Privileges are fixed for this invocation. Keep the borrow and
+    // balance-policy errors ahead of any writability error.
+    let writable = from.require_writable().and_then(|()| to.require_writable());
+    let data = from.try_borrow_mut()?;
+    crate::write_policy::check_lamport_pair(from.address(), to.address())?;
+    writable?;
+    apply_transfer(from, to, None)?;
+    Ok(data)
+}
+
+// Both accounts must have passed the write gate and writability checks.
+// None transfers the entire balance observed after those checks.
+#[inline(always)]
+fn apply_transfer(
+    from: &AccountView<'_>,
+    to: &AccountView<'_>,
+    amount: Option<u64>,
+) -> ProgramResult {
     // Insufficient funds is asked first, and of a self-transfer too. Check
     // order matches the substrate helper: insufficient funds before credit
     // overflow.
-    let Some(debited) = from.lamports().checked_sub_lean(amount) else {
+    let balance = from.lamports();
+    let amount = amount.unwrap_or(balance);
+    let Some(debited) = balance.checked_sub_lean(amount) else {
         return Err(ProgramError::InsufficientFunds);
     };
     // Self-transfer (the same underlying account): net zero. Handled
@@ -99,8 +132,7 @@ pub fn transfer_lamports(
     let Some(credited) = to.lamports().checked_add_lean(amount) else {
         return Err(ProgramError::ArithmeticOverflow);
     };
-    // Both sides passed the gate at the top of this function, so the two
-    // writes do not ask it again.
+    // Both callers check the pair before entering this function.
     from.set_lamports_cleared(debited);
     to.set_lamports_cleared(credited);
     Ok(())
@@ -142,6 +174,72 @@ mod tests {
     fn make_account(seed: u8, lamports: u64) -> (std::vec::Vec<u64>, AccountView<'static>) {
         let (backing, backend) = make_backend(seed, lamports);
         (backing, AccountView::from_backend(backend))
+    }
+
+    #[test]
+    fn draining_matches_an_exact_transfer_at_the_balance_limits() {
+        for (balance, destination) in [
+            (0, 0),
+            (0, u64::MAX),
+            (1, u64::MAX),
+            (u64::MAX, 0),
+            (u64::MAX, 1),
+            (1 << 32, u64::MAX - (1 << 32)),
+        ] {
+            let (_src, source) = make_account(51, balance);
+            let (_dst, target) = make_account(52, destination);
+            let (_control_src, control) = make_account(53, balance);
+            let (_control_dst, recipient) = make_account(54, destination);
+            let expected = transfer_lamports(&control, &recipient, balance);
+            let drain = drain_for_close(&source, &target);
+            if drain.is_ok() {
+                assert!(matches!(
+                    source.try_borrow(),
+                    Err(ProgramError::AccountBorrowFailed)
+                ));
+            }
+            assert_eq!(drain.map(drop), expected);
+            assert!(source.try_borrow_mut().is_ok());
+            assert_eq!(source.lamports(), control.lamports());
+            assert_eq!(target.lamports(), recipient.lamports());
+            assert_eq!(
+                drain_for_close(&target, &target).map(drop),
+                Err(ProgramError::InvalidArgument)
+            );
+            assert_eq!(target.lamports(), recipient.lamports());
+        }
+    }
+
+    #[test]
+    fn close_checks_the_data_borrow_and_both_permissions_before_credit_overflow() {
+        use crate::write_policy::WriteRange;
+        static DATA: &[WriteRange] = &[WriteRange::whole_account(0)];
+        static DEBIT: WritePolicy = WritePolicy::with_lamports(DATA, &[0]);
+        static CREDIT: WritePolicy = WritePolicy::with_lamports(DATA, &[1]);
+        static BOTH: WritePolicy = WritePolicy::with_lamports(DATA, &[0, 1]);
+        let (_a, from) = make_account(55, 3);
+        let (_b, to) = make_account(56, u64::MAX);
+        let accounts = [from, to];
+        for (policy, error) in [
+            (&DEBIT, write_policy_violation(1)),
+            (&CREDIT, write_policy_violation(0)),
+            (&BOTH, ProgramError::ArithmeticOverflow),
+        ] {
+            let _gate = install_lamport_gate(&accounts, policy);
+            let held = accounts[0].try_borrow().unwrap();
+            assert_eq!(
+                drain_for_close(&accounts[0], &accounts[1]).map(drop),
+                Err(ProgramError::AccountBorrowFailed)
+            );
+            drop(held);
+            assert_eq!(
+                drain_for_close(&accounts[0], &accounts[1]).map(drop),
+                Err(error)
+            );
+            assert!(accounts[0].try_borrow_mut().is_ok());
+            assert_eq!(accounts[0].lamports(), 3);
+            assert_eq!(accounts[1].lamports(), u64::MAX);
+        }
     }
 
     // ── (b) Ungated: byte-identical to the substrate helper ─────────

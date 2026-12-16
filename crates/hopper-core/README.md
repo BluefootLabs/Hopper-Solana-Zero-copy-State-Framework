@@ -1,5 +1,35 @@
 # hopper-systems
 
+`abi::PermissionByte` encodes a nonempty seven-bit permission mask and
+an enabled flag in one `u8`. Check `allows` before authorizing an action.
+The mask remains readable through `flags` while disabled.
+[Encoding and migration](../../docs/WRITING_HOPPER_PROGRAMS.md#store-a-permission-set-in-one-byte)
+
+The nine-byte `tag9` format has a separate descriptor flag. Use
+`AccountDescriptor::body_offset` to locate the first field.
+`check_decodable` checks the packed discriminator, version, epoch and
+eight-byte layout ID after the owner and size checks. Seeded layouts
+require the exact reserved byte `0x5d`.
+[Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
+
+Closing a program-owned account holds the source data exclusively until
+the transfer, clearing and optional sentinel write finish. A read-only
+recipient, outstanding borrow, denied balance write or credit overflow
+leaves both accounts unchanged. Generated closes still write `0xff` at
+byte zero when the data is nonempty.
+[Compiled vault tests](../../audit/vault-dispatch-2026-12-15/README.md)
+
+The default account header is 16 bytes. Fixed layouts can select
+`#[account(fixed_header)]` for a 10-byte header through version 63 and
+11 bytes above it, or pin `#[account(header11)]` or `#[account(header12)]`.
+All retain the
+eight-byte fingerprint and place the body at the chosen header length.
+For generated accounts, read `AccountDescriptor::body_offset` to locate
+the first field. The compact one-byte format carries no layout fingerprint.
+`HopperAccount` and the account modifiers check the selected header
+before exposing the body. Segment registries and the append-only migration
+helper require the 16-byte format.
+
 [![Crates.io](https://img.shields.io/crates/v/hopper-systems.svg)](https://crates.io/crates/hopper-systems)
 [![Docs.rs](https://img.shields.io/docsrs/hopper-systems)](https://docs.rs/hopper-systems)
 
@@ -26,6 +56,12 @@ install a write policy, or emit a state receipt.
 Hopper 0.6 can check how an account changed within a transaction. Use `check::BalanceChanges` for known transfer instructions, `fold_account_writes` for an application's own interpreter, or `AccountObservation<T>` to compare verified fields across an opaque call. [Compare an account across instructions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#compare-an-account-across-instructions)
 
 In 0.6, a checked account fact can publish its wire layout and the earlier instructions it depends on. A separate program can use the same definition to verify and borrow the result through the Instructions sysvar. [Import a program contract](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
+
+For an indexed page with a ten-byte header,
+`placement::packed_page_fingerprint` maps the original page seed to the
+wire fingerprint. `placement::packed_page_seed` recovers the PDA seed.
+Both preserve all eight bytes. Ordinary pages use the same ID for both.
+Check the header before interpreting the payload at its new offset.
 
 In 0.6, `placement::PageGeometry` maps a logical `u64` ID to a page number and record slot without allocating. `id_at(number, slot)` recovers the ID and rejects out-of-range inputs. Compiled bank placements expose the same inverse. The state macro and the manifest-based client router share the mapping. [Indexed inventory](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md) · [Ordered page updates](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-quote/README.md#process-orders-by-page)
 

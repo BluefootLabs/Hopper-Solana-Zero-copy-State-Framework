@@ -5,15 +5,12 @@
 //! against. This prevents the classic "program was redeployed with a new
 //! layout and my client silently misparsed the bytes" bug class.
 //!
-//! The on-chain header layout is documented in `hopper-core::account::header`;
-//! the layout_id fingerprint is stored at offset **4..12** of the account
-//! header. This module knows exactly that and nothing more.
+//! Manifest-based checks read all eight bytes at the declared offset.
+//! The raw reader assumes a 16- or 12-byte header.
 
 use hopper_schema::{LayoutManifest, ProgramIdl};
 
-/// Byte offset of the layout_id within the Hopper account header.
-///
-/// Header layout: `[0..4] = disc|version|flags|reserved`, `[4..12] = layout_id`.
+/// Fingerprint offset for the 16- and 12-byte headers.
 pub const LAYOUT_ID_OFFSET: usize = 4;
 
 /// Result of running a fingerprint check against some account bytes.
@@ -33,22 +30,24 @@ pub enum FingerprintCheck {
 /// Error surface for fingerprint operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FingerprintError {
-    /// Account bytes too short to contain a layout_id (< 12 bytes).
+    /// Account bytes too short to contain the entire layout ID.
     TooShort,
     /// No matching layout manifest for the supplied name.
     UnknownLayout,
 }
 
-/// Read the layout_id from a Hopper account's raw bytes.
+/// Read a fingerprint at byte 4. For `header11` use [`check_against_layout`].
 ///
 /// Returns `Err(TooShort)` if there aren't at least 12 bytes.
 pub fn read_layout_id(bytes: &[u8]) -> Result<[u8; 8], FingerprintError> {
-    if bytes.len() < LAYOUT_ID_OFFSET + 8 {
-        return Err(FingerprintError::TooShort);
-    }
-    let mut id = [0u8; 8];
-    id.copy_from_slice(&bytes[LAYOUT_ID_OFFSET..LAYOUT_ID_OFFSET + 8]);
-    Ok(id)
+    read_at(bytes, LAYOUT_ID_OFFSET)
+}
+
+fn read_at(bytes: &[u8], offset: usize) -> Result<[u8; 8], FingerprintError> {
+    bytes
+        .get(offset..offset + 8)
+        .and_then(|id| id.try_into().ok())
+        .ok_or(FingerprintError::TooShort)
 }
 
 /// Check a raw account blob against a specific `LayoutManifest`.
@@ -56,7 +55,7 @@ pub fn check_against_layout(
     bytes: &[u8],
     layout: &LayoutManifest,
 ) -> Result<FingerprintCheck, FingerprintError> {
-    let actual = read_layout_id(bytes)?;
+    let actual = read_at(bytes, layout.layout_id_offset())?;
     if actual == layout.layout_id {
         Ok(FingerprintCheck::Match)
     } else {
@@ -83,15 +82,9 @@ pub fn check_in_idl(
 /// Identify which layout in a `ProgramIdl` a blob belongs to by fingerprint.
 /// Returns `None` if no layout matches.
 pub fn identify_in_idl<'a>(bytes: &[u8], idl: &'a ProgramIdl) -> Option<&'a LayoutManifest> {
-    let actual = read_layout_id(bytes).ok()?;
-    let mut i = 0;
-    while i < idl.accounts.len() {
-        if idl.accounts[i].layout_id == actual {
-            return Some(&idl.accounts[i]);
-        }
-        i += 1;
-    }
-    None
+    idl.accounts
+        .iter()
+        .find(|layout| read_at(bytes, layout.layout_id_offset()) == Ok(layout.layout_id))
 }
 
 #[cfg(test)]
@@ -120,6 +113,63 @@ mod tests {
         b[1] = 1; // version
         b[LAYOUT_ID_OFFSET..LAYOUT_ID_OFFSET + 8].copy_from_slice(&id);
         b
+    }
+
+    #[test]
+    fn short_fingerprint_stops_before_the_first_field() {
+        const LAYOUT: LayoutManifest = LayoutManifest {
+            name: "Short",
+            disc: 7,
+            version: 1,
+            layout_id: SAMPLE_ID,
+            total_size: 12,
+            has_dynamic_tail: false,
+            field_count: 1,
+            fields: &[FieldDescriptor {
+                name: "bump",
+                canonical_type: "u8",
+                size: 1,
+                offset: 11,
+                intent: hopper_schema::FieldIntent::Bump,
+                kind: hopper_schema::ArgKind::Undeclared,
+            }],
+        };
+        let idl = ProgramIdl {
+            accounts: &[
+                LayoutManifest {
+                    name: "Wide",
+                    fields: &[],
+                    field_count: 0,
+                    total_size: 16,
+                    ..LAYOUT
+                },
+                LAYOUT,
+            ],
+            ..ProgramIdl::empty()
+        };
+        let mut bytes = LAYOUT.header_prefix();
+        bytes[11] = 253;
+        assert_eq!(identify_in_idl(&bytes[..11], &idl).unwrap().name, "Short");
+        assert_eq!(
+            check_in_idl(&bytes, &idl, "Short"),
+            Ok(FingerprintCheck::Match)
+        );
+        assert_eq!(
+            check_against_layout(&bytes[..10], &LAYOUT),
+            Err(FingerprintError::TooShort)
+        );
+        let reader = crate::SegmentReader::new(&bytes, &LAYOUT).unwrap();
+        assert_eq!(reader.layout_id(), SAMPLE_ID);
+        assert_eq!(reader.read_u8("bump").unwrap(), 253);
+        for i in 3..11 {
+            bytes[i] ^= 1;
+            assert!(identify_in_idl(&bytes, &idl).is_none());
+            assert!(matches!(
+                crate::SegmentReader::new(&bytes, &LAYOUT),
+                Err(crate::ReaderError::LayoutMismatch { .. })
+            ));
+            bytes[i] ^= 1;
+        }
     }
 
     #[test]

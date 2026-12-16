@@ -1848,7 +1848,7 @@ fn render_program_rust_preview(
     out.push_str("use hopper::prelude::*;\n");
     out.push_str("use hopper::__runtime::{Ref, RefMut};\n\n");
 
-    let module_name = sanitize_ident(&format!("{}_generated", &snake_case(prog.name)));
+    let module_name = sanitize_ident(&format!("{}_generated", snake_case(prog.name)));
     push_line(&mut out, 0, &format!("pub mod {} {{", module_name));
     push_line(
         &mut out,
@@ -2649,7 +2649,7 @@ fn print_usage() {
     println!("    hopper init [path]                 Create a Hopper project (wizard if no path)");
     println!("    hopper add [-i|-s|-e <name>]       Scaffold an instruction, state, or error into the current project");
     println!("    hopper build [--host|--sbf]        Build the current project (default: SBF)");
-    println!("    hopper pack [--compact-headers] [--fold-returns] <built.so> <deploy.so> Write a smaller sBPF v3 deployment copy");
+    println!("    hopper pack [--compact-headers] [--fold-returns] [--short-loads [--gate-calls] [--share-tails]] <built.so> <deploy.so> Write a smaller sBPF v3 deployment copy");
     println!("    hopper test                        Run the current project's host-side tests");
     println!("    hopper deploy [--dry-run] [--cluster <c>] [--keypair <p>] [--no-build]  Quote or deploy the current SBF program");
     println!(
@@ -3778,14 +3778,23 @@ fn cmd_schema_export_family(args: &[String]) {
 fn cmd_schema_export() {
     println!("=== Hopper Account Schema Format ===");
     println!();
-    println!("Header (16 bytes, offset 0):");
+    println!("Default header (16 bytes, offset 0):");
     println!("  [0]      disc        u8       Account discriminator");
     println!("  [1]      version     u8       Layout version");
     println!("  [2..4]   flags       u16 LE   Status flags");
     println!("  [4..12]  layout_id   [u8;8]   SHA-256 fingerprint (first 8 bytes)");
     println!("  [12..16] schema_epoch u32 LE  Schema evolution epoch");
     println!();
-    println!("Flags (bits):");
+    println!("Fixed headers keep the discriminator and version. They have no flags.");
+    println!("  tag9      [0] discriminator (3 bits), version (3), epoch (2), low to high");
+    println!("            with stored seeds [0] is exactly 0x5d (version 1, epoch 1)");
+    println!("            layout_id [1..9]  body [9..]");
+    println!("  fixed_header  versions 0-63 use [1] for version (low 6 bits) and epoch (high 2)");
+    println!("                layout_id [2..10]  body [10..]. Versions 64-255 use header11.");
+    println!("  header11  epoch [2]     layout_id [3..11]  body [11..]");
+    println!("  header12  epoch [2..4]  layout_id [4..12]  body [12..]");
+    println!();
+    println!("Default header flags (bits):");
     println!("  0x0001   INITIALIZED");
     println!("  0x0002   FROZEN");
     println!("  0x0004   SEGMENTED");
@@ -4289,7 +4298,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
                 return Err("layoutId must contain exactly 8 bytes".to_string());
             }
             let mut out = [0u8; 8];
-            for (index, chunk) in hex.as_bytes().chunks_exact(2).enumerate() {
+            for (index, chunk) in hex.as_bytes().as_chunks::<2>().0.iter().enumerate() {
                 let pair = std::str::from_utf8(chunk).map_err(|_| "layoutId is not UTF-8")?;
                 out[index] = u8::from_str_radix(pair, 16)
                     .map_err(|error| format!("invalid layoutId: {error}"))?;

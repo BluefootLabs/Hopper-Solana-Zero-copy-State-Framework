@@ -216,6 +216,29 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Rol
         writeln!(f, "\t\treturn fmt.Errorf(\"%w: expected %d got %d\", ErrDiscriminatorMismatch, {disc}, data[0])")?;
         writeln!(f, "\t}}")?;
         writeln!(f, "\treturn nil")?;
+    } else if layout.has_short_header() {
+        let start = layout.layout_id_offset();
+        let end = layout.header_prefix_len();
+        writeln!(f, "\tif len(data) < {end} {{")?;
+        writeln!(f, "\t\treturn ErrBufferTooSmall")?;
+        writeln!(f, "\t}}")?;
+        if layout.has_tag9() {
+            writeln!(
+                f,
+                "\tif data[0]&0x{:02x} != {} {{ return ErrDiscriminatorMismatch }}",
+                layout.tag9_mask(),
+                layout.initial_tag() & layout.tag9_mask()
+            )?;
+        }
+        writeln!(f, "\tvar actual [8]byte")?;
+        writeln!(f, "\tcopy(actual[:], data[{start}:{end}])")?;
+        writeln!(f, "\tif actual != {layout_id} {{")?;
+        writeln!(
+            f,
+            "\t\treturn LayoutMismatchError{{Expected: {layout_id}, Actual: actual}}"
+        )?;
+        writeln!(f, "\t}}")?;
+        writeln!(f, "\treturn nil")?;
     } else {
         writeln!(f, "\treturn assertLayoutID(data, {layout_id})")?;
     }

@@ -1,0 +1,123 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "host": {
+    "rustc": "1.99.1 (58cf8f9c3)",
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "clippy": "cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings",
+    "rustfmtPackages": 123,
+    "workspace": {
+      "passed": 3598,
+      "failed": 0,
+      "ignored": 144
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "clippyExit": 0,
+    "driverTests": 5,
+    "guideTables": "python scripts/bench-framework-comparison.py --check-docs",
+    "workspaceCases": [
+      "compile_fail_cases",
+      "only_adjacent_limits_share_count_errors",
+      "prefunding_preserves_every_lamport_above_the_target",
+      "sbf_balance_pair_checks_both_roles_in_order_under_nested_policies",
+      "orderbook_post_bid_changes_only_the_decoded_bids_record",
+      "rpc_redaction_removes_credentials_and_query_values"
+    ]
+  },
+  "programs": {
+    "gridSha256": "279b513f6dd3b35adec6e97d96e656d2043a9f753573f425e2c0f3a97e2f11dc",
+    "extensionSha256": "82b10f3557b7ccf80cc3515f631e18f5b39cf5ede694caea1b226408caf94c9d",
+    "firstRun": "2026-12-15 15:09 UTC",
+    "strictRebuild": "2026-12-15 15:10 UTC",
+    "fullGrid": 28,
+    "additionalBuilds": 19,
+    "localVariants": 10,
+    "compiledChecks": {
+      "passed": 24,
+      "failed": 0,
+      "ignored": 0
+    },
+    "differentialSuites": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "replays": {
+      "counter": 38,
+      "vault": 32
+    },
+    "acceptedGateRuns": [
+      "adjacent",
+      "typed"
+    ],
+    "gateInvocationsPerRun": 37,
+    "gateTests": {
+      "passed": 3,
+      "failed": 0,
+      "filtered": 1
+    }
+  },
+  "miri": {
+    "script": "scripts/miri-core.sh",
+    "toolchain": "miri 0.1.0 (995a63205e 2026-12-14)",
+    "core": {
+      "passed": 71,
+      "failed": 0,
+      "ignored": 0
+    },
+    "supplemental": {
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    "supplementalFilters": [
+      "error::tag_encoding_tests",
+      "only_adjacent_limits_share_count_errors",
+      "prefunding_preserves_every_lamport_above_the_target",
+      "sbf_balance_pair_checks_both_roles_in_order_under_nested_policies"
+    ]
+  },
+  "kani": {
+    "version": "0.67.0",
+    "runtime": 14,
+    "spl": 74,
+    "native": {
+      "evidence": "../header12-2026-12-14/verification.json",
+      "reused": true,
+      "verified": 1264,
+      "nativeSourceFiles": 45,
+      "nativeSourceSha256": "aed37c7b74177be3f9f0631f5b287415777a3046eb3fa168f6724cb988dea1e6"
+    },
+    "addedRuntimeProofs": [
+      "rejected_count_keeps_the_direction_of_the_error",
+      "funding_shortfall_never_overcharges"
+    ]
+  },
+  "fuzz": {
+    "cargoFuzz": "0.13.2",
+    "rust": "nightly-2026-08-01 (ad3d0bc14)",
+    "args": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": 1482361,
+      "fuzz_decode_header": 29468797,
+      "fuzz_decode_segments": 17496739,
+      "fuzz_instruction_frame": 17807580,
+      "fuzz_pod_overlay": 29309782
+    }
+  },
+  "cycleFilesSha256NormalizedLf": {
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "ab791ade69b1751070fcf155199a4f7725ba444fb6cc1149c36ea5e7816784ac",
+    "crates/hopper-macros/src/lib.rs": "3bad023581a9cf7b241240d31971b515db40f32ab23caf6c67d97e854e645f48",
+    "crates/hopper-runtime/src/lib.rs": "17d516eeac42ea4ae93be17c964b17ed950d63bdc53892335a66c1551214e747",
+    "crates/hopper-runtime/src/rent.rs": "91cd4512b044045944d56da12358304fc58f9d517e9f79dd4b1eb6344192bf37",
+    "crates/hopper-runtime/src/write_policy.rs": "1785492f56915a7f3832789c4536dfd95da99f5434d87024f0a45d5fe004e753",
+    "scripts/bench-framework-comparison.py": "c3bddd62c0cf2d18f7700a9abaa400bed20511aeefc2314d94bf12b0f623a690"
+  }
+}

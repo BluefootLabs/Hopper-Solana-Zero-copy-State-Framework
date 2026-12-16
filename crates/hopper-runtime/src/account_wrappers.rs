@@ -218,6 +218,12 @@ impl<'info, T> Account<'info, T>
 where
     T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
 {
+    /// Read the immutable pair through the shared data borrow.
+    #[inline(always)]
+    pub fn seed_pair(&self) -> Result<crate::layout::SeedPair, crate::ProgramError> {
+        crate::layout::read_seed_pair::<T>(&self.inner.try_borrow()?)
+    }
+
     /// The seeds this account was created at: the stored values and the
     /// bump. Read only; the layout's fields do not include them.
     ///
@@ -253,27 +259,27 @@ where
 /// # Safety
 ///
 /// `state_ptr` was projected at `T::TYPE_OFFSET` from the start of an account
-/// data slice that is at least `T::SIZE` bytes long with provenance over the
+/// data slice of `len >= T::SIZE` bytes, with provenance over the
 /// whole account data slice, and a borrow of the account is held for as long
 /// as the returned reference lives, so no mutable borrow of the seed block can
 /// begin.
 #[inline(always)]
-unsafe fn held_seeds<'a, T>(state_ptr: *const T) -> Result<&'a T::Seeds, crate::error::ProgramError>
+unsafe fn held_seeds<'a, T>(
+    state_ptr: *const T,
+    len: usize,
+) -> Result<&'a T::Seeds, crate::error::ProgramError>
 where
     T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
 {
     #[allow(clippy::let_unit_value)]
     let () = SeedBlockFits::<T>::PROVEN;
+    let offset = T::SEEDS_OFFSET + crate::layout::seed_shift::<T>(len);
     // SAFETY: `state_ptr` sits at `data_ptr.add(T::TYPE_OFFSET)` inside an
     // account buffer of at least `T::SIZE` bytes, and `SeedBlockFits` proves
     // both `T::TYPE_OFFSET <= T::SIZE` and `T::SEEDS_OFFSET + size <= T::SIZE`,
-    // so stepping back to `data_ptr` and forward to `T::SEEDS_OFFSET` stays
-    // in bounds of the same allocation.
-    let block = unsafe {
-        (state_ptr as *const u8)
-            .sub(T::TYPE_OFFSET)
-            .add(T::SEEDS_OFFSET)
-    };
+    // so the short block is in bounds. The shift is at most len - T::SIZE,
+    // keeping the entire shifted block inside that same allocation.
+    let block = unsafe { (state_ptr as *const u8).sub(T::TYPE_OFFSET).add(offset) };
     // SAFETY: the block has at least one byte and lies inside the data, as
     // above, so its last byte is readable.
     if unsafe { *block.add(core::mem::size_of::<T::Seeds>() - 1) } == 0 {
@@ -290,6 +296,12 @@ impl<'info, T> State<'info, T>
 where
     T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
 {
+    /// Read the immutable pair through the shared data borrow.
+    #[inline(always)]
+    pub fn seed_pair(&self) -> Result<crate::layout::SeedPair, crate::ProgramError> {
+        crate::layout::read_seed_pair::<T>(&self.view.try_borrow()?)
+    }
+
     /// The seeds this account was created at: the stored values and the
     /// bump. Read only; the layout's fields do not include them.
     ///
@@ -299,7 +311,7 @@ where
     pub fn seeds(&self) -> Result<&T::Seeds, crate::error::ProgramError> {
         // SAFETY: `self.guard` holds a shared borrow of a validated `T`
         // projected from the account's full data slice at `T::TYPE_OFFSET`.
-        unsafe { held_seeds::<T>(self.guard.as_ptr()) }
+        unsafe { held_seeds::<T>(self.guard.as_ptr(), self.view.data_len()) }
     }
 }
 
@@ -319,7 +331,7 @@ where
         // projected from the account's full data slice at `T::TYPE_OFFSET`.
         // `lend_mut` releases it only while `self` is borrowed mutably, so
         // no reference returned here is alive then.
-        unsafe { held_seeds::<T>(self.guard.as_ptr()) }
+        unsafe { held_seeds::<T>(self.guard.as_ptr(), self.view.data_len()) }
     }
 }
 
@@ -939,8 +951,42 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// more of it. Empty for an account that is exactly its layout.
     #[inline(always)]
     pub fn tail(&self) -> &[u8] {
-        let start = Self::tail_start();
-        let len = self.view.data_len();
+        if T::PAIRED {
+            return &[];
+        }
+        self.after_fields()
+    }
+
+    /// The immutable final seed and its companion value. The hold has
+    /// already validated the width and the complete fingerprint.
+    #[inline(always)]
+    pub fn seed_pair(&self) -> Result<crate::layout::SeedPair, crate::ProgramError>
+    where
+        T: crate::layout::StoredSeeds,
+    {
+        if !T::PAIRED {
+            return Err(crate::ProgramError::InvalidSeeds);
+        }
+        self.seeds()?;
+        crate::layout::SeedPair::decode(self.after_fields())
+    }
+
+    #[inline(always)]
+    fn after_fields(&self) -> &[u8] {
+        let start = if T::PAIRED {
+            // A hand-written LayoutContract cannot move this view inside T.
+            T::SEED_BLOCK
+                .0
+                .saturating_sub(crate::layout::SeedPair::SHORT)
+                .max(T::projected_len())
+        } else {
+            Self::tail_start()
+        };
+        let len = if T::PAIRED {
+            self.view.data_len().saturating_sub(T::SEED_BLOCK.1)
+        } else {
+            self.view.data_len()
+        };
         if len <= start {
             return &[];
         }
@@ -957,6 +1003,9 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// The bytes after the layout, to write.
     #[inline(always)]
     pub fn tail_mut(&mut self) -> &mut [u8] {
+        if T::PAIRED {
+            return &mut [];
+        }
         let start = Self::tail_start();
         let len = self.view.data_len();
         if len <= start {
@@ -1018,7 +1067,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// value this hold points at stays where it is and stays a `T`.
     #[inline(always)]
     pub fn resize(&mut self, new_len: usize) -> crate::ProgramResult {
-        if new_len < Self::tail_start() {
+        if T::PAIRED || new_len < Self::tail_start() {
             return Err(crate::ProgramError::InvalidRealloc);
         }
         // A resize is refused on a borrowed account, and this value is the
@@ -1055,7 +1104,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         new_len: usize,
         payer: &AccountView<'_>,
     ) -> crate::ProgramResult {
-        if new_len < Self::tail_start() {
+        if T::PAIRED || new_len < Self::tail_start() {
             return Err(crate::ProgramError::InvalidRealloc);
         }
         if new_len == self.view.data_len() {

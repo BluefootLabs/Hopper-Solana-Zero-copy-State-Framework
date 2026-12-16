@@ -1,0 +1,14 @@
+[
+  {
+    "program": "counter",
+    "case": "empty",
+    "controlCu": 16,
+    "candidateCu": 20
+  },
+  {
+    "program": "vault",
+    "case": "flags 00000",
+    "controlCu": 33,
+    "candidateCu": 36
+  }
+]

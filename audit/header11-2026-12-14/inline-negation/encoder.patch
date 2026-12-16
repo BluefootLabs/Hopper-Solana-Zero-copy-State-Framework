@@ -1,0 +1,33 @@
+--- a/crates/hopper-runtime/src/error.rs
++++ b/crates/hopper-runtime/src/error.rs
+@@ -72,8 +72,9 @@
+     #[inline]
+     fn from(err: ProgramError) -> u64 {
+         match err {
+-            ProgramError::Custom(0) => CUSTOM_ZERO,
+-            ProgramError::Custom(code) => code as u64,
++            // In u32, -code is 2^32 - code for nonzero codes and 0 for
++            // zero. Subtracting it from 2^32 also encodes Custom(0).
++            ProgramError::Custom(code) => CUSTOM_ZERO - u64::from(code.wrapping_neg()),
+             builtin => {
+                 // SAFETY: `ProgramError` is `#[repr(u64)]`, which
+                 // guarantees the discriminant is stored as a leading
+@@ -275,6 +276,18 @@
+     pub fn err_invalid_instruction_data<T>() -> Result<T, Self> {
+         Err(ProgramError::InvalidInstructionData)
+     }
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn custom_error_matches_loader_code() {
++    let code: u32 = kani::any();
++    let expected = if code == 0 {
++        CUSTOM_ZERO
++    } else {
++        u64::from(code)
++    };
++    assert_eq!(u64::from(ProgramError::Custom(code)), expected);
+ }
+ 
+ #[cfg(test)]

@@ -1,0 +1,39 @@
+{
+  "source_commit": "7cb62eb4e8a437b22f5d959e975452c377bb296f",
+  "generated": "2026-12-13 22:20 UTC",
+  "mollusk": "0.15.1",
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.4.0 platform-tools v1.57",
+    "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+  },
+  "tag": "v0.6.0",
+  "commit": "8a8ff82ec5e3485eec4ff40160341e02d5b627e7",
+  "path": "bench/framework-comparison/results/results.json",
+  "capture_sha256": "e28f731a22fb5f481477e1c6d561aef01edf4b5d1ef88a4d1d780e04b6f02ee0",
+  "counter": [
+    {
+      "label": "Hopper (macro, sBPFv3)",
+      "bytes": 3360,
+      "so": "counter_hopper.so",
+      "elf_sha256": "f3ab711f5aa1cee927feb32d37431a91384a3419d7759f241c188c6734b7301c",
+      "initialize": 1448,
+      "increment": 328,
+      "account_size": 25,
+      "minimum_lamports": 1064880,
+      "source": "measured here",
+      "arch": "v3"
+    },
+    {
+      "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+      "bytes": 3160,
+      "so": "counter_hopper_seeded_any.so",
+      "elf_sha256": "17a01cd9d76d4b4209dda1fb1ee057ac425a32bd70a823d60868bcb35a0414ce",
+      "initialize": 1458,
+      "increment": 167,
+      "account_size": 57,
+      "minimum_lamports": 1287600,
+      "source": "measured here",
+      "arch": "v3"
+    }
+  ]
+}

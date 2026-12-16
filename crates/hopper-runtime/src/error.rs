@@ -54,7 +54,7 @@ pub enum ProgramError {
 
 /// Map a builtin error index to its runtime u64 code.
 const BUILTIN_BIT_SHIFT: usize = 32;
-const CUSTOM_ZERO: u64 = 1_u64 << BUILTIN_BIT_SHIFT;
+pub(super) const CUSTOM_ZERO: u64 = 1_u64 << BUILTIN_BIT_SHIFT;
 
 const BUILTIN_LOW_MASK: u64 = (1_u64 << BUILTIN_BIT_SHIFT) - 1;
 
@@ -277,6 +277,18 @@ impl ProgramError {
     }
 }
 
+#[cfg(kani)]
+#[kani::proof]
+fn custom_error_matches_loader_code() {
+    let code: u32 = kani::any();
+    let expected = if code == 0 {
+        CUSTOM_ZERO
+    } else {
+        u64::from(code)
+    };
+    assert_eq!(crate::entry_refusal(ProgramError::Custom(code)), expected);
+}
+
 #[cfg(test)]
 mod tag_encoding_tests {
     use super::*;
@@ -357,6 +369,11 @@ mod tag_encoding_tests {
             let want = reference(&err);
             let got: u64 = err.clone().into();
             assert_eq!(got, want, "u64 code diverged for {err:?}");
+            assert_eq!(
+                crate::entry_refusal(err.clone()),
+                want,
+                "entry code for {err:?}"
+            );
             assert_eq!(ProgramError::from(want), err, "roundtrip for {err:?}");
         }
     }

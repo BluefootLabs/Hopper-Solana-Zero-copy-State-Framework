@@ -10,14 +10,14 @@ permissions:
 
 jobs:
   sbf:
-    name: Agave 2.3.13 compile compatibility + Cicada SBF harness
+    name: Agave 4.5.0 SBF builds and Cicada execution
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      AGAVE_VERSION: v2.3.13
-      AGAVE_ARCHIVE_SHA256: c43539ebdf6942472e8b87635d6ea55f428a51e3d0219f7b6f720fc6b19fade0
+      AGAVE_VERSION: v4.5.0
+      AGAVE_ARCHIVE_SHA256: cac2dbc6ac279d0742baa5750d6ce09fded5fbac18409afce862ff97b56ceb5f
       HOPPER_COUNTER_MAX_BYTES: 16384
-      SBF_RELEASE_DIR: target/hopper/release/agave-v2.3.13
+      SBF_RELEASE_DIR: target/hopper/release/agave-v4.5.0
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Require a clean source checkout
         run: test -z "$(git status --porcelain --untracked-files=all)"
       - name: Install Agave from a pinned official release archive
@@ -44,7 +44,6 @@ jobs:
           tar -xjf "${archive}" -C "${install_dir}"
           agave_bin="${install_dir}/solana-release/bin"
           test -x "${agave_bin}/solana"
-          test -x "${agave_bin}/cargo-build-sbf"
           {
             printf 'schema=hopper.agave-archive-provenance.v1\n'
             printf 'url=%s\n' "${archive_url}"
@@ -55,18 +54,26 @@ jobs:
             printf 'integrityMode=pinned-official-release-asset\n'
           } > "${RUNNER_TEMP}/agave-archive.provenance"
           printf '%s\n' "${agave_bin}" >> "${GITHUB_PATH}"
+      - name: Check benchmark versions and published tables
+        run: |
+          python3 scripts/test-framework-comparison.py
+          python3 scripts/bench-framework-comparison.py --check-docs
+      - name: Install standalone SBF builder
+        run: |
+          cargo install --locked cargo-build-sbf --version 4.6.0 --force
+          printf '%s\n' "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Toolchain versions
         run: |
           solana_version=$(solana --version)
           builder_version=$(cargo build-sbf --version | sed -n '1p')
           rust_version=$(rustc --version)
           printf '%s\n%s\n%s\n' "$solana_version" "$builder_version" "$rust_version"
-          case "$solana_version" in *"solana-cli 2.3.13"*) ;; *) exit 1 ;; esac
-          test "$builder_version" = "cargo-build-sbf 2.3.13"
-          case "$rust_version" in "rustc 1.96.0 "*) ;; *) exit 1 ;; esac
+          case "$solana_version" in *"solana-cli 4.5.0"*) ;; *) exit 1 ;; esac
+          test "$builder_version" = "cargo-build-sbf 4.6.0"
+          case "$rust_version" in "rustc 1.99.1 "*) ;; *) exit 1 ;; esac
       - name: Build tiny counter and enforce size budget
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-counter/Cargo.toml \
             -- --locked
           program=$(find target -type f -name hopper_counter.so -print -quit)
@@ -84,27 +91,27 @@ jobs:
           fi
       - name: Verify checked borrowed arguments on SBF
         run: |
-          cargo build-sbf --manifest-path bench/borrowed-args/program/Cargo.toml -- --locked
+          cargo build-sbf --arch v3 --tools-version v1.57 --manifest-path bench/borrowed-args/program/Cargo.toml -- --locked
           HOPPER_BORROWED_ARGS_SBF="$PWD/target/deploy/hopper_borrowed_args_fixture.so" \
             cargo test -p hopper-framework-verifier --test borrowed_args_sbf --locked -- --ignored
       - name: Build vault SBF
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-vault/Cargo.toml \
             -- --locked
       - name: Build bounded multisig SBF
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-bounded-multisig/Cargo.toml \
             -- --locked
       - name: Build treasury SBF
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-treasury/Cargo.toml \
             -- --locked
       - name: Build and test native CPI preflight and immediate abort
         run: |
-          cargo build-sbf --manifest-path bench/checked-cpi/program/Cargo.toml -- --locked
+          cargo build-sbf --arch v3 --tools-version v1.57 --manifest-path bench/checked-cpi/program/Cargo.toml -- --locked
           HOPPER_CHECKED_CPI_SBF="$PWD/target/deploy/hopper_checked_cpi_fixture.so" \
             cargo test -p hopper-framework-verifier --test checked_cpi_sbf --locked -- --ignored --nocapture
       - name: Install Hopper CLI
@@ -127,12 +134,12 @@ jobs:
         run: cargo test -p hopper-framework-verifier --test governance_sbf --locked -- --ignored --nocapture
       - name: Verify CPI return producer and typed prefix
         run: |
-          cargo build-sbf --manifest-path bench/return-provenance/program/Cargo.toml -- --locked
+          cargo build-sbf --arch v3 --tools-version v1.57 --manifest-path bench/return-provenance/program/Cargo.toml -- --locked
           HOPPER_RETURN_PROVENANCE_SBF="$PWD/target/deploy/hopper_return_provenance_fixture.so" \
             cargo test -p hopper-framework-verifier --test return_provenance_sbf --locked -- --ignored --nocapture
       - name: Build escrow SBF
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-escrow/Cargo.toml \
             -- --locked
       - name: Test funded escrow against canonical SPL Token
@@ -144,12 +151,12 @@ jobs:
             --test token_escrow_sbf --locked -- --ignored --nocapture
       - name: Build versioned-state (migration) SBF
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-migration/Cargo.toml \
             -- --locked
       - name: Build orderbook SBF
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-orderbook/Cargo.toml \
             -- --locked
       - name: Build, verify, and attest isolated Cicada SBF
@@ -162,16 +169,17 @@ jobs:
             --manifest "${SBF_RELEASE_DIR}/hopper-cicada.manifest.json" \
             --binary "${SBF_RELEASE_DIR}/sbf/hopper_cicada.so" \
             --build-tool cargo-build-sbf \
+            --arch v3 --tools-version v1.57 \
             --require-clean \
             --out "${SBF_RELEASE_DIR}/hopper-cicada.sbf-attestation.json"
       - name: Build Cicada hostile-route fixture SBF
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-cicada-route-fixture/Cargo.toml \
             -- --locked
       - name: Build Cicada canonical-route fixture SBF
         run: |
-          cargo build-sbf \
+          cargo build-sbf --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-cicada-canonical-route-fixture/Cargo.toml \
             -- --locked
       - name: Stage and require every Cicada test program
@@ -247,28 +255,28 @@ jobs:
       - name: Upload pinned SBF release evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: hopper-cicada-sbf-agave-v2.3.13
+          name: hopper-cicada-baseline-agave-v4.5.0
           if-no-files-found: error
           path: |
-            target/hopper/release/agave-v2.3.13/sbf/hopper_cicada.so
-            target/hopper/release/agave-v2.3.13/hopper-cicada.manifest.json
-            target/hopper/release/agave-v2.3.13/hopper-cicada.sbf-attestation.json
-            target/hopper/release/agave-v2.3.13/hopper-cicada.sbf-attestation.logs/*.json
-            target/hopper/release/agave-v2.3.13/AGAVE_ARCHIVE_PROVENANCE.txt
-            target/hopper/release/agave-v2.3.13/TOOLCHAIN.txt
-            target/hopper/release/agave-v2.3.13/SHA256SUMS
-            target/hopper/release/agave-v2.3.13/compat/*.so
+            target/hopper/release/agave-v4.5.0/sbf/hopper_cicada.so
+            target/hopper/release/agave-v4.5.0/hopper-cicada.manifest.json
+            target/hopper/release/agave-v4.5.0/hopper-cicada.sbf-attestation.json
+            target/hopper/release/agave-v4.5.0/hopper-cicada.sbf-attestation.logs/*.json
+            target/hopper/release/agave-v4.5.0/AGAVE_ARCHIVE_PROVENANCE.txt
+            target/hopper/release/agave-v4.5.0/TOOLCHAIN.txt
+            target/hopper/release/agave-v4.5.0/SHA256SUMS
+            target/hopper/release/agave-v4.5.0/compat/*.so
           retention-days: 90
 
-  sbf-agave-4-2-forward:
-    name: SBF compatibility + gate Mollusk tests (Agave CLI 4.2.1, builder 4.1.0)
+  sbf-agave-4-5:
+    name: SBF compatibility + gate Mollusk tests (Agave CLI 4.5.0, builder 4.6.0)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      AGAVE_FORWARD_VERSION: v4.2.1
-      AGAVE_ARCHIVE_SHA256: 7f35f92c15861263bc540c001466678d2da228149a107b51d5b65ce497603074
-      CARGO_BUILD_SBF_VERSION: 4.1.0
-      SBF_RELEASE_DIR: target/hopper/release/agave-v4.2.1
+      AGAVE_VERSION: v4.5.0
+      AGAVE_ARCHIVE_SHA256: cac2dbc6ac279d0742baa5750d6ce09fded5fbac18409afce862ff97b56ceb5f
+      CARGO_BUILD_SBF_VERSION: 4.6.0
+      SBF_RELEASE_DIR: target/hopper/release/agave-v4.5.0
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -276,15 +284,15 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@01ba1edad32c6f80dbcce879d3e0fa5a00b2a84e
         with:
-          toolchain: 1.96.0
+          toolchain: 1.99.1
       - name: Require a clean source checkout
         run: test -z "$(git status --porcelain --untracked-files=all)"
       - name: Install Agave from a pinned official release archive
         run: |
           set -euo pipefail
-          archive="${RUNNER_TEMP}/agave-${AGAVE_FORWARD_VERSION}.tar.bz2"
-          install_dir="${RUNNER_TEMP}/agave-${AGAVE_FORWARD_VERSION}"
-          archive_url="https://github.com/anza-xyz/agave/releases/download/${AGAVE_FORWARD_VERSION}/solana-release-x86_64-unknown-linux-gnu.tar.bz2"
+          archive="${RUNNER_TEMP}/agave-${AGAVE_VERSION}.tar.bz2"
+          install_dir="${RUNNER_TEMP}/agave-${AGAVE_VERSION}"
+          archive_url="https://github.com/anza-xyz/agave/releases/download/${AGAVE_VERSION}/solana-release-x86_64-unknown-linux-gnu.tar.bz2"
           curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
             "${archive_url}" \
             --output "${archive}"
@@ -298,7 +306,7 @@ jobs:
           {
             printf 'schema=hopper.agave-archive-provenance.v1\n'
             printf 'url=%s\n' "${archive_url}"
-            printf 'expectedSha256Source=https://github.com/anza-xyz/agave/releases/expanded_assets/%s\n' "${AGAVE_FORWARD_VERSION}"
+            printf 'expectedSha256Source=https://github.com/anza-xyz/agave/releases/expanded_assets/%s\n' "${AGAVE_VERSION}"
             printf 'expectedSha256=%s\n' "${AGAVE_ARCHIVE_SHA256}"
             printf 'actualSha256=%s\n' "${actual_sha}"
             printf 'sha256Verified=true\n'
@@ -308,29 +316,30 @@ jobs:
       # Agave 4.1+ no longer bundles the SBF SDK in the validator tarball.
       # Pin the independently released builder rather than accidentally using
       # whichever cargo-build-sbf happens to be first on PATH.
-      - name: Install standalone forward SBF builder
+      - name: Install standalone SBF builder
         run: cargo install --locked cargo-build-sbf --version "${CARGO_BUILD_SBF_VERSION}" --force
-      - name: Forward toolchain versions
+      - name: Compatibility toolchain versions
         run: |
           solana_version=$(solana --version)
           builder_version=$("$HOME/.cargo/bin/cargo-build-sbf" --version | sed -n '1p')
           rust_version=$(rustc --version)
           printf '%s\n%s\n%s\n' "$solana_version" "$builder_version" "$rust_version"
-          case "$solana_version" in *"solana-cli 4.2.1"*) ;; *) exit 1 ;; esac
+          case "$solana_version" in *"solana-cli 4.5.0"*) ;; *) exit 1 ;; esac
           test "$builder_version" = "cargo-build-sbf ${CARGO_BUILD_SBF_VERSION}"
-          case "$rust_version" in "rustc 1.96.0 "*) ;; *) exit 1 ;; esac
+          case "$rust_version" in "rustc 1.99.1 "*) ;; *) exit 1 ;; esac
       - name: Require a fresh compile-only evidence directory
         run: |
           test ! -e "${SBF_RELEASE_DIR}"
           mkdir -p "${SBF_RELEASE_DIR}"
-      - name: Compile migration and counter with the forward builder
+      - name: Compile migration and counter with the standalone builder
         run: |
           "$HOME/.cargo/bin/cargo-build-sbf" \
+            --arch v3 --tools-version v1.57 \
             --manifest-path examples/hopper-migration/Cargo.toml \
-            --sbf-out-dir "${SBF_RELEASE_DIR}/migration-sbpf-v0" \
+            --sbf-out-dir "${SBF_RELEASE_DIR}/migration-sbpf-v3" \
             -- --locked
           "$HOME/.cargo/bin/cargo-build-sbf" \
-            --arch v3 \
+            --tools-version v1.57 --arch v3 \
             --manifest-path examples/hopper-counter/Cargo.toml \
             --sbf-out-dir "${SBF_RELEASE_DIR}/counter-sbpf-v3" \
             -- --locked
@@ -341,7 +350,7 @@ jobs:
           for arch in v0 v3; do
             python3 scripts/build-programs-sbf.py \
               --builder "$HOME/.cargo/bin/cargo-build-sbf" \
-              --tools-version v1.54 --arch "$arch" \
+              --tools-version v1.57 --arch "$arch" \
               --out "target/hopper/all-programs-$arch"
             HOPPER_FUNCTION_LAB_SBF="$PWD/target/hopper/all-programs-$arch/hopper-function-lab/hopper_function_lab.so" \
             HOPPER_FUNCTION_LAB_CASES="$PWD/target/function-lab-cases.json" \
@@ -353,12 +362,12 @@ jobs:
         run: |
           for arch in v0 v3; do
             "$HOME/.cargo/bin/cargo-build-sbf" \
-              --arch "$arch" \
+              --tools-version v1.57 --arch "$arch" \
               --manifest-path bench/runtime-gate/program/Cargo.toml \
               --sbf-out-dir "target/hopper/runtime-gate-$arch" \
               -- --locked
             "$HOME/.cargo/bin/cargo-build-sbf" \
-              --arch "$arch" \
+              --tools-version v1.57 --arch "$arch" \
               --manifest-path bench/runtime-gate/entry/Cargo.toml \
               --sbf-out-dir "target/hopper/runtime-gate-entry-$arch" \
               -- --locked
@@ -370,7 +379,7 @@ jobs:
         run: |
           for arch in v0 v3; do
             "$HOME/.cargo/bin/cargo-build-sbf" \
-              --arch "$arch" \
+              --tools-version v1.57 --arch "$arch" \
               --manifest-path bench/pda-boundaries/program/Cargo.toml \
               --sbf-out-dir "target/hopper/pda-boundaries-$arch" \
               -- --locked
@@ -383,7 +392,7 @@ jobs:
           for arch in v0 v3; do
             for fixture in canonical-pda mint-plan; do
               "$HOME/.cargo/bin/cargo-build-sbf" \
-                --tools-version v1.54 --arch "$arch" \
+                --tools-version v1.57 --arch "$arch" \
                 --manifest-path "bench/$fixture/program/Cargo.toml" \
                 --sbf-out-dir "${SBF_RELEASE_DIR}/$fixture-$arch" \
                 -- --locked
@@ -402,7 +411,7 @@ jobs:
           set -euo pipefail
           for arch in v0 v3; do
             "$HOME/.cargo/bin/cargo-build-sbf" \
-              --tools-version v1.54 --arch "$arch" \
+              --tools-version v1.57 --arch "$arch" \
               --manifest-path examples/hopper-byte-allowance/Cargo.toml \
               --sbf-out-dir "${SBF_RELEASE_DIR}/byte-allowance-$arch" \
               -- --locked
@@ -415,7 +424,7 @@ jobs:
           set -euo pipefail
           for arch in v0 v3; do
             "$HOME/.cargo/bin/cargo-build-sbf" \
-              --tools-version v1.54 --arch "$arch" \
+              --tools-version v1.57 --arch "$arch" \
               --manifest-path examples/hopper-vault/Cargo.toml \
               --sbf-out-dir "${SBF_RELEASE_DIR}/named-vault-$arch" \
               -- --locked
@@ -427,14 +436,14 @@ jobs:
         run: |
           set -euo pipefail
           "$HOME/.cargo/bin/cargo-build-sbf" \
-            --tools-version v1.54 --arch v0 \
+            --tools-version v1.57 --arch v3 \
             --manifest-path examples/hopper-orderbook/Cargo.toml \
-            --sbf-out-dir "${SBF_RELEASE_DIR}/orderbook-v0" \
+            --sbf-out-dir "${SBF_RELEASE_DIR}/orderbook-v3" \
             -- --locked
-          HOPPER_ORDERBOOK_SBF="$PWD/${SBF_RELEASE_DIR}/orderbook-v0/hopper_orderbook.so" \
+          HOPPER_ORDERBOOK_SBF="$PWD/${SBF_RELEASE_DIR}/orderbook-v3/hopper_orderbook.so" \
             cargo test -p hopper-framework-verifier --test orderbook_sbf --locked -- --ignored --nocapture \
-            2>&1 | tee "${SBF_RELEASE_DIR}/orderbook-v0/tests.log"
-      - name: Build, verify, and attest isolated Cicada with the forward builder
+            2>&1 | tee "${SBF_RELEASE_DIR}/orderbook-v3/tests.log"
+      - name: Build, verify, and attest isolated Cicada with the standalone builder
         run: |
           python3 scripts/attest-sbf-release.py \
             --package hopper-cicada \
@@ -442,6 +451,7 @@ jobs:
             --manifest "${SBF_RELEASE_DIR}/hopper-cicada.manifest.json" \
             --binary "${SBF_RELEASE_DIR}/sbf/hopper_cicada.so" \
             --build-tool "$HOME/.cargo/bin/cargo-build-sbf" \
+            --arch v3 --tools-version v1.57 \
             --require-clean \
             --out "${SBF_RELEASE_DIR}/hopper-cicada.sbf-attestation.json"
           {
@@ -460,9 +470,9 @@ jobs:
             printf 'ambientGateArch=sbpf-v0,sbpf-v3\n'
             printf 'pdaBoundariesMolluskExecuted=true\n'
             printf 'canonicalPdaAndMintPlanMolluskExecuted=sbpf-v0,sbpf-v3\n'
-            printf 'migrationArch=sbpf-v0\n'
+            printf 'migrationArch=sbpf-v3\n'
             printf 'counterArch=sbpf-v3\n'
-            printf 'cicadaArch=sbpf-v0\n'
+            printf 'cicadaArch=sbpf-v3\n'
           } > "${SBF_RELEASE_DIR}/TOOLCHAIN.txt"
           cp "${RUNNER_TEMP}/agave-archive.provenance" "${SBF_RELEASE_DIR}/AGAVE_ARCHIVE_PROVENANCE.txt"
           (
@@ -474,7 +484,7 @@ jobs:
               hopper-cicada.sbf-attestation.json \
               hopper-cicada.sbf-attestation.logs/*.json \
               sbf/hopper_cicada.so \
-              migration-sbpf-v0/hopper_migration.so \
+              migration-sbpf-v3/hopper_migration.so \
               counter-sbpf-v3/hopper_counter.so \
               canonical-pda-v*/hopper_canonical_pda_fixture.so \
               canonical-pda-v*/tests.log \
@@ -484,36 +494,36 @@ jobs:
               byte-allowance-v*/tests.log \
               named-vault-v*/hopper_vault.so \
               named-vault-v*/tests.log \
-              orderbook-v0/hopper_orderbook.so \
-              orderbook-v0/tests.log \
+              orderbook-v3/hopper_orderbook.so \
+              orderbook-v3/tests.log \
               > SHA256SUMS
             sha256sum -c SHA256SUMS
           )
-      - name: Upload Agave 4.2 forward SBF evidence
+      - name: Upload Agave 4.5.0 compatibility evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: hopper-cicada-sbf-agave-v4.2.1
+          name: hopper-cicada-sbf-agave-v4.5.0
           if-no-files-found: error
           path: |
-            target/hopper/release/agave-v4.2.1/sbf/hopper_cicada.so
-            target/hopper/release/agave-v4.2.1/hopper-cicada.manifest.json
-            target/hopper/release/agave-v4.2.1/hopper-cicada.sbf-attestation.json
-            target/hopper/release/agave-v4.2.1/hopper-cicada.sbf-attestation.logs/*.json
-            target/hopper/release/agave-v4.2.1/AGAVE_ARCHIVE_PROVENANCE.txt
-            target/hopper/release/agave-v4.2.1/TOOLCHAIN.txt
-            target/hopper/release/agave-v4.2.1/SHA256SUMS
-            target/hopper/release/agave-v4.2.1/migration-sbpf-v0/hopper_migration.so
-            target/hopper/release/agave-v4.2.1/counter-sbpf-v3/hopper_counter.so
-            target/hopper/release/agave-v4.2.1/canonical-pda-v*/*.so
-            target/hopper/release/agave-v4.2.1/canonical-pda-v*/tests.log
-            target/hopper/release/agave-v4.2.1/mint-plan-v*/*.so
-            target/hopper/release/agave-v4.2.1/mint-plan-v*/tests.log
-            target/hopper/release/agave-v4.2.1/byte-allowance-v*/*.so
-            target/hopper/release/agave-v4.2.1/byte-allowance-v*/tests.log
-            target/hopper/release/agave-v4.2.1/named-vault-v*/*.so
-            target/hopper/release/agave-v4.2.1/named-vault-v*/tests.log
-            target/hopper/release/agave-v4.2.1/orderbook-v0/*.so
-            target/hopper/release/agave-v4.2.1/orderbook-v0/tests.log
+            target/hopper/release/agave-v4.5.0/sbf/hopper_cicada.so
+            target/hopper/release/agave-v4.5.0/hopper-cicada.manifest.json
+            target/hopper/release/agave-v4.5.0/hopper-cicada.sbf-attestation.json
+            target/hopper/release/agave-v4.5.0/hopper-cicada.sbf-attestation.logs/*.json
+            target/hopper/release/agave-v4.5.0/AGAVE_ARCHIVE_PROVENANCE.txt
+            target/hopper/release/agave-v4.5.0/TOOLCHAIN.txt
+            target/hopper/release/agave-v4.5.0/SHA256SUMS
+            target/hopper/release/agave-v4.5.0/migration-sbpf-v3/hopper_migration.so
+            target/hopper/release/agave-v4.5.0/counter-sbpf-v3/hopper_counter.so
+            target/hopper/release/agave-v4.5.0/canonical-pda-v*/*.so
+            target/hopper/release/agave-v4.5.0/canonical-pda-v*/tests.log
+            target/hopper/release/agave-v4.5.0/mint-plan-v*/*.so
+            target/hopper/release/agave-v4.5.0/mint-plan-v*/tests.log
+            target/hopper/release/agave-v4.5.0/byte-allowance-v*/*.so
+            target/hopper/release/agave-v4.5.0/byte-allowance-v*/tests.log
+            target/hopper/release/agave-v4.5.0/named-vault-v*/*.so
+            target/hopper/release/agave-v4.5.0/named-vault-v*/tests.log
+            target/hopper/release/agave-v4.5.0/orderbook-v3/*.so
+            target/hopper/release/agave-v4.5.0/orderbook-v3/tests.log
             target/hopper/all-programs-v*/report.json
             target/hopper/all-programs-v*/*/build.log
             target/hopper/all-programs-v*/*/*.so

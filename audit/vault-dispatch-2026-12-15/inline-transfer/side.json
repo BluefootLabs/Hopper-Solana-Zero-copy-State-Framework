@@ -1,0 +1,82 @@
+{
+  "control": {
+    "canonical": {
+      "bytes": 6496,
+      "sha256": "455e858e71025c2118f6e3f3a24a65c73839c02d17edd17dd5a12e3e3a8da07a",
+      "passed": 1,
+      "log": [
+        "hopper vault, canonical bump: 6496 bytes, initialize 1694 CU, deposit 1233 CU, withdraw 85 CU, close 118 CU"
+      ],
+      "cu": [
+        1694,
+        1233,
+        85,
+        118
+      ]
+    },
+    "holds": {
+      "bytes": 11312,
+      "sha256": "94261f1ba717edbe36fe5a5249bb392cd3924ac07c9d6c73d2b611b3c3a4198f",
+      "passed": 6,
+      "log": [
+        "strike: 175 CU",
+        "look after release: 85 CU, after a handoff: 86 CU",
+        "hoist: 68 CU",
+        "hoist: 68 CU",
+        "hoist: 68 CU",
+        "hoist and note: 120 CU",
+        "copy: 114 CU"
+      ],
+      "cu": [
+        175,
+        85,
+        86,
+        68,
+        68,
+        68,
+        120,
+        114
+      ]
+    }
+  },
+  "retained": {
+    "canonical": {
+      "bytes": 6376,
+      "sha256": "f746b7623cbcc14091c319186a82ec3cdb22239c7e76b66f008f25ab9e2b24ee",
+      "passed": 1,
+      "log": [
+        "hopper vault, canonical bump: 6376 bytes, initialize 1694 CU, deposit 1233 CU, withdraw 85 CU, close 107 CU"
+      ],
+      "cu": [
+        1694,
+        1233,
+        85,
+        107
+      ]
+    },
+    "holds": {
+      "bytes": 11216,
+      "sha256": "76008a9815fd131b13df1f2735b9059e124acab03c9ee44d0518127e6b1057a4",
+      "passed": 6,
+      "log": [
+        "strike: 163 CU",
+        "look after release: 85 CU, after a handoff: 86 CU",
+        "hoist: 68 CU",
+        "hoist: 68 CU",
+        "hoist: 68 CU",
+        "hoist and note: 120 CU",
+        "copy: 114 CU"
+      ],
+      "cu": [
+        163,
+        85,
+        86,
+        68,
+        68,
+        68,
+        120,
+        114
+      ]
+    }
+  }
+}

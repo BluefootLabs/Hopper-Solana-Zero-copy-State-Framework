@@ -841,7 +841,8 @@ impl<'info> AccountView<'info> {
         let data = self.try_borrow()?;
         T::validate_header(&data)?;
         let size = core::mem::size_of::<T::Seeds>();
-        let end = match T::SEEDS_OFFSET.checked_add(size) {
+        let offset = T::SEEDS_OFFSET + crate::layout::seed_shift::<T>(data.len());
+        let end = match offset.checked_add(size) {
             Some(end) if size != 0 && end <= data.len() => end,
             _ => return ProgramError::err_data_too_small(),
         };
@@ -850,7 +851,7 @@ impl<'info> AccountView<'info> {
         }
         // SAFETY: the length test above keeps a `T::Seeds` at this offset
         // inside the borrowed bytes.
-        let ptr = unsafe { data.as_bytes_ptr().add(T::SEEDS_OFFSET) as *const T::Seeds };
+        let ptr = unsafe { data.as_bytes_ptr().add(offset) as *const T::Seeds };
         // SAFETY: `ptr` points into the borrowed bytes, and `T::Seeds: Pod`
         // accepts every bit pattern at alignment one.
         Ok(unsafe { data.project(ptr) })

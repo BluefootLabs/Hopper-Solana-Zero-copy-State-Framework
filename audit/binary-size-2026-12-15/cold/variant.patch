@@ -1,0 +1,63 @@
+--- a/crates/hopper-runtime/src/rent.rs
++++ b/crates/hopper-runtime/src/rent.rs
+@@ -239,20 +239,31 @@
+ /// one that was sent lamports before it was created, nothing for one that
+ /// already holds enough.
+ ///
+-/// The empty account is the usual case and costs one branch. The
+-/// subtraction is out of line.
++/// Keep the common empty account on a single branch. For a prefunded
++/// account compare the balances before subtracting so the VM does not
++/// have to materialize an overflow flag.
+ #[inline(always)]
+ pub fn funding_shortfall(target: u64, current: u64) -> u64 {
+     if current == 0 {
+         return target;
+     }
+-    prefunded_shortfall(target, current)
+-}
+-
+-#[cold]
+-#[inline(never)]
+-fn prefunded_shortfall(target: u64, current: u64) -> u64 {
+-    target.saturating_sub(current)
++    crate::utils::hint::cold_path();
++    if target > current {
++        target.wrapping_sub(current)
++    } else {
++        0
++    }
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn funding_shortfall_matches_saturating_subtraction() {
++    let target: u64 = kani::any();
++    let current: u64 = kani::any();
++    assert_eq!(
++        funding_shortfall(target, current),
++        target.saturating_sub(current)
++    );
+ }
+ 
+ /// Per-invocation cache of the Rent sysvar, in the reserved heap scratch
+@@ -343,6 +354,19 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++
++    #[test]
++    fn prefunding_preserves_every_lamport_above_the_target() {
++        let balances = [0, 1, 2, u32::MAX as u64, 1 << 63, u64::MAX - 1, u64::MAX];
++        for target in balances {
++            for current in balances {
++                assert_eq!(
++                    funding_shortfall(target, current),
++                    target.saturating_sub(current)
++                );
++            }
++        }
++    }
+ 
+     /// The refund as it was first written: two scaled amounts and a
+     /// saturating difference.

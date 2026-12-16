@@ -1,0 +1,768 @@
+--- a/crates/hopper-core/src/placement.rs
++++ b/crates/hopper-core/src/placement.rs
+@@ -1,8 +1,37 @@
+ //! Addressing for a logical u64-indexed array distributed over Solana accounts.
+ 
+-/// Domain separator for page PDAs. Remaining seeds are the eight layout ID
++/// Domain separator for page PDAs. Remaining seeds are the eight address ID
+ /// bytes, the namespace address and the little-endian page number, in order.
+ pub const INDEX_SEED: &[u8] = b"hopper-index-v1";
++
++/// Encode the page seed as the fingerprint of a ten-byte indexed header.
++/// The six bytes that overlap the wide fingerprint at offsets 4..10 each
++/// change to their complement. The two displaced bytes move to the front.
++/// Even padding the shorter account cannot make both fingerprints match.
++pub const fn packed_page_fingerprint(seed: [u8; 8]) -> [u8; 8] {
++    let [a, b, c, d, e, f, g, h] = seed;
++    [g, h, !a, !b, !c, !d, !e, !f]
++}
++
++/// Recover the stable page address seed from a packed indexed fingerprint.
++/// Other page formats use their layout ID unchanged.
++pub const fn packed_page_seed(fingerprint: [u8; 8]) -> [u8; 8] {
++    let [g, h, a, b, c, d, e, f] = fingerprint;
++    [!a, !b, !c, !d, !e, !f, g, h]
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn packed_page_identity_is_reversible_and_disjoint() {
++    let seed: [u8; 8] = kani::any();
++    let wire = packed_page_fingerprint(seed);
++    assert_eq!(packed_page_seed(wire), seed);
++    assert_eq!(packed_page_fingerprint(packed_page_seed(seed)), seed);
++    assert_ne!(wire, seed);
++    let i: usize = kani::any();
++    kani::assume(i < 6);
++    assert_eq!(wire[i + 2], !seed[i]);
++}
+ 
+ /// Sparse slot-bit selections use a distinct manifest scheme. The PDA seed
+ /// domain stays stable and the typed layout ID commits to the selected mask.
+--- a/crates/hopper-macros-proc/src/state.rs
++++ b/crates/hopper-macros-proc/src/state.rs
+@@ -238,7 +238,7 @@
+         && (options.compact
+             || options.dynamic_tail.is_some()
+             || options.raw_tail
+-            || options.index.is_some()
++            || (options.index.is_some() && (!options.fixed_header || options.seeds.is_some()))
+             || options.schema_epoch != 1)
+     {
+         return Err(syn::Error::new(
+@@ -246,7 +246,7 @@
+             if options.tag9 {
+                 "tag9 requires a fixed, non-indexed layout at schema_epoch 1"
+             } else if options.fixed_header {
+-                "fixed_header requires a fixed, non-indexed layout at schema_epoch 1"
++                "fixed_header requires a fixed layout at schema_epoch 1. Indexed pages cannot also declare stored seeds"
+             } else if options.epoch8 {
+                 "header11 requires a fixed, non-indexed layout at schema_epoch 1"
+             } else {
+@@ -543,7 +543,13 @@
+         layout_id.copy_from_slice(&Sha256::digest(&input)[..8]);
+     }
+     if let Some(index) = &options.index {
+-        inherent_items.push(index.generate(&name, fields, false, &mut layout_id)?);
++        inherent_items.push(index.generate(
++            &name,
++            fields,
++            false,
++            options.fixed_header,
++            &mut layout_id,
++        )?);
+     }
+     // Default discriminator: first byte of the layout_id fingerprint.
+     // If that byte is zero (1-in-256 chance given SHA-256 uniformity)
+@@ -576,7 +582,9 @@
+             1u8
+         })
+     };
+-    if options.tag9 || options.fixed_header || options.epoch8 || options.epoch16 {
++    if options.fixed_header && options.index.is_some() {
++        layout_id = hopper_core::placement::packed_page_fingerprint(layout_id);
++    } else if options.tag9 || options.fixed_header || options.epoch8 || options.epoch16 {
+         // Same fields with a different body offset must have distinct identities.
+         let mut hash = Sha256::new();
+         if options.tag9 && seeded_layout {
+@@ -1486,7 +1494,7 @@
+     let mut layout_id =
+         layout_id_bytes(&name, version, fields, dynamic_tail_fingerprint.as_deref());
+     if let Some(index) = &options.index {
+-        inherent_items.push(index.generate(&name, fields, true, &mut layout_id)?);
++        inherent_items.push(index.generate(&name, fields, true, false, &mut layout_id)?);
+     }
+     let disc = options.disc.unwrap_or_else(|| {
+         for byte in layout_id.iter() {
+--- a/crates/hopper-macros-proc/src/state/index.rs
++++ b/crates/hopper-macros-proc/src/state/index.rs
+@@ -67,6 +67,7 @@
+         name: &Ident,
+         fields: &Punctuated<Field, Token![,]>,
+         compact: bool,
++        packed: bool,
+         layout_id: &mut [u8; 8],
+     ) -> Result<TokenStream> {
+         let field = &self.field;
+@@ -171,6 +172,13 @@
+         }
+         hash.update(field.to_string().as_bytes());
+         layout_id.copy_from_slice(&hash.finalize()[..8]);
++        let page_seed = if packed {
++            quote!(::hopper::hopper_core::placement::packed_page_seed(
++                Self::LAYOUT_ID
++            ))
++        } else {
++            quote!(Self::LAYOUT_ID)
++        };
+         let elem = &array.elem;
+         let select_field = format_ident!("__hopper_indexed_{}_mut", field);
+         let borrow_records = format_ident!("__hopper_records_{}_mut", field);
+@@ -280,6 +288,8 @@
+             #(#page_visits)*
+             #input_dependency
+             #descriptor
++            /// Layout seed used for page PDAs, independent of header packing.
++            pub const INDEX_ADDRESS_ID: [u8;8] = #page_seed;
+             /// Physical page number and slot for a logical ID.
+             pub const fn index_location(id: u64) -> (u64, u8) {
+                 #geometry
+@@ -298,7 +308,7 @@
+             fn __hopper_index_page_address(program: &::hopper::prelude::Address, namespace: &::hopper::prelude::Address, page: u64)
+                 -> Result<(::hopper::prelude::Address, u8), ::hopper::__runtime::ProgramError> {
+                 ::hopper::hopper_runtime::pda::try_find_program_address(&[
+-                    ::hopper::hopper_core::placement::INDEX_SEED, &Self::LAYOUT_ID,
++                    ::hopper::hopper_core::placement::INDEX_SEED, &Self::INDEX_ADDRESS_ID,
+                     namespace.as_array(), &page.to_le_bytes()
+                 ], program)
+             }
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -985,7 +985,7 @@
+             ));
+         }
+         let mut attr = parse_account_attr(&field.attrs)?;
+-        if let Some((namespace, id)) = attr.indexed_page.take() {
++        if let Some((namespace, id)) = attr.indexed_page.clone() {
+             if attr.seeds.is_some()
+                 || attr.seeds_fn.is_some()
+                 || attr.bump.is_some()
+@@ -1008,7 +1008,7 @@
+             };
+             attr.seeds = Some(vec![
+                 syn::parse_quote!(::hopper::hopper_core::placement::INDEX_SEED),
+-                syn::parse_quote!(&<#layout>::LAYOUT_ID),
++                syn::parse_quote!(&<#layout>::INDEX_ADDRESS_ID),
+                 syn::parse_quote!(#namespace.address().as_array()),
+                 syn::parse_quote!(&<#layout>::index_location(#id).0.to_le_bytes()),
+             ]);
+@@ -6182,7 +6182,7 @@
+             // seeds here would derive the wrong address. Keep the base descriptor
+             // caller-provided. The host address recipe carries the derivation program
+             // for clients that understand it.
+-            let seeds_lits: Vec<String> = if cf.attr.seeds_program.is_some() {
++            let seeds_lits: Vec<TokenStream> = if cf.attr.seeds_program.is_some() {
+                 Vec::new()
+             } else {
+                 cf.attr
+@@ -6190,7 +6190,28 @@
+                     .as_deref()
+                     .unwrap_or(&[])
+                     .iter()
+-                    .map(|e| crate::names::plain_text(&quote!(#e).to_string()))
++                    .enumerate()
++                    .map(|(i, e)| {
++                        let seed = crate::names::plain_text(&quote!(#e).to_string());
++                        if cf.attr.indexed_page.is_some() && i == 1 {
++                            // The second page seed used to be the wire fingerprint.
++                            // Preserve that manifest and its embedded ABI hash when
++                            // the two IDs still coincide.
++                            let original = crate::names::plain_text(
++                                &quote!(&<#display_ty>::LAYOUT_ID).to_string(),
++                            );
++                            quote! {
++                                if u64::from_le_bytes(<#display_ty>::INDEX_ADDRESS_ID)
++                                    == u64::from_le_bytes(<#display_ty>::LAYOUT_ID) {
++                                    #original
++                                } else {
++                                    #seed
++                                }
++                            }
++                        } else {
++                            quote!(#seed)
++                        }
++                    })
+                     .collect()
+             };
+             let has_one_lits: Vec<String> =
+--- a/tools/hopper-cli/src/indexed_manifest.rs
++++ b/tools/hopper-cli/src/indexed_manifest.rs
+@@ -57,6 +57,8 @@
+ #[derive(Deserialize)]
+ #[serde(deny_unknown_fields)]
+ struct IndexJson {
++    #[serde(rename = "addressId")]
++    address_id: Option<String>,
+     scheme: String,
+     layout: String,
+     field: String,
+@@ -102,6 +104,15 @@
+                 .ok_or_else(|| format!("unknown indexed layout {}", idx.layout))?;
+             if layouts.next().is_some() || !seen.insert(layout.name) {
+                 return Err(format!("ambiguous indexed layout {}", idx.layout));
++            }
++            let expected = layout.has_packed_epoch().then(|| {
++                crate::hex_encode(&hopper_core::placement::packed_page_seed(layout.layout_id))
++            });
++            if idx.address_id != expected {
++                return Err(format!(
++                    "inconsistent indexed address ID for {}",
++                    idx.layout
++                ));
+             }
+             let field = layout
+                 .fields
+@@ -366,8 +377,13 @@
+             let bits = self.banks.iter().flatten().find(|b| b.index.layout == index.layout)
+                 .map_or(&[][..], |b| b.bank_bits);
+             let page_mask = if bits.is_empty() { mask } else { 0 };
++            let address_id = if layout.has_packed_epoch() {
++                hopper_core::placement::packed_page_seed(layout.layout_id)
++            } else {
++                layout.layout_id
++            };
+             serde_json::json!({
+-                "layout": layout.name, "field": index.field, "layoutId": layout.layout_id,
++                "layout": layout.name, "field": index.field, "addressId": address_id,
+                 "lanes": index.lanes, "slots": index.slots, "pageMask": page_mask, "bankBits": bits
+             })
+         }).collect();
+@@ -1112,6 +1128,24 @@
+             .typescript()
+             .contains("export function resolveIndexedRecord("));
+         let mut bad: serde_json::Value = serde_json::from_str(json).unwrap();
++        let packed = json
++            .replace("0102030405060708", "0708fefdfcfbfaf9")
++            .replace("\"totalSize\":144", "\"totalSize\":138")
++            .replace("\"offset\":16", "\"offset\":10");
++        assert!(ManifestDocument::parse(&packed).is_err());
++        let packed = packed.replace(
++            "\"scheme\":",
++            "\"addressId\":\"0102030405060708\",\"scheme\":",
++        );
++        let short = ManifestDocument::parse(&packed).unwrap();
++        assert_eq!(short.indexed_module(), doc.indexed_module());
++        let normalized = short.normalized();
++        assert!(normalized.contains("0708fefdfcfbfaf9"));
++        assert_eq!(
++            ManifestDocument::parse(&normalized).unwrap().typescript(),
++            short.typescript()
++        );
++        assert!(ManifestDocument::parse(&packed.replace("01020304", "00020304")).is_err());
+         bad["indexes"][0]["slots"] = 8.into();
+         assert!(ManifestDocument::parse(&bad.to_string()).is_err());
+     }
+--- a/crates/hopper-topology/src/index_candidates.rs
++++ b/crates/hopper-topology/src/index_candidates.rs
+@@ -14,6 +14,8 @@
+ 
+ #[derive(Deserialize)]
+ struct Index {
++    #[serde(rename = "addressId")]
++    address_id: Option<String>,
+     layout: String,
+     field: String,
+     scheme: String,
+@@ -30,6 +32,13 @@
+ struct Layout {
+     name: String,
+     layout_id: String,
++    #[serde(default)]
++    fields: Vec<LayoutField>,
++}
++
++#[derive(Deserialize)]
++struct LayoutField {
++    offset: Option<u32>,
+ }
+ 
+ fn unique<T>(mut items: impl Iterator<Item = T>, name: &str) -> Result<T, String> {
+@@ -79,6 +88,15 @@
+             *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16)
+                 .map_err(|_| "invalid layout ID hex")?;
+         }
++        if definition.fields.first().and_then(|f| f.offset) == Some(10) {
++            layout_id = hopper_core::placement::packed_page_seed(layout_id);
++            let expected = layout_id.map(|byte| format!("{byte:02x}")).concat();
++            if index.address_id.as_deref() != Some(expected.as_str()) {
++                return Err("inconsistent indexed address ID".into());
++            }
++        } else if index.address_id.is_some() {
++            return Err("unexpected indexed address ID".into());
++        }
+         Ok(Self {
+             field: index.field.clone(),
+             slots: index.slots,
+--- a/crates/hopper-topology/src/index_route.rs
++++ b/crates/hopper-topology/src/index_route.rs
+@@ -219,6 +219,28 @@
+         };
+         let mut ids = [u64::MAX, 4, 17, 1, 0, 17].map(|id| id.to_string());
+         let first = plan("3", &ids).unwrap();
++        let packed = manifest.replace(
++            "\"layoutId\":\"185868464c84f828\"",
++            "\"layoutId\":\"f828e7a797b9b37b\",\"fields\":[{\"offset\":10}]",
++        );
++        assert!(candidates(&packed, "Inventory", program, merchant, "3", &ids).is_err());
++        let packed = packed.replace(
++            "\"scheme\":",
++            "\"addressId\":\"185868464c84f828\",\"scheme\":",
++        );
++        assert_eq!(
++            first,
++            candidates(&packed, "Inventory", program, merchant, "3", &ids).unwrap()
++        );
++        assert!(candidates(
++            &packed.replace("1858", "1958"),
++            "Inventory",
++            program,
++            merchant,
++            "3",
++            &ids
++        )
++        .is_err());
+         ids.reverse();
+         assert_eq!(first, plan("3", &ids).unwrap());
+         let value: Value = serde_json::from_str(&first).unwrap();
+--- a/examples/hopper-record-ledger/src/lib.rs
++++ b/examples/hopper-record-ledger/src/lib.rs
+@@ -7,16 +7,40 @@
+     hopper::nostd_panic_handler!();
+ }
+ 
+-#[derive(Clone, Copy)]
+-#[repr(C)]
+-#[cfg_attr(feature = "linear", hopper::state(disc = 98, indexed(field = balances)))]
+-#[cfg_attr(all(not(feature = "linear"), feature = "profiled"), hopper::state(disc = 98, indexed(field = balances, placement = "settlements.placement.json")))]
+-#[cfg_attr(all(not(feature = "linear"), not(feature = "profiled"), feature = "two-lane"), hopper::state(disc = 98, indexed(field = balances, lanes = 2)))]
+-#[cfg_attr(all(feature = "grouped", not(any(feature = "linear", feature = "profiled", feature = "two-lane"))), hopper::state(disc = 98, indexed(field = balances, placement = "grouped.placement.json")))]
+-#[cfg_attr(not(any(feature = "linear", feature = "profiled", feature = "two-lane", feature = "grouped")), hopper::state(disc = 98, indexed(field = balances, lanes = 4)))]
+-pub struct Book {
+-    pub balances: [WireU64; 16],
++macro_rules! ledger_page {
++    ($($placement:meta),*) => {
++        #[derive(Clone, Copy)]
++        #[repr(C)]
++        #[cfg_attr(feature = "packed-pages", hopper::state(disc = 98, fixed_header, indexed(field = balances $(, $placement)*)))]
++        #[cfg_attr(not(feature = "packed-pages"), hopper::state(disc = 98, indexed(field = balances $(, $placement)*)))]
++        pub struct Book {
++            pub balances: [WireU64; 16],
++        }
++    }
+ }
++
++#[cfg(feature = "linear")]
++ledger_page!();
++#[cfg(all(not(feature = "linear"), feature = "profiled"))]
++ledger_page!(placement = "settlements.placement.json");
++#[cfg(all(
++    not(feature = "linear"),
++    not(feature = "profiled"),
++    feature = "two-lane"
++))]
++ledger_page!(lanes = 2);
++#[cfg(all(
++    feature = "grouped",
++    not(any(feature = "linear", feature = "profiled", feature = "two-lane"))
++))]
++ledger_page!(placement = "grouped.placement.json");
++#[cfg(not(any(
++    feature = "linear",
++    feature = "profiled",
++    feature = "two-lane",
++    feature = "grouped"
++)))]
++ledger_page!(lanes = 4);
+ 
+ #[derive(Accounts)]
+ #[instruction(id: u64)]
+--- a/examples/hopper-record-ledger/Cargo.toml
++++ b/examples/hopper-record-ledger/Cargo.toml
+@@ -10,6 +10,7 @@
+ crate-type = ["cdylib"]
+ 
+ [features]
++packed-pages = []
+ grouped = []
+ profiled = []
+ two-lane = []
+--- a/bench/framework-comparison/verifier/tests/record_ledger_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/record_ledger_sbf.rs
+@@ -29,6 +29,13 @@
+     let input: Vec<_> = input.into_iter().collect();
+     let result =
+         svm.process_instruction(&Instruction::new_with_bytes(program, &data, keys), &input);
++    println!(
++        "page-call {}",
++        serde_json::json!({
++            "tag": tag, "args": args, "cu": result.compute_units_consumed,
++            "result": format!("{:?}", result.raw_result)
++        })
++    );
+     if result.raw_result.is_ok() {
+         bank.extend(result.resulting_accounts);
+     } else {
+@@ -44,8 +51,8 @@
+ #[ignore = "requires sBPF builds and matching manifests for both ledger placements"]
+ fn same_rust_body_moves_value_across_record_placements() {
+     let builds = std::path::PathBuf::from(std::env::var_os("HOPPER_RECORD_BUILDS").unwrap());
+-    let program = Pubkey::new_unique();
+-    let issuer = Pubkey::new_unique();
++    let program = Pubkey::new_from_array([81; 32]);
++    let issuer = Pubkey::new_from_array([82; 32]);
+     for (name, lanes) in [("one", 1u64), ("four", 4)] {
+         let dir = builds.join(name);
+         let manifest: serde_json::Value =
+@@ -54,12 +61,31 @@
+         let hex = manifest["layouts"][0]["layoutId"].as_str().unwrap();
+         let layout: [u8; 8] =
+             core::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap());
++        let header = manifest["layouts"][0]["fields"][0]["offset"]
++            .as_u64()
++            .unwrap() as usize;
++        let (seed, fingerprint_offset) = match header {
++            16 => (layout, 4),
++            10 => {
++                let [g, h, a, b, c, d, e, f] = layout;
++                ([!a, !b, !c, !d, !e, !f, g, h], 2)
++            }
++            _ => panic!("unexpected ledger header"),
++        };
++        println!(
++            "page-layout {}",
++            serde_json::json!({"lanes":lanes,"header":header,"seed":seed,"layout":layout})
++        );
++        if header == 10 {
++            let address_id = seed.map(|b| format!("{b:02x}")).concat();
++            assert_eq!(manifest["indexes"][0]["addressId"], address_id);
++        }
+         let route = |id: u64| {
+             let page = (id / 16) ^ (id % lanes);
+             Pubkey::find_program_address(
+                 &[
+                     b"hopper-index-v1",
+-                    &layout,
++                    &seed,
+                     issuer.as_ref(),
+                     &page.to_le_bytes(),
+                 ],
+@@ -68,6 +94,7 @@
+             .0
+         };
+         let mut svm = Mollusk::default();
++        svm.sysvars_mut().rent.lamports_per_byte = 2_575;
+         svm.add_program_with_loader_and_elf(
+             &program,
+             &LOADER_V3,
+@@ -105,6 +132,14 @@
+                     &[id],
+                 )
+                 .unwrap();
++                let created = &bank[&page];
++                let rent = svm.rent().minimum_balance(header + 128);
++                assert_eq!(created.lamports, rent);
++                let receipt = serde_json::json!({
++                    "lanes": lanes, "id": id, "key": page.to_string(),
++                    "bytes": created.data.len(), "minimumLamports": rent,
++                });
++                println!("page-open {receipt}");
+                 [0u64; 16]
+             });
+         }
+@@ -151,13 +186,64 @@
+             for (page, values) in &expected {
+                 let a = &bank[page];
+                 assert_eq!(a.owner, program);
+-                assert_eq!(a.data.len(), 144);
+-                assert_eq!(&a.data[4..12], &layout);
+-                for (cell, bytes) in values.iter().zip(a.data[16..].as_chunks::<8>().0.iter()) {
++                assert_eq!(a.data.len(), header + 128);
++                assert_eq!(&a.data[fingerprint_offset..fingerprint_offset + 8], &layout);
++                for (cell, bytes) in values
++                    .iter()
++                    .zip(a.data[header..].as_chunks::<8>().0.iter())
++                {
+                     assert_eq!(&cell.to_le_bytes(), bytes);
+                 }
+             }
+         }
++        let page = route(8);
++        let corrupt = |byte: usize, mask: u8| {
++            let mut bad = bank.clone();
++            bad.get_mut(&page).unwrap().data[byte] ^= mask;
++            assert_eq!(
++                invoke(&svm, program, &mut bad, metas(&[8]), 1, &[8, 1]),
++                Err(InstructionError::InvalidAccountData)
++            );
++        };
++        corrupt(0, 1);
++        corrupt(1, 1);
++        if header == 10 {
++            corrupt(1, 0x80);
++        } else {
++            corrupt(12, 2);
++        }
++        let mut foreign = bank.clone();
++        foreign.get_mut(&page).unwrap().owner = system;
++        assert_eq!(
++            invoke(&svm, program, &mut foreign, metas(&[8]), 1, &[8, 1]),
++            Err(InstructionError::IncorrectProgramId)
++        );
++        let mut truncated = bank.clone();
++        truncated.get_mut(&page).unwrap().data.pop();
++        assert_eq!(
++            invoke(&svm, program, &mut truncated, metas(&[8]), 1, &[8, 1]),
++            Err(InstructionError::AccountDataTooSmall)
++        );
++        for bit in 0..64 {
++            corrupt(fingerprint_offset + bit / 8, 1 << (bit % 8));
++        }
++        // Present the other format at the correct address and with enough
++        // bytes for either overlay. The fingerprint check must reject it.
++        let mut other = bank.clone();
++        let data = &mut other.get_mut(&page).unwrap().data;
++        data.resize(144, 0);
++        data[1] = 1;
++        if header == 10 {
++            data[4..12].copy_from_slice(&seed);
++            data[12..16].copy_from_slice(&1u32.to_le_bytes());
++        } else {
++            let [a, b, c, d, e, f, g, h] = seed;
++            data[2..10].copy_from_slice(&[g, h, !a, !b, !c, !d, !e, !f]);
++        }
++        assert_eq!(
++            invoke(&svm, program, &mut other, metas(&[8]), 1, &[8, 1]),
++            Err(InstructionError::InvalidAccountData)
++        );
+         let args = [8, 1, 16, 1, 0];
+         let canonical = metas(&args[..3]);
+         let mut swapped = canonical.clone();
+--- a/tests/fixed_header.rs
++++ b/tests/fixed_header.rs
+@@ -387,3 +387,87 @@
+         data[i] ^= 1;
+     }
+ }
++
++mod wide_index {
++    use super::*;
++
++    #[derive(Clone, Copy)]
++    #[repr(C)]
++    #[hopper::state(disc = 98, indexed(field = balances, lanes = 4))]
++    pub struct Book {
++        pub balances: [WireU64; 16],
++    }
++}
++
++mod short_index {
++    use super::*;
++
++    #[derive(Clone, Copy)]
++    #[repr(C)]
++    #[hopper::state(disc = 98, fixed_header, indexed(field = balances, lanes = 4))]
++    pub struct Book {
++        pub balances: [WireU64; 16],
++    }
++}
++
++mod other_index {
++    use super::*;
++
++    #[derive(Clone, Copy)]
++    #[repr(C)]
++    #[hopper::state(disc = 98, fixed_header, indexed(field = balances, lanes = 2))]
++    pub struct Book {
++        pub balances: [WireU64; 16],
++    }
++}
++
++#[test]
++fn page_routes_survive_header_packing_but_the_wire_formats_stay_distinct() {
++    use short_index::Book as Short;
++    use wide_index::Book as Wide;
++
++    assert_eq!((Wide::LEN, Short::LEN), (144, 138));
++    assert_eq!(Wide::INDEX_ADDRESS_ID, Wide::LAYOUT_ID);
++    assert_eq!(Short::INDEX_ADDRESS_ID, Wide::INDEX_ADDRESS_ID);
++    assert_ne!(Short::INDEX_ADDRESS_ID, other_index::Book::INDEX_ADDRESS_ID);
++    assert_ne!(Short::LAYOUT_ID, Wide::LAYOUT_ID);
++    assert!(!is_backward_readable(
++        &Wide::LAYOUT_MANIFEST,
++        &Short::LAYOUT_MANIFEST
++    ));
++    let program = Address::new([81; 32]);
++    let issuer = Address::new([82; 32]);
++    for id in [0, 1, 3, 4, 15, 16, 17, u64::MAX] {
++        let route = Wide::index_address(&program, &issuer, id).unwrap();
++        assert_eq!(Short::index_address(&program, &issuer, id).unwrap(), route);
++    }
++
++    let mut wide = [0; Wide::LEN];
++    Wide::write_init_header(&mut wide).unwrap();
++    let mut short = [0; Wide::LEN];
++    Short::write_init_header(&mut short).unwrap();
++    assert_eq!(&short[2..10], &Short::LAYOUT_ID);
++    assert_eq!(&wide[4..12], &Wide::LAYOUT_ID);
++    // Make the version and epoch bytes plausible for the other reader too.
++    short[1] = 1;
++    short[10..12].copy_from_slice(&Wide::LAYOUT_ID[6..]);
++    short[12..16].copy_from_slice(&1u32.to_le_bytes());
++    Short::validate_header(&short).unwrap();
++    Wide::validate_header(&wide).unwrap();
++    assert_eq!(
++        Short::validate_header(&wide),
++        Err(ProgramError::InvalidAccountData)
++    );
++    assert_eq!(
++        Wide::validate_header(&short),
++        Err(ProgramError::InvalidAccountData)
++    );
++    for bit in 0..64 {
++        let mut corrupt = short;
++        corrupt[2 + bit / 8] ^= 1 << (bit % 8);
++        assert_eq!(
++            Short::validate_header(&corrupt),
++            Err(ProgramError::InvalidAccountData)
++        );
++    }
++}
+--- a/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
+@@ -1258,3 +1258,95 @@
+         states.len()
+     );
+ }
++
++/// The proposal number is an immutable seed. Its range and the overflow
++/// behavior at the end of that range must survive changes in storage.
++#[test]
++#[ignore = "requires the compiled treasury fixture"]
++fn proposal_numbers_preserve_the_full_nonce_and_bump() {
++    let mut t = Treasury::new();
++    t.svm.sysvars_mut().rent.lamports_per_byte = 2_575;
++    let (base, _) = run_to_creation(&t, MEMBER_FIELDS);
++    let nonce = HEADER + 35;
++    for id in [
++        0,
++        1,
++        2,
++        255,
++        256,
++        65535,
++        65536,
++        u64::from(u32::MAX),
++        1 << 32,
++        1 << 63,
++        u64::MAX - 1,
++        u64::MAX,
++    ] {
++        let bytes = id.to_le_bytes();
++        let seeds: &[&[u8]] = &[b"proposal", t.treasury.0.as_ref(), &bytes];
++        t.proposal = Pubkey::find_program_address(seeds, &PROGRAM);
++        let (key, bump) = t.proposal;
++        let mut flow = clone(&base);
++        flow.treasury.data[nonce..nonce + 8].copy_from_slice(&bytes);
++        let mut data = vec![7];
++        data.extend_from_slice(&250_000u64.to_le_bytes());
++        data.push(bump);
++        let payer = wallet(1_000_000_000);
++        let create = t.run(
++            &data,
++            &[
++                (MEMBER_ONE, true, true, payer.clone()),
++                (t.treasury.0, false, true, flow.treasury.clone()),
++                (t.member_one.0, false, false, flow.member_one.clone()),
++                (RECIPIENT, false, false, wallet(1_000_000)),
++                (key, false, true, Account::default()),
++                t.system(),
++            ],
++        );
++        if id == u64::MAX {
++            assert_eq!(create.raw_result, Err(InstructionError::ArithmeticOverflow));
++            assert_eq!(account(&create, &t.treasury.0), flow.treasury);
++            assert_eq!(account(&create, &MEMBER_ONE), payer);
++            assert_eq!(account(&create, &key), Account::default());
++            println!(
++                "nonce-case {}",
++                serde_json::json!({"id":id,"create":create.compute_units_consumed,"error":"ArithmeticOverflow"})
++            );
++            continue;
++        }
++        assert_eq!(create.raw_result, Ok(()), "id {id}");
++        flow.treasury = account(&create, &t.treasury.0);
++        assert_eq!(word(&flow.treasury, nonce), id + 1);
++        flow.proposal = account(&create, &key);
++        let stored = &flow.proposal;
++        assert_eq!(stored.owner, PROGRAM);
++        let len = stored.data.len();
++        let rent = t.svm.rent().minimum_balance(len);
++        assert_eq!(stored.lamports, rent);
++        assert_eq!(
++            account(&create, &MEMBER_ONE).lamports,
++            payer.lamports - rent
++        );
++        assert_eq!(
++            &stored.data[HEADER..HEADER + 138],
++            &base.proposal.data[HEADER..HEADER + 138]
++        );
++        assert_eq!(len, PROPOSAL_LEN);
++        assert_eq!(word(stored, HEADER + 138), id);
++        assert_eq!(stored.data[HEADER + 146], bump);
++
++        let approve = vote(&t, &flow, MEMBER_TWO);
++        assert_eq!(approve.raw_result, Ok(()));
++        flow.proposal = account(&approve, &key);
++        let pay = execute(&t, &flow);
++        assert_eq!(pay.raw_result, Ok(()));
++        let mut expected = flow.proposal.clone();
++        expected.data[HEADER] = 1;
++        assert_eq!(account(&pay, &key), expected);
++        assert_eq!(account(&pay, &RECIPIENT).lamports, 1_250_000);
++        println!(
++            "nonce-case {}",
++            serde_json::json!({"id":id,"address":key.to_string(),"bump":bump,"bytes":len,"minimumLamports":rent,"create":create.compute_units_consumed,"approve":approve.compute_units_consumed,"execute":pay.compute_units_consumed})
++        );
++    }
++}
+--- a/crates/hopper-schema/src/codama.rs
++++ b/crates/hopper-schema/src/codama.rs
+@@ -842,6 +842,17 @@
+             write_json_str(f, index.layout)?;
+             write!(f, ",\"field\":")?;
+             write_json_str(f, index.field)?;
++            if let Some(layout) = p
++                .layouts
++                .iter()
++                .find(|l| l.name == index.layout && l.has_packed_epoch())
++            {
++                write!(f, ",\"addressId\":")?;
++                write_hex_json(
++                    f,
++                    &hopper_core::placement::packed_page_seed(layout.layout_id),
++                )?;
++            }
+             let scheme = if let Some(bits) = banks {
+                 write!(f, ",\"bankBits\":[")?;
+                 for (i, byte) in bits.iter().enumerate() {
+--- a/tools/hopper-cli/src/indexed_client.ts
++++ b/tools/hopper-cli/src/indexed_client.ts
+@@ -70,7 +70,7 @@
+   const seed = new Uint8Array(8);
+   new DataView(seed.buffer).setBigUint64(0, number, true);
+   return PublicKey.findProgramAddressSync([
+-    new TextEncoder().encode("hopper-index-v1"), Uint8Array.from(index.layoutId), namespace.toBytes(), seed
++    new TextEncoder().encode("hopper-index-v1"), Uint8Array.from(index.addressId), namespace.toBytes(), seed
+   ], program);
+ }
+ 

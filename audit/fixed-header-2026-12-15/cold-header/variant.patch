@@ -1,0 +1,12 @@
+--- a/crates/hopper-runtime/src/layout.rs
++++ b/crates/hopper-runtime/src/layout.rs
+@@ -992,6 +992,9 @@
+     #[inline(always)]
+     fn validate_header(data: &[u8]) -> ProgramResult {
+         if data.len() < Self::required_len() {
++            if Self::PACKED_EPOCH {
++                crate::utils::hint::cold_path();
++            }
+             return ProgramError::err_data_too_small();
+         }
+         if Self::PACKED_EPOCH {

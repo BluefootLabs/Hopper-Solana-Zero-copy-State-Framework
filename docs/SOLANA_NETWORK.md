@@ -20,7 +20,7 @@ Four things changed since the December 1 table below.
 - **Rent is 2,575 lamports per byte**, down from 5,080. An empty account needs 329,600 lamports. Hopper reads the Rent sysvar, so a deployed program needs no change. The next step, 1,322 lamports per byte, is not active on any cluster.
 - **An upgrade resizes the program data account to the new ELF** (SIMD-0433). Before, a binary larger than the account needed `solana program extend` first. The account's balance and the buffer's must together cover rent at the new length.
 
-The comparison tables in [BENCHMARKS.md](../BENCHMARKS.md) that are marked sBPF v0 keep that format so they can be read next to earlier runs. The sBPF v3 rows in the [full table](../bench/framework-comparison/results/RESULTS.txt) are the binaries a new deployment uses.
+The [current comparison](../BENCHMARKS.md) uses sBPF v3, Agave 4.5.0 and Mollusk 0.18.1. The [per-peer scorecard](../audit/counter-layout-2026-12-15/scorecard.md) prices state at the observed rate above. The older sBPF v0 measurements are historical.
 
 ### Agave 4.5.0 tools
 

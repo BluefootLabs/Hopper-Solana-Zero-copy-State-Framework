@@ -103,7 +103,7 @@ fn seeded_vault(program_id: &Pubkey, authority: &Pubkey) -> Account {
 /// PDA needs no lamports and no data; it exists only as an address
 /// the program can sign for.
 fn empty_account() -> Account {
-    Account::new(0, 0, &Pubkey::default())
+    Account::empty(0, &Pubkey::default())
 }
 
 /// Load the harness, or `None` (skip) when the SBF artifact is absent.
@@ -143,10 +143,7 @@ fn emit_receipt_succeeds_on_chain_and_the_self_cpi_carries_the_receipt() {
     let result = svm.process(
         &emit_receipt_instruction(program_id, authority, vault, event_authority),
         &[
-            (
-                authority,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
-            ),
+            (authority, Account::empty(1_000_000_000, &Pubkey::default())),
             (vault, seeded_vault(&program_id, &authority)),
             (event_authority, empty_account()),
             svm.own_program_account(),
@@ -224,10 +221,7 @@ fn wrong_event_authority_address_fails_bind_on_chain() {
     let result = svm.process(
         &emit_receipt_instruction(program_id, authority, vault, wrong_authority),
         &[
-            (
-                authority,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
-            ),
+            (authority, Account::empty(1_000_000_000, &Pubkey::default())),
             (vault, seeded_vault(&program_id, &authority)),
             (wrong_authority, empty_account()),
             svm.own_program_account(),
@@ -309,10 +303,7 @@ fn the_receipt_rides_the_cpi_not_the_log_stream() {
     let result = svm.process(
         &emit_receipt_instruction(program_id, authority, vault, event_authority),
         &[
-            (
-                authority,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
-            ),
+            (authority, Account::empty(1_000_000_000, &Pubkey::default())),
             (vault, seeded_vault(&program_id, &authority)),
             (event_authority, empty_account()),
             svm.own_program_account(),

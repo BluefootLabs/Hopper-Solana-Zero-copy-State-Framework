@@ -39,8 +39,7 @@ impl<'a, T: Pod + FixedLayout + HopperLayout> HopperAccount<'a, T> {
     ) -> Result<Self, ProgramError> {
         check::check_owner(account, program_id)?;
         let data = account.try_borrow()?;
-        crate::account::check_header(&data, T::DISC, T::VERSION, &T::LAYOUT_ID)?;
-        check::check_size(&data, T::LEN_WITH_HEADER)?;
+        crate::check::modifier::check_wire_header::<T>(&data)?;
         Ok(Self {
             view: account,
             program_id,

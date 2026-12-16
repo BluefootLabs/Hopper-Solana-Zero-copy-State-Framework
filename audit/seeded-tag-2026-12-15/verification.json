@@ -1,0 +1,153 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "host": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "workspace": {
+      "passed": 3608,
+      "failed": 0,
+      "ignored": 145
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "trybuild": "compile_fail_cases passed",
+    "clippyWarningsDenied": true,
+    "rustfmt": "changed files passed",
+    "offlineComparisonTests": 7,
+    "seededAndUnseededTypeScript": {
+      "tagValuesPerDecoder": 256,
+      "fingerprintBitFlipsPerDecoder": 64,
+      "shortInputsPerDecoder": 10
+    }
+  },
+  "programs": {
+    "firstBuild": "2026-12-15 19:41 UTC",
+    "repeatBuild": "2026-12-15 19:46 UTC",
+    "gridSha256": "b7dd94f1148a1bf17b35cf344ea30a7c5d59122df3998aaa769f04e8eaa31619",
+    "rebuiltGrid": 28,
+    "localVariants": 10,
+    "extensionsReused": 19,
+    "extensionsFrom": "../binary-size-2026-12-15/extensions.json",
+    "extensionsSha256": "82b10f3557b7ccf80cc3515f631e18f5b39cf5ede694caea1b226408caf94c9d",
+    "compiledChecks": {
+      "passed": 25,
+      "failed": 0,
+      "ignored": 0
+    },
+    "pointerTable": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "accountWalk": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "replays": {
+      "table": 60,
+      "walk": 60,
+      "vault": 32,
+      "storedAuthority": 32
+    },
+    "independentGateCases": 37
+  },
+  "miri": {
+    "coreAndNative": {
+      "passed": 76,
+      "failed": 0,
+      "ignored": 0
+    },
+    "fixedHeaders": {
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "kani": {
+    "runtime": 16,
+    "runtimeHarnesses": [
+      "error::custom_error_matches_loader_code",
+      "layout::header12_checks_all_identity_bytes",
+      "layout::header11_checks_all_identity_bytes",
+      "layout::packed_header_checks_each_component",
+      "layout::tag9_checks_each_component",
+      "rejected_count_keeps_the_direction_of_the_error",
+      "rent::funding_shortfall_never_overcharges",
+      "rent::local_rent_scale_matches_native",
+      "segment_borrow::kani_proofs::release_removes_exact_borrow_and_preserves_others",
+      "segment_borrow::kani_proofs::fingerprint_collision_different_addresses_do_not_conflict",
+      "segment_borrow::kani_proofs::overlapping_reads_are_shared_for_same_account",
+      "segment_borrow::kani_proofs::overlapping_write_blocks_same_account_accesses",
+      "segment_borrow::kani_proofs::range_overlap_is_symmetric_for_arbitrary_u32s",
+      "tail::kani_proofs::tail_payload_bounds_checks_arbitrary_prefixes",
+      "tail::kani_proofs::bounded_vec_mutators_preserve_capacity",
+      "tail::kani_proofs::bounded_string_decode_never_exceeds_capacity"
+    ],
+    "spl": 74,
+    "nativeTargeted": 18,
+    "nativeHarnesses": [
+      "raw_input::kani_proofs::trap_slot_zero_marker_0xfe_max_forward_reference",
+      "raw_input::kani_proofs::trap_slot_zero_marker_0x01_forward_reference",
+      "raw_input::kani_proofs::trap_slot_zero_marker_0x00_self_reference",
+      "raw_input::kani_proofs::trap_fires_on_any_duplicate_marker_at_slot_zero",
+      "raw_input::kani_proofs::trap_fires_in_scan_frame_dl_nonzero",
+      "raw_input::kani_proofs::trap_fires_in_scan_frame_dl0",
+      "raw_input::kani_proofs::trap_fires_in_fast_walk_dl_nonzero",
+      "raw_input::kani_proofs::trap_fires_in_fast_walk_dl0",
+      "raw_input::kani_proofs::trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero",
+      "raw_input::kani_proofs::trap_fires_on_malformed_marker_in_materialize_range_dl0",
+      "raw_input::kani_proofs::trap_frame_layout_is_exact_slot_zero",
+      "raw_input::kani_proofs::trap_frame_layout_is_exact_dl_nonzero",
+      "raw_input::kani_proofs::trap_frame_layout_is_exact_dl0",
+      "raw_input::kani_proofs::account_pair_rejects_bad_second_marker",
+      "raw_input::kani_proofs::account_pair_keeps_canonical_pointers",
+      "raw_input::kani_proofs::stride_lemma_matches_checked_align_offset_formula",
+      "raw_input::kani_proofs::differential_two_accounts_symbolic_markers::first_8::canonical_1::ix_8",
+      "raw_input::kani_proofs::differential_two_accounts_symbolic_markers::first_0::duplicate::ix_1"
+    ]
+  },
+  "fuzzExecutions": {
+    "fuzz_account_view_load": 1439546,
+    "fuzz_decode_header": 9705892,
+    "fuzz_decode_segments": 16777219,
+    "fuzz_instruction_frame": 17459595,
+    "fuzz_pod_overlay": 28431072
+  },
+  "unsafeInventory": {
+    "publicPackages": 29,
+    "files": 402,
+    "sites": 1095,
+    "hashesChanged": 0
+  },
+  "cycleFilesSha256NormalizedLf": {
+    "bench/framework-comparison/programs/counter/hopper-quoted/src/lib.rs": "4c6e74af49915de88738d3f4c7754aea006b6bd8cb0f55735e37f3d17f03120f",
+    "bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs": "cadd798552b5aaeb64ffc96542c0ea63e5a7130c1b902b77258320d12caafc1a",
+    "bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs": "3976d94fc1f241e803366c476bf44e6d769ab33ed4c5a39c5f3bc6606dc29498",
+    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs": "94bc598ec0ad2b83e74e0593009f35fe76de4b529837f6ed4874b757c3042bc1",
+    "bench/framework-comparison/programs/vault/hopper/src/lib.rs": "1701740fad2a89dcd62c906fe1b78926be6c12da7aab14697a53416095fdba1e",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "f6823987ebe75807cd995715d6b5862bbf0151c4606c80c63073802482b63d91",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs": "6c8822cf8448e585ae985e079e32cedec8ebd9502973d0b4b67e1a1679b887e5",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "217a95ec76b7ea8098b1851a5ee53d43c3a45d854c6a43b4ee7572b49c6333f3",
+    "crates/hopper-core/src/manifest.rs": "859132c07f02b60866cbe199f42fd867c9006f63e9a543555d7f99370dcfda49",
+    "crates/hopper-macros-proc/src/state.rs": "f02cd7b5158a84faf19f498b136bf65b997e59874812cdf41832724b3d7cf69c",
+    "crates/hopper-runtime/src/layout.rs": "89479c0a96a956b6dfb6558b2fb6b98939929132c247a9467409e5902344f9f1",
+    "crates/hopper-schema/src/c_client.rs": "1267a9bd602cdcaea53b2ca511b2e3d4036acea6d9abd66796a099ce83fdacce",
+    "crates/hopper-schema/src/clientgen.rs": "51a65e1af532c125f2aa3b559eac69a86cf65ec48f31998f3f048ca689d47892",
+    "crates/hopper-schema/src/go_client.rs": "cfb40fe8ebdf4c0a89c8fa056915183d495ae4117f364ae6d75a3ea19e31edb2",
+    "crates/hopper-schema/src/lib.rs": "ccdb3bf742d4996ac13e880fe5e15158d35c0d32615921d3139e688855e64e4f",
+    "crates/hopper-schema/src/python_client.rs": "e52c4fc85b283198678294048a443498e92b1314b884fc70b90c0adae6c5cc76",
+    "crates/hopper-schema/src/rust_client.rs": "2e85c72cd97ef7fba696edd29ee60b2430ee31be27899c9a74cdeeacaa23b814",
+    "fuzz/fuzz_targets/fuzz_decode_header.rs": "6bff5dabda111672db0b258939f1de6649080fb90aa4a2fd0e4aaf627c1798d9",
+    "scripts/bench-framework-comparison.py": "9fdca8cf224082d7d8a5c9c9ba9226beae809c390a356f0a66f4e9e3cf48dd1c",
+    "scripts/test-framework-comparison.py": "84a4afb0558afde498150a83408bfa5a8977d761307ef0796f1290dbd7e01173",
+    "scripts/test-framework-fixtures-devnet.py": "28c84f2ddae8826ce8342cdd6d721f5ab6392054052ad756ccb767f91ed0deff",
+    "scripts/test-vault-treasury-devnet.py": "09d98881b6d1d493e0cc2ffc573c3f51c80eb50e8b3e040190e42877bfe7593d",
+    "tests/fixed_header.rs": "66d0e496814c4c05973a3e1374a2c5f787ec0a6d493ee9e40d8ab66f2ec8f7a0",
+    "tools/hopper-cli/src/main.rs": "dd8d42b3ac90b6e3b362e0216e32cbe29e06917365cadd17a21aafe4da53c9a8"
+  }
+}

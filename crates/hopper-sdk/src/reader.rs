@@ -12,9 +12,7 @@
 
 use hopper_schema::{FieldDescriptor, LayoutManifest};
 
-use crate::fingerprint::{
-    check_against_layout, FingerprintCheck, FingerprintError, LAYOUT_ID_OFFSET,
-};
+use crate::fingerprint::{check_against_layout, FingerprintCheck, FingerprintError};
 
 /// Errors produced by the segment-aware reader.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,10 +108,7 @@ impl<'a> SegmentReader<'a> {
         None
     }
 
-    /// Absolute byte offset of a named field (accounts for the
-    /// 12-byte Hopper header by using `offset` as field-start; since the
-    /// manifest's `FieldDescriptor.offset` is already absolute under the
-    /// framework's convention, this is a pass-through).
+    /// Absolute byte offset from the start of the account.
     pub fn offset_of(&self, name: &str) -> Option<usize> {
         self.field(name).map(|f| f.offset as usize)
     }
@@ -177,7 +172,8 @@ impl<'a> SegmentReader<'a> {
     /// Read the layout_id from the attached buffer.
     pub fn layout_id(&self) -> [u8; 8] {
         let mut id = [0u8; 8];
-        id.copy_from_slice(&self.bytes[LAYOUT_ID_OFFSET..LAYOUT_ID_OFFSET + 8]);
+        let start = self.layout.layout_id_offset();
+        id.copy_from_slice(&self.bytes[start..start + 8]);
         id
     }
 
@@ -222,6 +218,7 @@ fn bytes_eq(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fingerprint::LAYOUT_ID_OFFSET;
     use hopper_schema::FieldIntent;
 
     const LAYOUT_ID: [u8; 8] = [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x22];

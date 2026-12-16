@@ -2396,11 +2396,11 @@ fn write_ts_accounts(
     writeln!(f, " *")?;
     writeln!(
         f,
-        " * Reads the 8-byte LAYOUT_ID fingerprint from the 16-byte Hopper header"
+        " * Reads the eight-byte LAYOUT_ID at the offset for this layout"
     )?;
     writeln!(
         f,
-        " * (bytes 4..12) and compares it against `expectedHex` (16 lowercase hex chars)."
+        " * and compares it with `expectedHex` (16 lowercase hex chars)."
     )?;
     writeln!(
         f,
@@ -2419,17 +2419,44 @@ fn write_ts_accounts(
         f,
         "export function assertLayoutId(data: Uint8Array, expectedHex: string): void {{"
     )?;
-    writeln!(f, "  if (data.length < HEADER_SIZE) {{")?;
-    writeln!(
-        f,
-        "    throw new Error(`Hopper account too short: ${{data.length}} < ${{HEADER_SIZE}}`);"
-    )?;
-    writeln!(f, "  }}")?;
+    let has_short = prog.layouts.iter().any(|m| m.has_short_header());
+    if has_short {
+        writeln!(f, "  let minimum = HEADER_SIZE;")?;
+        writeln!(f, "  switch (expectedHex.toLowerCase()) {{")?;
+        for layout in prog.layouts.iter().filter(|m| m.has_short_header()) {
+            write!(f, "    case '")?;
+            for byte in layout.layout_id {
+                write!(f, "{byte:02x}")?;
+            }
+            writeln!(f, "': minimum = {}; break;", layout.header_len())?;
+        }
+        writeln!(f, "  }}")?;
+        writeln!(
+            f,
+            "  const idOffset = minimum <= 12 ? minimum - 8 : LAYOUT_ID_OFFSET;"
+        )?;
+        writeln!(
+            f,
+            "  if (data.length < minimum) throw new Error('Hopper account too short');"
+        )?;
+    } else {
+        writeln!(f, "  if (data.length < HEADER_SIZE) {{")?;
+        writeln!(
+            f,
+            "    throw new Error(`Hopper account too short: ${{data.length}} < ${{HEADER_SIZE}}`);"
+        )?;
+        writeln!(f, "  }}")?;
+    }
     writeln!(f, "  let actualHex = \"\";")?;
     writeln!(f, "  for (let i = 0; i < LAYOUT_ID_LENGTH; i++) {{")?;
+    let id_offset = if has_short {
+        "idOffset"
+    } else {
+        "LAYOUT_ID_OFFSET"
+    };
     writeln!(
         f,
-        "    actualHex += data[LAYOUT_ID_OFFSET + i].toString(16).padStart(2, \"0\");"
+        "    actualHex += data[{id_offset} + i].toString(16).padStart(2, \"0\");"
     )?;
     writeln!(f, "  }}")?;
     writeln!(f, "  if (actualHex !== expectedHex.toLowerCase()) {{")?;
@@ -2564,11 +2591,22 @@ fn write_ts_accounts(
             write!(f, "  assertLayoutId(data, ")?;
             f.write_str(&n.upper("", "_LAYOUT_ID"))?;
             writeln!(f, ");")?;
-            writeln!(
+            if layout.has_tag9() {
+                writeln!(f, "  if ((data[0] & 0x{:02x}) !== {}) throw new Error(\"Hopper packed tag mismatch\");",layout.tag9_mask(),layout.initial_tag() & layout.tag9_mask())?;
+            } else {
+                let version = if layout.has_packed_epoch() {
+                    // Epoch zero and one differ only in bit 6. Keep bit 7
+                    // in the comparison to reject epochs two and three.
+                    "(data[1] & 0xbf)"
+                } else {
+                    "data[1]"
+                };
+                writeln!(
                 f,
-                "  if (data[0] !== {} || data[1] !== {}) throw new Error(\"Hopper discriminator or version mismatch\");",
+                "  if (data[0] !== {} || {version} !== {}) throw new Error(\"Hopper discriminator or version mismatch\");",
                 layout.disc, layout.version
             )?;
+            }
         }
         writeln!(f, "}}")?;
         writeln!(f)?;
@@ -3706,11 +3744,52 @@ impl<'a> fmt::Display for TsTypes<'a> {
         writeln!(f, "const LAYOUT_ID_OFFSET = 4;")?;
         writeln!(f, "const LAYOUT_ID_LENGTH = 8;")?;
         writeln!(f)?;
-        writeln!(f, "/** Decode the Hopper 16-byte account header. */")?;
+        writeln!(
+            f,
+            "/** Decode an account header using the declared layout IDs. */"
+        )?;
         writeln!(
             f,
             "export function decodeHeader(data: Uint8Array): HopperHeader {{"
         )?;
+        for layout in prog.layouts.iter().filter(|m| m.has_short_header()) {
+            let disc = if layout.has_tag9() && !layout.has_seeded_tag9() {
+                "(data[0] & 7)"
+            } else {
+                "data[0]"
+            };
+            let version = if layout.has_seeded_tag9() {
+                "1"
+            } else if layout.has_tag9() {
+                "((data[0] >>> 3) & 7)"
+            } else if layout.has_packed_epoch() {
+                "(data[1] & 63)"
+            } else {
+                "data[1]"
+            };
+            write!(
+                f,
+                "  if (data.length >= {} && {disc} === {} && {version} === {}",
+                layout.header_len(),
+                layout.disc,
+                layout.version
+            )?;
+            for (i, byte) in layout.layout_id.iter().enumerate() {
+                write!(f, " && data[{}] === {byte}", i + layout.layout_id_offset())?;
+            }
+            writeln!(f, ") {{")?;
+            let epoch = if layout.has_tag9() {
+                "data[0] >>> 6"
+            } else if layout.has_packed_epoch() {
+                "data[1] >>> 6"
+            } else if layout.has_epoch8() {
+                "data[2]"
+            } else {
+                "data[2] | (data[3] << 8)"
+            };
+            writeln!(f, "    return {{ disc: {disc}, version: {version}, flags: 0, layoutId: data.slice({}, {}), schemaEpoch: {epoch} }};",layout.layout_id_offset(),layout.header_prefix_len())?;
+            writeln!(f, "  }}")?;
+        }
         writeln!(f, "  if (data.length < HEADER_SIZE) {{")?;
         writeln!(
             f,
@@ -4840,11 +4919,11 @@ impl fmt::Display for KtAccountsNamed<'_> {
         writeln!(f, " *")?;
         writeln!(
             f,
-            " * Reads the 8-byte LAYOUT_ID fingerprint from the 16-byte Hopper header"
+            " * Reads the eight-byte LAYOUT_ID at the offset for this layout"
         )?;
         writeln!(
             f,
-            " * (bytes 4..12) and compares it against `expectedHex` (16 lowercase hex chars)."
+            " * and compares it with `expectedHex` (16 lowercase hex chars)."
         )?;
         writeln!(
             f,
@@ -4856,14 +4935,41 @@ impl fmt::Display for KtAccountsNamed<'_> {
             f,
             "fun assertLayoutId(data: ByteArray, expectedHex: String) {{"
         )?;
-        writeln!(f, "    if (data.size < HEADER_SIZE) {{")?;
-        writeln!(f, "        throw RuntimeException(\"Hopper account too short: ${{data.size}} < $HEADER_SIZE\")")?;
-        writeln!(f, "    }}")?;
+        let has_short = prog.layouts.iter().any(|m| m.has_short_header());
+        if has_short {
+            writeln!(f, "    val minimum = when (expectedHex.lowercase()) {{")?;
+            for layout in prog.layouts.iter().filter(|m| m.has_short_header()) {
+                write!(f, "        \"")?;
+                for byte in layout.layout_id {
+                    write!(f, "{byte:02x}")?;
+                }
+                writeln!(f, "\" -> {}", layout.header_len())?;
+            }
+            writeln!(f, "        else -> HEADER_SIZE")?;
+            writeln!(f, "    }}")?;
+            writeln!(
+                f,
+                "    val idOffset = if (minimum <= 12) minimum - 8 else LAYOUT_ID_OFFSET"
+            )?;
+            writeln!(
+                f,
+                "    require(data.size >= minimum) {{ \"Hopper account too short\" }}"
+            )?;
+        } else {
+            writeln!(f, "    if (data.size < HEADER_SIZE) {{")?;
+            writeln!(f, "        throw RuntimeException(\"Hopper account too short: ${{data.size}} < $HEADER_SIZE\")")?;
+            writeln!(f, "    }}")?;
+        }
         writeln!(f, "    val sb = StringBuilder(LAYOUT_ID_LENGTH * 2)")?;
         writeln!(f, "    for (i in 0 until LAYOUT_ID_LENGTH) {{")?;
+        let id_offset = if has_short {
+            "idOffset"
+        } else {
+            "LAYOUT_ID_OFFSET"
+        };
         writeln!(
             f,
-            "        val byte = data[LAYOUT_ID_OFFSET + i].toInt() and 0xFF"
+            "        val byte = data[{id_offset} + i].toInt() and 0xFF"
         )?;
         writeln!(f, "        sb.append(String.format(\"%02x\", byte))")?;
         writeln!(f, "    }}")?;
@@ -5002,6 +5108,14 @@ impl fmt::Display for KtAccountsNamed<'_> {
                 )?;
             } else {
                 writeln!(f, "    assertLayoutId(data, {})", n.upper("", "_LAYOUT_ID"))?;
+                if layout.has_tag9() {
+                    writeln!(
+                        f,
+                        "    require((data[0].toInt() and {}) == {})",
+                        layout.tag9_mask(),
+                        layout.initial_tag() & layout.tag9_mask()
+                    )?;
+                }
             }
             writeln!(f, "}}")?;
             writeln!(f)?;
@@ -5989,8 +6103,54 @@ impl<'a> fmt::Display for KtTypes<'a> {
         writeln!(f, "private const val TYPES_LAYOUT_ID_OFFSET: Int = 4")?;
         writeln!(f, "private const val TYPES_LAYOUT_ID_LENGTH: Int = 8")?;
         writeln!(f)?;
-        writeln!(f, "/** Decode the Hopper 16-byte account header. */")?;
+        writeln!(
+            f,
+            "/** Decode an account header using the declared layout IDs. */"
+        )?;
         writeln!(f, "fun decodeHeader(data: ByteArray): HopperHeader {{")?;
+        for layout in prog.layouts.iter().filter(|m| m.has_short_header()) {
+            let disc = if layout.has_tag9() && !layout.has_seeded_tag9() {
+                "(data[0].toInt() and 7)"
+            } else {
+                "data[0].toInt()"
+            };
+            let version = if layout.has_seeded_tag9() {
+                "1"
+            } else if layout.has_tag9() {
+                "((data[0].toInt() ushr 3) and 7)"
+            } else if layout.has_packed_epoch() {
+                "(data[1].toInt() and 63)"
+            } else {
+                "data[1].toInt()"
+            };
+            write!(
+                f,
+                "    if (data.size >= {} && {disc} == {} && {version} == {}",
+                layout.header_len(),
+                layout.disc as i8,
+                layout.version as i8
+            )?;
+            for (i, byte) in layout.layout_id.iter().enumerate() {
+                write!(
+                    f,
+                    " && data[{}].toInt() == {}",
+                    i + layout.layout_id_offset(),
+                    *byte as i8
+                )?;
+            }
+            writeln!(f, ") {{")?;
+            if layout.has_tag9() {
+                writeln!(f, "        val epoch = data[0].toUByte().toUInt() shr 6")?;
+            } else if layout.has_packed_epoch() {
+                writeln!(f, "        val epoch = data[1].toUByte().toUInt() shr 6")?;
+            } else if layout.has_epoch8() {
+                writeln!(f, "        val epoch = data[2].toUByte().toUInt()")?;
+            } else {
+                writeln!(f, "        val epoch = ByteBuffer.wrap(data, 2, 2).order(ByteOrder.LITTLE_ENDIAN).short.toUShort().toUInt()")?;
+            }
+            writeln!(f, "        return HopperHeader({disc}.toUByte(), {version}.toUByte(), 0u.toUShort(), data.copyOfRange({}, {}), epoch)",layout.layout_id_offset(),layout.header_prefix_len())?;
+            writeln!(f, "    }}")?;
+        }
         writeln!(
             f,
             "    require(data.size >= TYPES_HEADER_SIZE) {{ \"Data too small for header\" }}"
@@ -6460,6 +6620,164 @@ mod tests {
         let output = TsEvents(&m).to_string();
         assert!(output.contains("export function decodeHopperTouchMap"));
         assert!(output.contains("// No events defined for this program."));
+    }
+
+    #[test]
+    fn short_headers_in_mixed_clients_use_their_own_epoch_offset() {
+        const SHORT: LayoutManifest = LayoutManifest {
+            name: "Short",
+            disc: 93,
+            version: 1,
+            layout_id: [0xf3; 8],
+            total_size: 13,
+            has_dynamic_tail: false,
+            field_count: 1,
+            fields: &[FieldDescriptor {
+                name: "value",
+                canonical_type: "u8",
+                size: 1,
+                offset: 12,
+                intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
+            }],
+        };
+        let mut m = test_manifest();
+        const WIDE: LayoutManifest = LayoutManifest {
+            name: "Wide",
+            disc: 1,
+            layout_id: [0x44; 8],
+            total_size: 17,
+            fields: &[FieldDescriptor {
+                name: "value",
+                canonical_type: "u8",
+                size: 1,
+                offset: 16,
+                intent: FieldIntent::Custom,
+                kind: crate::ArgKind::Undeclared,
+            }],
+            ..SHORT
+        };
+        const ONE_BYTE_EPOCH: LayoutManifest = LayoutManifest {
+            name: "Flag",
+            layout_id: [0xa1; 8],
+            total_size: 12,
+            fields: &[FieldDescriptor {
+                offset: 11,
+                ..SHORT.fields[0]
+            }],
+            ..SHORT
+        };
+        const PACKED: LayoutManifest = LayoutManifest {
+            name: "Packed",
+            layout_id: [0x77; 8],
+            total_size: 11,
+            fields: &[FieldDescriptor {
+                offset: 10,
+                ..SHORT.fields[0]
+            }],
+            ..SHORT
+        };
+        const TAGGED: LayoutManifest = LayoutManifest {
+            name: "Tagged",
+            disc: 1,
+            version: 1,
+            layout_id: [0x78; 8],
+            total_size: 10,
+            fields: &[FieldDescriptor {
+                offset: 9,
+                ..SHORT.fields[0]
+            }],
+            ..SHORT
+        };
+        const SEEDED: LayoutManifest = LayoutManifest {
+            name: "Seeded",
+            disc: crate::SEEDED_DISC,
+            layout_id: [0x79; 8],
+            ..TAGGED
+        };
+        m.layouts = &[SHORT, WIDE, ONE_BYTE_EPOCH, PACKED, TAGGED, SEEDED];
+        assert!(TsAccounts(&m)
+            .to_string()
+            .contains("(data[0] & 0xff) !== 93"));
+        assert!(KtAccounts(&m).to_string().contains("and 255) == 93"));
+        assert!(crate::go_client::GoClientGen(&m)
+            .to_string()
+            .contains("data[0]&0xff != 93"));
+        assert!(crate::rust_client::RsClientGen(&m)
+            .to_string()
+            .contains("data[0] & 0xff != 93"));
+        assert!(crate::c_client::CClientGen(&m)
+            .to_string()
+            .contains("data[0] & 0xffu) != 93u"));
+        assert!(crate::python_client::PyAccounts(&m)
+            .to_string()
+            .contains("buf[0] & 0xff) != 93"));
+        let mut bytes = [0; 16];
+        bytes[..9].copy_from_slice(&SEEDED.header_prefix()[..9]);
+        assert_eq!(m.identify_from_data(&bytes).unwrap().name, "Seeded");
+        let mut one = test_manifest();
+        one.layouts = &[SEEDED];
+        bytes[1] ^= 1;
+        assert!(one.identify_from_data(&bytes).is_none());
+        assert!(TsAccounts(&m)
+            .to_string()
+            .contains("(data[0] & 0xbf) !== 9"));
+        assert!(TsTypes(&m).to_string().contains("data.slice(1, 9)"));
+        assert!(KtTypes(&m).to_string().contains("data.copyOfRange(1, 9)"));
+        assert!(crate::go_client::GoClientGen(&m)
+            .to_string()
+            .contains("data[1:9]"));
+        assert!(crate::rust_client::RsClientGen(&m)
+            .to_string()
+            .contains("&data[1..9]"));
+        assert!(crate::c_client::CClientGen(&m)
+            .to_string()
+            .contains("memcmp(data + 1u"));
+        assert!(crate::python_client::PyAccounts(&m)
+            .to_string()
+            .contains("buf[1:9]"));
+        let go = crate::go_client::GoClientGen(&m).to_string();
+        assert!(go.contains("data[3:11]"));
+        assert!(go.contains("data[4:12]"));
+        let rust = crate::rust_client::RsClientGen(&m).to_string();
+        assert!(rust.contains("&data[3..11]"));
+        assert!(rust.contains("&data[4..12]"));
+        let c = crate::c_client::CClientGen(&m).to_string();
+        assert!(c.contains("data_len < 11u"));
+        assert!(c.contains("data_len < 12u"));
+        assert!(c.contains("memcmp(data + 3u"));
+        assert!(crate::python_client::PyAccounts(&m)
+            .to_string()
+            .contains("buf[3:11]"));
+        let ts = TsTypes(&m).to_string();
+        let kt = KtTypes(&m).to_string();
+        assert!(go.contains("data[2:10]"));
+        assert!(rust.contains("&data[2..10]"));
+        assert!(c.contains("memcmp(data + 2u"));
+        assert!(crate::python_client::PyAccounts(&m)
+            .to_string()
+            .contains("buf[2:10]"));
+        assert!(ts.contains("data.slice(2, 10)"));
+        assert!(ts.contains("version: (data[1] & 63)"));
+        assert!(ts.contains("schemaEpoch: data[1] >>> 6"));
+        assert!(kt.contains("data.copyOfRange(2, 10)"));
+        assert!(kt.contains("(data[1].toInt() and 63).toUByte()"));
+        assert!(kt.contains("toUInt() shr 6"));
+        assert!(ts.contains("data.slice(3, 11)"));
+        assert!(kt.contains("data.copyOfRange(3, 11)"));
+        assert!(ts.contains("data[11] === 243"));
+        assert!(ts.contains("schemaEpoch: data[2] | (data[3] << 8)"));
+        assert!(ts.contains("schemaEpoch: view.getUint32(12, true)"));
+        assert!(kt.contains("data[11].toInt() == -13"));
+        assert!(kt.contains("data, 2, 2"));
+        assert!(kt.contains("data, 12, 4"));
+        let accounts = TsAccounts(&m).to_string();
+        assert!(accounts.contains("'f3f3f3f3f3f3f3f3'"));
+        assert!(accounts.contains("data[0] !== 93 || (data[1] & 0xbf) !== 1"));
+        assert!(accounts.contains("data[0] !== 93 || data[1] !== 1"));
+        assert!(KtAccounts(&m)
+            .to_string()
+            .contains("\"f3f3f3f3f3f3f3f3\" -> 12"));
     }
 
     #[test]

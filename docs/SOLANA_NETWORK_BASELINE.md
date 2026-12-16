@@ -1,5 +1,12 @@
 # Solana compatibility baseline
 
+## December 14, 2026
+
+The local baseline is Agave 4.5.0 with Mollusk 0.18.1. The [network
+readings](../audit/network-2026-12-14/README.md) cover finalized feature
+accounts and rent on all three clusters. The [comparison](../audit/agave-4.5-2026-12-14/README.md)
+runs the same sBPF v3 binaries in-process. Its CU figures are local measurements.
+
 ## December 14 network update
 
 On December 14, 2026 mainnet-beta, devnet and testnet all ran Agave 4.5.0. All three refuse a new sBPF v0, v1 or v2 program, at deployment and at upgrade. Rent is 2,575 lamports per byte on each, so an empty account needs 329,600 lamports. The SHA-512 syscall is active on all three. [Network compatibility](SOLANA_NETWORK.md) has the activation slots and what changed in the Agave 4.5.0 tools. The sections below are dated and keep the figures they were written with.

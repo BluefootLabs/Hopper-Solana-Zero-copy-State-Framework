@@ -1,0 +1,1360 @@
+--- a/scripts/bench-framework-comparison.py
++++ b/scripts/bench-framework-comparison.py
+@@ -48,9 +48,9 @@
+ 
+ # `[disc:u8][bump:u8][count:u64 LE]`, the layout pina calls BUMP_THEN_COUNT.
+ BUMP_THEN_COUNT = {"size": 10, "discriminator": "01", "bump_offset": 1, "count_offset": 2}
+-# Hopper's fixed account: 10-byte header (discriminator at byte
++# Hopper's fixed account: 9-byte header (packed tag at byte
+ # 0) then the same `[bump][count]` body.
+-HOPPER_HEADERED = {"size": 19, "discriminator": "01", "bump_offset": 10, "count_offset": 11}
++HOPPER_HEADERED = {"size": 18, "discriminator": "49", "bump_offset": 9, "count_offset": 10}
+ # The headered account of a layout that declares its seeds: header, count,
+ # then the stored seeds (the authority the address derives from) and the
+ # bump. Its first byte is the discriminator reserved for such layouts.
+@@ -308,7 +308,7 @@
+ 
+ 
+ RESULTS_JSON = "bench/framework-comparison/results/results.json"
+-BASELINE = REPO / "audit/counter-layout-2026-12-15"
++BASELINE = REPO / "audit/tag9-2026-12-15"
+ 
+ 
+ def v3_counter_table(results: dict) -> str:
+@@ -337,7 +337,7 @@
+         f"Rent uses {results['lamports_per_byte']:,} lamports per byte including 128 bytes of overhead.",
+         "", hello_table(results), "", v3_counter_table(results), "",
+         "The Pinocchio reference logs hello without checking an instruction tag. The Hopper macro checks it.",
+-        "The 32-byte authority adds 32 bytes. Quoted rent adds eight instruction bytes and still checks the balance.",
++        "Stored seeds add a 32-byte authority and one header byte. Quoted rent adds eight instruction bytes and still checks the balance.",
+         "Account walk reads consecutive account records instead of the runtime pointer table.", "",
+     ])
+ 
+--- a/tests/fixed_header.rs
++++ b/tests/fixed_header.rs
+@@ -50,6 +50,114 @@
+ #[account(fixed_header, seeds = [b"vault", owner: Address], any_bump)]
+ pub struct Vault {
+     pub balance: u64,
++}
++
++#[account(tag9, discriminator = 1)]
++pub struct Tagged {
++    #[bump]
++    pub bump: u8,
++    pub total: u64,
++}
++
++#[account(tag9, discriminator = 7, version = 7)]
++pub struct HighTag {
++    pub value: u8,
++}
++
++#[account(fixed_header, discriminator = 73)]
++pub struct Literal {
++    pub value: u8,
++}
++
++#[test]
++fn tagged_identity_and_body_are_independent() {
++    let m = Tagged::LAYOUT_MANIFEST;
++    assert_eq!((Tagged::LEN, Tagged::INIT_SPACE), (18, 18));
++    assert_eq!(Tagged::DESCRIPTOR.body_offset, 9);
++    assert_eq!(<Tagged as SchemaExport>::descriptor().min_size, 18);
++    assert_eq!(<Tagged as StoredBump>::BUMP_ABS_OFFSET, 9);
++    assert_eq!(Tagged::TOTAL_ABS_OFFSET, 10);
++    assert_eq!(
++        (m.header_len(), m.layout_id_offset(), m.initial_tag()),
++        (9, 1, 0x49)
++    );
++    assert!(!layouts_never_alias::<Tagged, Literal>());
++    assert!(layouts_never_alias::<Tagged, HighTag>());
++    assert!(!is_backward_readable(&m, &Ledger::LAYOUT_MANIFEST));
++    let mut data = [0xab; Tagged::LEN];
++    let owner = [3; 32];
++    let expected = Tagged::DESCRIPTOR.expect_owned_by(owner);
++    for len in 0..9 {
++        assert_eq!(
++            Tagged::write_init_header(&mut data[..len]),
++            Err(ProgramError::AccountDataTooSmall)
++        );
++        assert_eq!(data, [0xab; Tagged::LEN]);
++    }
++    Tagged::write_init_header(&mut data).unwrap();
++    assert_eq!(&data[..9], &m.header_prefix()[..9]);
++    assert_eq!(&data[1..9], &Tagged::LAYOUT_ID);
++    assert_eq!(&data[9..], &[0xab; 9]);
++    assert!(!expected
++        .check_decodable(&[0; 32], &data, expected.fingerprint)
++        .is_ok());
++    for len in 0..Tagged::LEN {
++        assert_eq!(
++            Tagged::validate_header(&data[..len]),
++            Err(ProgramError::AccountDataTooSmall)
++        );
++        if let Some(info) = LayoutInfo::from_data(&data[..len]) {
++            assert!(!info.matches::<Tagged>());
++        }
++    }
++    for tag in 0..=u8::MAX {
++        data[0] = tag;
++        let valid = matches!(tag, 9 | 73);
++        assert_eq!(Tagged::validate_header(&data).is_ok(), valid);
++        assert_eq!(
++            LayoutInfo::from_data(&data).unwrap().matches::<Tagged>(),
++            valid
++        );
++        assert_eq!(
++            expected
++                .check_decodable(&owner, &data, expected.fingerprint)
++                .is_ok(),
++            valid
++        );
++        assert_eq!(
++            read_layout_epoch::<Tagged>(&data),
++            Some(u32::from(tag >> 6))
++        );
++        assert_eq!(decode_layout_header(&data, &m).is_some(), tag & 63 == 9);
++        if valid {
++            assert_eq!(
++                identify_account(&data, &[Literal::LAYOUT_MANIFEST, m])
++                    .unwrap()
++                    .0,
++                1
++            );
++        }
++    }
++    data[0] = m.initial_tag();
++    for offset in 1..9 {
++        for bit in 0..8 {
++            data[offset] ^= 1 << bit;
++            assert_eq!(
++                Tagged::validate_header(&data),
++                Err(ProgramError::InvalidAccountData)
++            );
++            assert!(!expected
++                .check_decodable(&owner, &data, expected.fingerprint)
++                .is_ok());
++            assert!(identify_account(&data, &[m]).is_none());
++            assert!(!LayoutInfo::from_data(&data).unwrap().matches::<Tagged>());
++            data[offset] ^= 1 << bit;
++        }
++    }
++    let mut small = [0; HighTag::LEN];
++    HighTag::write_init_header(&mut small).unwrap();
++    assert_eq!((HighTag::LEN, small[0]), (10, 127));
++    HighTag::validate_header(&small).unwrap();
+ }
+ 
+ #[test]
+--- a/audit/framework-baseline-2026-12-11/measure.py
++++ b/audit/framework-baseline-2026-12-11/measure.py
+@@ -40,6 +40,8 @@
+             size = 17 if peer == "anchor_v1" else 24
+             discriminator, bump, count = selector("account:CounterState"), 16, 8
+         if peer == "hopper":
++            if hopper_header_bytes == 9:
++                discriminator = "49"
+             size, bump, count = hopper_header_bytes + 9, hopper_header_bytes, hopper_header_bytes + 1
+         args += ["--initialize-data", tag("initialize", 0), "--increment-data", tag("increment", 1),
+                  "--account-size", str(size), "--account-discriminator", discriminator,
+@@ -86,7 +88,7 @@
+     parser.add_argument("grid", type=Path)
+     parser.add_argument("output", type=Path)
+     parser.add_argument("--baseline", type=Path, help="reject increases in CU, ELF size or account cost")
+-    parser.add_argument("--hopper-header-bytes", type=int, choices=(10, 11, 12, 16), default=16)
++    parser.add_argument("--hopper-header-bytes", type=int, choices=(9, 10, 11, 12, 16), default=16)
+     opts = parser.parse_args()
+     rows = []
+     for case in IDS:
+--- a/bench/framework-comparison/verifier/Cargo.toml
++++ b/bench/framework-comparison/verifier/Cargo.toml
+@@ -37,3 +37,4 @@
+ wide-header = []
+ header12 = []
+ header11 = []
++header10 = []
+--- a/bench/framework-comparison/programs/counter/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/counter/hopper/src/lib.rs
+@@ -16,8 +16,8 @@
+ //!   account is one this program created.
+ //! - `StateMut` holds the counter from bind until the handler returns, so
+ //!   `increment` adds to the field in place and the layout is checked once.
+-//! - The account carries Hopper's 10-byte header (discriminator, version,
+-//!   epoch and layout fingerprint), so it is 19 bytes: header, bump, count.
++//! - The account carries Hopper's 9-byte header (discriminator, version,
++//!   epoch and layout fingerprint), so it is 18 bytes: header, bump, count.
+ //!
+ //! Instruction data: `[0, bump]` initializes, `[1]` increments. Both
+ //! handlers log one line, the same observable work the reference programs
+@@ -31,7 +31,7 @@
+ 
+ pub const SEED: &[u8] = b"counter";
+ 
+-#[account(fixed_header, discriminator = 1)]
++#[account(tag9, discriminator = 1)]
+ pub struct Counter {
+     #[bump]
+     pub bump: u8,
+--- a/bench/framework-comparison/verifier/tests/counter_frame.rs
++++ b/bench/framework-comparison/verifier/tests/counter_frame.rs
+@@ -14,11 +14,18 @@
+     12
+ } else if cfg!(feature = "header11") {
+     11
++} else if cfg!(feature = "header10") {
++    10
+ } else {
+-    10
++    9
+ };
+ const COUNT_AT: usize = HEADER + 1;
+-const EPOCH: core::ops::Range<usize> = if HEADER == 16 { 12..16 } else { 2..HEADER - 8 };
++const EPOCH: core::ops::Range<usize> = match HEADER {
++    16 => 12..16,
++    12 => 2..4,
++    11 => 2..3,
++    _ => 0..0,
++};
+ 
+ const PROGRAM: Pubkey = Pubkey::from_str_const("GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS");
+ const PAYER: Pubkey = Pubkey::new_from_array([1; 32]);
+@@ -195,12 +202,18 @@
+         }
+     }
+     let mut legacy = current.to_vec();
+-    if HEADER == 10 {
+-        assert_eq!(legacy[1].1.data[1] >> 6, 1);
++    if HEADER <= 10 {
++        let control = HEADER - 9;
++        assert_eq!(legacy[1].1.data[control] >> 6, 1);
++        if HEADER == 9 {
++            let mut version = current.to_vec();
++            version[1].1.data[0] ^= 8;
++            check("version", &update, &version, false);
++        }
+         let mut invalid = current.to_vec();
+-        invalid[1].1.data[1] |= 0x80;
++        invalid[1].1.data[control] |= 0x80;
+         check("packed epoch", &update, &invalid, false);
+-        legacy[1].1.data[1] &= 0x3f;
++        legacy[1].1.data[control] &= 0x3f;
+     } else {
+         legacy[1].1.data[EPOCH].fill(0);
+     }
+--- a/crates/hopper-core/src/manifest.rs
++++ b/crates/hopper-core/src/manifest.rs
+@@ -64,6 +64,8 @@
+ pub const ENTRY_FLAG_EPOCH8: u32 = 1 << 5;
+ /// Fixed header with the epoch in the high bits of byte one.
+ pub const ENTRY_FLAG_PACKED_EPOCH: u32 = 1 << 6;
++/// A nine-byte header with all control fields in byte zero.
++pub const ENTRY_FLAG_TAG9: u32 = 1 << 7;
+ 
+ // ══════════════════════════════════════════════════════════════════════
+ //  Deterministic FNV-1a-64 hashing (feature-independent)
+@@ -562,7 +564,8 @@
+     | ENTRY_FLAG_DYNAMIC_TAIL
+     | ENTRY_FLAG_EPOCH16
+     | ENTRY_FLAG_EPOCH8
+-    | ENTRY_FLAG_PACKED_EPOCH;
++    | ENTRY_FLAG_PACKED_EPOCH
++    | ENTRY_FLAG_TAG9;
+ 
+ /// Classify the change from `old` to `new` for one account type.
+ ///
+@@ -836,6 +839,14 @@
+         }
+     }
+ 
++    /// Store the discriminator, version and epoch in byte zero.
++    pub const fn with_tag9(mut self) -> Self {
++        self.flags |= ENTRY_FLAG_TAG9;
++        self.body_offset = hopper_runtime::layout::TAG9_HEADER_LEN as u8;
++        self.min_size = self.body_offset as u32 + self.body_size;
++        self
++    }
++
+     /// Store version and epoch in one byte.
+     pub const fn with_packed_epoch(mut self) -> Self {
+         self.flags |= ENTRY_FLAG_PACKED_EPOCH;
+@@ -1639,7 +1650,13 @@
+         if (data.len() as u64) < self.min_size as u64 {
+             return AccountCheck::TooSmall;
+         }
+-        if data.is_empty() || data[0] != self.disc {
++        if data.is_empty()
++            || (if self.flags & ENTRY_FLAG_TAG9 != 0 {
++                data[0] & 7
++            } else {
++                data[0]
++            }) != self.disc
++        {
+             return AccountCheck::WrongDiscriminator;
+         }
+         AccountCheck::Ok
+@@ -1666,6 +1683,25 @@
+                     return AccountCheck::FingerprintMismatch;
+                 }
+                 if self.flags & ENTRY_FLAG_HEADERED != 0 {
++                    if self.flags & ENTRY_FLAG_TAG9 != 0 {
++                        if data.len() < hopper_runtime::layout::TAG9_HEADER_LEN {
++                            return AccountCheck::TooSmall;
++                        }
++                        return if self.version < 8
++                            && hopper_runtime::layout::check_tag9(
++                                data,
++                                self.disc,
++                                self.version as u8,
++                                &self.layout_id,
++                                1,
++                            )
++                            .is_ok()
++                        {
++                            AccountCheck::Ok
++                        } else {
++                            AccountCheck::FingerprintMismatch
++                        };
++                    }
+                     let short = self.flags & ENTRY_FLAG_EPOCH8 != 0;
+                     let packed = self.flags & ENTRY_FLAG_PACKED_EPOCH != 0;
+                     let header_len = if packed {
+--- a/crates/hopper-core/src/accounts/migrating.rs
++++ b/crates/hopper-core/src/accounts/migrating.rs
+@@ -86,7 +86,9 @@
+     /// After this returns successfully, `into_latest()` will succeed.
+     #[inline]
+     pub fn migrate_append(&self, payer: &AccountView<'_>) -> Result<(), ProgramError> {
+-        if From::HEADER10
++        if From::HEADER9
++            || To::HEADER9
++            || From::HEADER10
+             || To::HEADER10
+             || From::HEADER11
+             || To::HEADER11
+@@ -113,7 +115,9 @@
+     /// and shares the same base prefix as the old layout.
+     #[inline]
+     pub fn migration_kind(&self) -> MigrationKind {
+-        if !From::HEADER10
++        if !From::HEADER9
++            && !To::HEADER9
++            && !From::HEADER10
+             && !To::HEADER10
+             && !From::HEADER11
+             && !To::HEADER11
+--- a/crates/hopper-core/src/accounts/segmented.rs
++++ b/crates/hopper-core/src/accounts/segmented.rs
+@@ -86,7 +86,7 @@
+         check::check_owner(account, program_id)?;
+         let data = account.try_borrow()?;
+         // The segment registry starts after a 16-byte header.
+-        if T::HEADER10 || T::HEADER11 || T::HEADER12 {
++        if T::HEADER9 || T::HEADER10 || T::HEADER11 || T::HEADER12 {
+             return Err(ProgramError::InvalidAccountData);
+         }
+         crate::account::check_header(&data, T::DISC, T::VERSION, &T::LAYOUT_ID)?;
+--- a/crates/hopper-core/src/check/modifier.rs
++++ b/crates/hopper-core/src/check/modifier.rs
+@@ -259,6 +259,9 @@
+     /// Proc-macro state structs contain only the body, after their header.
+     const OVERLAY_OFFSET: usize = 0;
+ 
++    /// Fixed nine-byte header with a packed tag.
++    const HEADER9: bool = false;
++
+     /// Fixed 10-byte header with version and epoch in the same byte.
+     const HEADER10: bool = false;
+ 
+@@ -271,7 +274,16 @@
+ 
+ #[inline]
+ pub(crate) fn check_wire_header<T: HopperLayout>(data: &[u8]) -> Result<(), ProgramError> {
+-    if T::HEADER10 {
++    if T::HEADER9 {
++        check::check_size(data, T::LEN_WITH_HEADER)?;
++        hopper_runtime::layout::check_tag9(
++            data,
++            T::DISC,
++            T::VERSION,
++            &T::LAYOUT_ID,
++            hopper_runtime::layout::DEFAULT_SCHEMA_EPOCH,
++        )
++    } else if T::HEADER10 {
+         check::check_size(data, T::LEN_WITH_HEADER)?;
+         hopper_runtime::layout::check_packed_header(
+             data,
+--- a/crates/hopper-macros-proc/src/state.rs
++++ b/crates/hopper-macros-proc/src/state.rs
+@@ -46,6 +46,7 @@
+     epoch16: bool,
+     epoch8: bool,
+     fixed_header: bool,
++    tag9: bool,
+     /// Compact layouts only: opt into a program-managed dynamic tail
+     /// (`[disc][fixed_head][tail]`) with no length prefix, typically overlaid
+     /// with a zero-copy collection (TailVec/TailRing/TailSlab) via the
+@@ -95,7 +96,9 @@
+ 
+ impl StateOptions {
+     fn header_len(&self) -> TokenStream {
+-        if self.fixed_header {
++        if self.tag9 {
++            quote!(::hopper::__runtime::layout::TAG9_HEADER_LEN)
++        } else if self.fixed_header {
+             quote!(::hopper::__runtime::layout::PACKED_HEADER_LEN)
+         } else if self.epoch8 {
+             quote!(::hopper::__runtime::layout::EPOCH8_HEADER_LEN)
+@@ -120,6 +123,7 @@
+             epoch16: false,
+             epoch8: false,
+             fixed_header: false,
++            tag9: false,
+             compact: false,
+             dynamic: false,
+             accessors: false,
+@@ -164,6 +168,20 @@
+ 
+ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
+     let mut options = parse_state_options(attr)?;
++    if options.tag9 {
++        let disc = options.disc.unwrap_or(0);
++        if options.fixed_header
++            || options.epoch8
++            || options.epoch16
++            || options.seeds.is_some()
++            || !(1..=7).contains(&disc)
++            || options.version >= 8
++            || (disc | options.version << 3 | 0x40) == SEEDED_DISC
++        {
++            return Err(syn::Error::new(proc_macro2::Span::call_site(),
++                "tag9 needs an explicit discriminator 1..=7, version 0..=7, no stored seeds and no other header option. Discriminator 5 with version 3 is reserved for stored seeds"));
++        }
++    }
+     if options.fixed_header && (options.epoch8 || options.epoch16) {
+         return Err(syn::Error::new(
+             proc_macro2::Span::call_site(),
+@@ -207,7 +225,7 @@
+             "choose only one of header11 and header12",
+         ));
+     }
+-    if (options.fixed_header || options.epoch8 || options.epoch16)
++    if (options.tag9 || options.fixed_header || options.epoch8 || options.epoch16)
+         && (options.compact
+             || options.dynamic_tail.is_some()
+             || options.raw_tail
+@@ -216,7 +234,9 @@
+     {
+         return Err(syn::Error::new(
+             proc_macro2::Span::call_site(),
+-            if options.fixed_header {
++            if options.tag9 {
++                "tag9 requires a fixed, non-indexed layout at schema_epoch 1"
++            } else if options.fixed_header {
+                 "fixed_header requires a fixed, non-indexed layout at schema_epoch 1"
+             } else if options.epoch8 {
+                 "header11 requires a fixed, non-indexed layout at schema_epoch 1"
+@@ -316,7 +336,9 @@
+         _ => unreachable!("checked above"),
+     };
+ 
+-    if (options.fixed_header || options.epoch8 || options.epoch16) && fields.is_empty() {
++    if (options.tag9 || options.fixed_header || options.epoch8 || options.epoch16)
++        && fields.is_empty()
++    {
+         return Err(syn::Error::new(
+             name.span(),
+             "a short header needs at least one field",
+@@ -545,10 +567,12 @@
+             1u8
+         })
+     };
+-    if options.fixed_header || options.epoch8 || options.epoch16 {
++    if options.tag9 || options.fixed_header || options.epoch8 || options.epoch16 {
+         // Same fields with a different body offset must have distinct identities.
+         let mut hash = Sha256::new();
+-        if options.fixed_header {
++        if options.tag9 {
++            hash.update(b"hopper:tag9:");
++        } else if options.fixed_header {
+             hash.update(b"hopper:packed-epoch:");
+         } else if options.epoch8 {
+             hash.update(b"hopper:epoch8:");
+@@ -571,7 +595,16 @@
+     };
+     // A layout that declares its seeds gets its header from `init` and
+     // nowhere else, so it has no public header writer to call by hand.
+-    let (write_header, wire_contract, descriptor_format) = if options.fixed_header {
++    let (write_header, wire_contract, descriptor_format) = if options.tag9 {
++        (
++            quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
++            quote! {
++               const TAG9: bool = true;
++               const TYPE_OFFSET: usize = #header_len;
++            },
++            quote!(.with_tag9()),
++        )
++    } else if options.fixed_header {
+         (
+             quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
+             quote! {
+@@ -612,6 +645,7 @@
+             TokenStream::new(),
+         )
+     };
++    let header9 = options.tag9;
+     let header10 = options.fixed_header;
+     let header11 = options.epoch8;
+     let header12 = options.epoch16;
+@@ -1189,6 +1223,7 @@
+             const LAYOUT_ID: [u8; 8] = #name::LAYOUT_ID;
+             const LEN_WITH_HEADER: usize = #name::LEN;
+             const OVERLAY_OFFSET: usize = #header_len;
++            const HEADER9: bool = #header9;
+             const HEADER10: bool = #header10;
+             const HEADER11: bool = #header11;
+             const HEADER12: bool = #header12;
+@@ -2943,6 +2978,10 @@
+             options.raw_tail = value.value;
+             return Ok(());
+         }
++        if meta.path.is_ident("tag9") {
++            options.tag9 = true;
++            return Ok(());
++        }
+         if meta.path.is_ident("fixed_header") {
+             options.fixed_header = true;
+             return Ok(());
+@@ -3015,7 +3054,7 @@
+             options.dynamic_tail_schema = Some(value.value());
+             return Ok(());
+         }
+-        Err(meta.error("unsupported hopper_state option; expected `disc = N`, `discriminator = N`, `version = N`, `schema_epoch = N`, `fixed_header`, `header11`, `header12`, `compact`, `dynamic`, `accessors`, `seeds = [..]`, `any_bump`, `dynamic_tail = T`, `raw_tail = true`, or `dynamic_tail_schema = \"...\"`"))
++        Err(meta.error("unsupported hopper_state option; expected `disc = N`, `discriminator = N`, `version = N`, `schema_epoch = N`, `tag9`, `fixed_header`, `header11`, `header12`, `compact`, `dynamic`, `accessors`, `seeds = [..]`, `any_bump`, `dynamic_tail = T`, `raw_tail = true`, or `dynamic_tail_schema = \"...\"`"))
+     });
+ 
+     parser.parse2(attr)?;
+@@ -4177,6 +4216,26 @@
+     }
+ 
+     #[test]
++    fn packed_tags_cannot_truncate_or_claim_the_stored_seed_tag() {
++        for options in [
++            quote! { tag9 },
++            quote! { tag9, discriminator = 0 },
++            quote! { tag9, discriminator = 8 },
++            quote! { tag9, discriminator=1,version=8 },
++            quote! { tag9, discriminator=5, version=3 },
++            quote! { tag9, discriminator=1, seeds=[SEED, authority: Address] },
++            quote! { tag9, discriminator=1, fixed_header },
++            quote! { tag9, discriminator=1, header11 },
++            quote! { tag9, discriminator=1, compact },
++            quote! { tag9, discriminator=1, schema_epoch=2 },
++            quote! { tag9, discriminator=1, raw_tail=true },
++        ] {
++            let error = refused(options, counter());
++            assert!(error.contains("tag9"), "{error}");
++        }
++    }
++
++    #[test]
+     fn short_headers_require_fixed_layouts_at_the_initial_epoch() {
+         for options in [
+             quote! { header12, compact },
+--- a/crates/hopper-runtime/src/layout.rs
++++ b/crates/hopper-runtime/src/layout.rs
+@@ -231,7 +231,9 @@
+ #[doc(hidden)]
+ #[inline(always)]
+ pub fn write_created_header<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
+-    if T::PACKED_EPOCH {
++    if T::TAG9 {
++        write_tag9::<T>(data)
++    } else if T::PACKED_EPOCH {
+         write_packed::<T>(data)
+     } else if T::EPOCH8 {
+         write_epoch8::<T>(data)
+@@ -396,7 +398,9 @@
+             T::DISC,
+             T::VERSION,
+             T::LAYOUT_ID,
+-            if T::PACKED_EPOCH {
++            if T::TAG9 {
++                1
++            } else if T::PACKED_EPOCH {
+                 2
+             } else if T::EPOCH8 {
+                 3
+@@ -412,6 +416,10 @@
+ /// Whether two header identities differ, so no account passes both checks.
+ #[doc(hidden)]
+ pub const fn identities_differ(left: &AliasIdentity, right: &AliasIdentity) -> bool {
++    // A packed tag can equal the literal discriminator of another format.
++    if (left.3 == 1) != (right.3 == 1) {
++        return false;
++    }
+     if left.0 != right.0 {
+         return true;
+     }
+@@ -821,6 +829,14 @@
+     /// Whether this account matches the given layout contract.
+     #[inline(always)]
+     pub fn matches<T: LayoutContract>(&self) -> bool {
++        if T::TAG9 {
++            let [a, b] = self.flags.to_le_bytes();
++            let [c, d, e, f, g, ..] = self.layout_id;
++            let prefix = [self.disc, self.version, a, b, c, d, e, f, g];
++            return self.data_len >= T::required_len()
++                && check_tag9(&prefix, T::DISC, T::VERSION, &T::LAYOUT_ID, T::SCHEMA_EPOCH)
++                    .is_ok();
++        }
+         // The untyped snapshot stores bytes 2..4 in flags.
+         let (epoch, id) = if T::PACKED_EPOCH {
+             let mut id = [0; 8];
+@@ -974,6 +990,9 @@
+     /// Version in the low six bits of byte one, initial epoch in the high two.
+     const PACKED_EPOCH: bool = false;
+ 
++    /// Byte zero stores a three-bit discriminator, three-bit version and two-bit epoch.
++    const TAG9: bool = false;
++
+     /// Number of reserved bytes at the end of the layout. Reserved bytes
+     /// provide forward-compatible padding that future versions can claim
+     /// without a realloc.
+@@ -993,6 +1012,15 @@
+     fn validate_header(data: &[u8]) -> ProgramResult {
+         if data.len() < Self::required_len() {
+             return ProgramError::err_data_too_small();
++        }
++        if Self::TAG9 {
++            return check_tag9(
++                data,
++                Self::DISC,
++                Self::VERSION,
++                &Self::LAYOUT_ID,
++                Self::SCHEMA_EPOCH,
++            );
+         }
+         if Self::PACKED_EPOCH {
+             return check_packed_header(
+@@ -1176,6 +1204,79 @@
+         DEFAULT_SCHEMA_EPOCH
+     } else {
+         stored
++    }
++}
++
++/// The packed tag and all eight fingerprint bytes.
++pub const TAG9_HEADER_LEN: usize = 9;
++
++#[inline(always)]
++const fn valid_tag9(disc: u8, version: u8, epoch: u32) -> bool {
++    disc != 0
++        && disc < 8
++        && version < 8
++        && epoch == 1
++        && (disc | version << 3 | 0x40) != SEEDED_DISC
++}
++
++#[inline(always)]
++pub(crate) fn write_tag9<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
++    let Some(h) = data.first_chunk_mut::<TAG9_HEADER_LEN>() else {
++        return ProgramError::err_data_too_small();
++    };
++    if !valid_tag9(T::DISC, T::VERSION, T::SCHEMA_EPOCH) || !T::SEED_PARTS.is_empty() {
++        return ProgramError::err_invalid_data();
++    }
++    h[0] = T::DISC | T::VERSION << 3 | 0x40;
++    h[1..].copy_from_slice(&T::LAYOUT_ID);
++    Ok(())
++}
++
++/// Validate the packed tag. Epoch zero is the legacy spelling of epoch one.
++#[inline(always)]
++pub fn check_tag9(
++    data: &[u8],
++    disc: u8,
++    version: u8,
++    layout_id: &[u8; 8],
++    epoch: u32,
++) -> ProgramResult {
++    let Some(h) = data.first_chunk::<TAG9_HEADER_LEN>() else {
++        return ProgramError::err_data_too_small();
++    };
++    if !valid_tag9(disc, version, epoch)
++        || h[0] & !0x40 != (disc | version << 3)
++        || h[1..] != *layout_id
++    {
++        return ProgramError::err_invalid_data();
++    }
++    Ok(())
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn tag9_checks_each_component() {
++    let data: [u8; 10] = kani::any();
++    let len: usize = kani::any();
++    kani::assume(len <= data.len());
++    let disc: u8 = kani::any();
++    let version: u8 = kani::any();
++    let epoch: u32 = kani::any();
++    let id: [u8; 8] = kani::any();
++    let result = check_tag9(&data[..len], disc, version, &id, epoch);
++    if len < 9 {
++        assert_eq!(result, Err(ProgramError::AccountDataTooSmall));
++    } else if disc == 0
++        || disc != data[0] & 7
++        || version != (data[0] >> 3) & 7
++        || (disc == 5 && version == 3)
++        || data[0] >> 6 > 1
++        || epoch != 1
++        || data[1..9] != id
++    {
++        assert_eq!(result, Err(ProgramError::InvalidAccountData));
++    } else {
++        assert_eq!(result, Ok(()));
+     }
+ }
+ 
+@@ -1381,7 +1482,9 @@
+ /// Read the stored epoch of a typed account before applying migration rules.
+ #[inline(always)]
+ pub fn read_layout_epoch<T: LayoutContract>(data: &[u8]) -> Option<u32> {
+-    if T::PACKED_EPOCH {
++    if T::TAG9 {
++        Some(u32::from(data.first_chunk::<TAG9_HEADER_LEN>()?[0] >> 6))
++    } else if T::PACKED_EPOCH {
+         let h = data.first_chunk::<PACKED_HEADER_LEN>()?;
+         Some(u32::from(h[1] >> 6))
+     } else if T::EPOCH8 {
+@@ -1460,6 +1563,9 @@
+     // look like one created at them.
+     if !T::SEED_PARTS.is_empty() {
+         return Err(ProgramError::InvalidSeeds);
++    }
++    if T::TAG9 {
++        return write_tag9::<T>(data);
+     }
+     if T::PACKED_EPOCH {
+         return write_packed::<T>(data);
+--- a/crates/hopper-runtime/src/migrate.rs
++++ b/crates/hopper-runtime/src/migrate.rs
+@@ -146,11 +146,15 @@
+     // edge is maintained by rewriting the header's schema_epoch byte
+     // range before the borrow is released.
+     let mut data = account.try_borrow_mut_ungated()?;
+-    let header_len = if T::PACKED_EPOCH {
++    let header_len = if T::TAG9 || T::PACKED_EPOCH {
+         if target_epoch != 1 {
+             return Err(ProgramError::InvalidAccountData);
+         }
+-        crate::layout::PACKED_HEADER_LEN
++        if T::TAG9 {
++            crate::layout::TAG9_HEADER_LEN
++        } else {
++            crate::layout::PACKED_HEADER_LEN
++        }
+     } else if T::EPOCH8 {
+         if target_epoch > u8::MAX as u32 {
+             return Err(ProgramError::InvalidAccountData);
+@@ -194,7 +198,9 @@
+         // Step 1: mutate the body.
+         (edge.migrator)(body_bytes)?;
+         // Step 2: atomically bump the header's schema_epoch field.
+-        if T::PACKED_EPOCH {
++        if T::TAG9 {
++            header_bytes[0] |= 0x40;
++        } else if T::PACKED_EPOCH {
+             header_bytes[1] = <T as LayoutContract>::VERSION | 0x40;
+         } else if T::EPOCH8 {
+             header_bytes[2] = edge.to_epoch as u8;
+@@ -267,7 +273,8 @@
+ #[inline(always)]
+ fn check_layout_step<Old: LayoutContract, New: LayoutContract>() -> Result<(), ProgramError> {
+     // An in-place version migration preserves the header format and flags.
+-    if New::PACKED_EPOCH != Old::PACKED_EPOCH
++    if New::TAG9 != Old::TAG9
++        || New::PACKED_EPOCH != Old::PACKED_EPOCH
+         || New::EPOCH8 != Old::EPOCH8
+         || New::EPOCH16 != Old::EPOCH16
+         || New::DISC != Old::DISC
+@@ -464,6 +471,9 @@
+ 
+     // Success: re-stamp the header as New, LAST, so an erroring
+     // transform leaves the header on Old (see atomicity note above).
++    if New::TAG9 {
++        return crate::layout::write_tag9::<New>(&mut data);
++    }
+     if New::PACKED_EPOCH {
+         return crate::layout::write_packed::<New>(&mut data);
+     }
+@@ -650,6 +660,10 @@
+     };
+     if data.len() < T::required_len() {
+         return Err(ProgramError::AccountDataTooSmall);
++    }
++    if T::TAG9 {
++        crate::layout::check_tag9(data, T::DISC, T::VERSION, &T::LAYOUT_ID, T::SCHEMA_EPOCH)?;
++        return Ok(1);
+     }
+     if T::PACKED_EPOCH {
+         crate::layout::check_packed_header(
+--- a/crates/hopper-schema/src/anchor_idl.rs
++++ b/crates/hopper-schema/src/anchor_idl.rs
+@@ -962,6 +962,19 @@
+ }
+ 
+ fn account_discriminators_collide(left: &LayoutManifest, right: &LayoutManifest) -> bool {
++    if left.has_tag9() || right.has_tag9() {
++        let prefix_len = |m: &LayoutManifest| {
++            if layout_is_compact(m) {
++                1
++            } else if m.has_tag9() || m.named_by_fingerprint() {
++                m.header_prefix_len()
++            } else {
++                2
++            }
++        };
++        let common = prefix_len(left).min(prefix_len(right));
++        return left.header_prefix()[..common] == right.header_prefix()[..common];
++    }
+     if left.disc != right.disc {
+         return false;
+     }
+@@ -1024,7 +1037,7 @@
+ fn write_account_discriminator(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest) -> fmt::Result {
+     if layout_is_compact(layout) {
+         write_tag_discriminator(f, layout.disc)
+-    } else if layout.named_by_fingerprint() {
++    } else if layout.has_tag9() || layout.named_by_fingerprint() {
+         // A function of the layout alone, so that a layout's discriminator
+         // does not change when the program gains another one.
+         write_discriminator(f, &layout.header_prefix()[..layout.header_prefix_len()])
+--- a/crates/hopper-schema/src/clientgen.rs
++++ b/crates/hopper-schema/src/clientgen.rs
+@@ -2591,18 +2591,22 @@
+             write!(f, "  assertLayoutId(data, ")?;
+             f.write_str(&n.upper("", "_LAYOUT_ID"))?;
+             writeln!(f, ");")?;
+-            let version = if layout.has_packed_epoch() {
+-                // Epoch zero and one differ only in bit 6. Keep bit 7
+-                // in the comparison to reject epochs two and three.
+-                "(data[1] & 0xbf)"
++            if layout.has_tag9() {
++                writeln!(f, "  if ((data[0] & 0xbf) !== {}) throw new Error(\"Hopper packed tag mismatch\");",layout.initial_tag() & 0xbf)?;
+             } else {
+-                "data[1]"
+-            };
+-            writeln!(
++                let version = if layout.has_packed_epoch() {
++                    // Epoch zero and one differ only in bit 6. Keep bit 7
++                    // in the comparison to reject epochs two and three.
++                    "(data[1] & 0xbf)"
++                } else {
++                    "data[1]"
++                };
++                writeln!(
+                 f,
+                 "  if (data[0] !== {} || {version} !== {}) throw new Error(\"Hopper discriminator or version mismatch\");",
+                 layout.disc, layout.version
+             )?;
++            }
+         }
+         writeln!(f, "}}")?;
+         writeln!(f)?;
+@@ -3749,14 +3753,21 @@
+             "export function decodeHeader(data: Uint8Array): HopperHeader {{"
+         )?;
+         for layout in prog.layouts.iter().filter(|m| m.has_short_header()) {
+-            let version = if layout.has_packed_epoch() {
++            let disc = if layout.has_tag9() {
++                "(data[0] & 7)"
++            } else {
++                "data[0]"
++            };
++            let version = if layout.has_tag9() {
++                "((data[0] >>> 3) & 7)"
++            } else if layout.has_packed_epoch() {
+                 "(data[1] & 63)"
+             } else {
+                 "data[1]"
+             };
+             write!(
+                 f,
+-                "  if (data.length >= {} && data[0] === {} && {version} === {}",
++                "  if (data.length >= {} && {disc} === {} && {version} === {}",
+                 layout.header_len(),
+                 layout.disc,
+                 layout.version
+@@ -3765,14 +3776,16 @@
+                 write!(f, " && data[{}] === {byte}", i + layout.layout_id_offset())?;
+             }
+             writeln!(f, ") {{")?;
+-            let epoch = if layout.has_packed_epoch() {
++            let epoch = if layout.has_tag9() {
++                "data[0] >>> 6"
++            } else if layout.has_packed_epoch() {
+                 "data[1] >>> 6"
+             } else if layout.has_epoch8() {
+                 "data[2]"
+             } else {
+                 "data[2] | (data[3] << 8)"
+             };
+-            writeln!(f, "    return {{ disc: data[0], version: {version}, flags: 0, layoutId: data.slice({}, {}), schemaEpoch: {epoch} }};",layout.layout_id_offset(),layout.header_prefix_len())?;
++            writeln!(f, "    return {{ disc: {disc}, version: {version}, flags: 0, layoutId: data.slice({}, {}), schemaEpoch: {epoch} }};",layout.layout_id_offset(),layout.header_prefix_len())?;
+             writeln!(f, "  }}")?;
+         }
+         writeln!(f, "  if (data.length < HEADER_SIZE) {{")?;
+@@ -5093,6 +5106,13 @@
+                 )?;
+             } else {
+                 writeln!(f, "    assertLayoutId(data, {})", n.upper("", "_LAYOUT_ID"))?;
++                if layout.has_tag9() {
++                    writeln!(
++                        f,
++                        "    require((data[0].toInt() and 191) == {})",
++                        layout.initial_tag() & 0xbf
++                    )?;
++                }
+             }
+             writeln!(f, "}}")?;
+             writeln!(f)?;
+@@ -6086,14 +6106,21 @@
+         )?;
+         writeln!(f, "fun decodeHeader(data: ByteArray): HopperHeader {{")?;
+         for layout in prog.layouts.iter().filter(|m| m.has_short_header()) {
+-            let version = if layout.has_packed_epoch() {
++            let disc = if layout.has_tag9() {
++                "(data[0].toInt() and 7)"
++            } else {
++                "data[0].toInt()"
++            };
++            let version = if layout.has_tag9() {
++                "((data[0].toInt() ushr 3) and 7)"
++            } else if layout.has_packed_epoch() {
+                 "(data[1].toInt() and 63)"
+             } else {
+                 "data[1].toInt()"
+             };
+             write!(
+                 f,
+-                "    if (data.size >= {} && data[0].toInt() == {} && {version} == {}",
++                "    if (data.size >= {} && {disc} == {} && {version} == {}",
+                 layout.header_len(),
+                 layout.disc as i8,
+                 layout.version as i8
+@@ -6107,14 +6134,16 @@
+                 )?;
+             }
+             writeln!(f, ") {{")?;
+-            if layout.has_packed_epoch() {
++            if layout.has_tag9() {
++                writeln!(f, "        val epoch = data[0].toUByte().toUInt() shr 6")?;
++            } else if layout.has_packed_epoch() {
+                 writeln!(f, "        val epoch = data[1].toUByte().toUInt() shr 6")?;
+             } else if layout.has_epoch8() {
+                 writeln!(f, "        val epoch = data[2].toUByte().toUInt()")?;
+             } else {
+                 writeln!(f, "        val epoch = ByteBuffer.wrap(data, 2, 2).order(ByteOrder.LITTLE_ENDIAN).short.toUShort().toUInt()")?;
+             }
+-            writeln!(f, "        return HopperHeader(data[0].toUByte(), {version}.toUByte(), 0u.toUShort(), data.copyOfRange({}, {}), epoch)",layout.layout_id_offset(),layout.header_prefix_len())?;
++            writeln!(f, "        return HopperHeader({disc}.toUByte(), {version}.toUByte(), 0u.toUShort(), data.copyOfRange({}, {}), epoch)",layout.layout_id_offset(),layout.header_prefix_len())?;
+             writeln!(f, "    }}")?;
+         }
+         writeln!(
+@@ -6643,7 +6672,36 @@
+             }],
+             ..SHORT
+         };
+-        m.layouts = &[SHORT, WIDE, ONE_BYTE_EPOCH, PACKED];
++        const TAGGED: LayoutManifest = LayoutManifest {
++            name: "Tagged",
++            disc: 1,
++            version: 1,
++            layout_id: [0x78; 8],
++            total_size: 10,
++            fields: &[FieldDescriptor {
++                offset: 9,
++                ..SHORT.fields[0]
++            }],
++            ..SHORT
++        };
++        m.layouts = &[SHORT, WIDE, ONE_BYTE_EPOCH, PACKED, TAGGED];
++        assert!(TsAccounts(&m)
++            .to_string()
++            .contains("(data[0] & 0xbf) !== 9"));
++        assert!(TsTypes(&m).to_string().contains("data.slice(1, 9)"));
++        assert!(KtTypes(&m).to_string().contains("data.copyOfRange(1, 9)"));
++        assert!(crate::go_client::GoClientGen(&m)
++            .to_string()
++            .contains("data[1:9]"));
++        assert!(crate::rust_client::RsClientGen(&m)
++            .to_string()
++            .contains("&data[1..9]"));
++        assert!(crate::c_client::CClientGen(&m)
++            .to_string()
++            .contains("memcmp(data + 1u"));
++        assert!(crate::python_client::PyAccounts(&m)
++            .to_string()
++            .contains("buf[1:9]"));
+         let go = crate::go_client::GoClientGen(&m).to_string();
+         assert!(go.contains("data[3:11]"));
+         assert!(go.contains("data[4:12]"));
+--- a/crates/hopper-schema/src/codama_idl.rs
++++ b/crates/hopper-schema/src/codama_idl.rs
+@@ -514,7 +514,7 @@
+     head.push(struct_field(
+         &disc,
+         number("u8", false),
+-        Some(number_value(u64::from(layout.disc))),
++        Some(number_value(u64::from(layout.initial_tag()))),
+     ));
+     discriminators.push(field_discriminator(&disc, 0));
+     let first = if headered {
+@@ -530,15 +530,17 @@
+         let flags = free_name("flags", "", &mut taken);
+         let layout_id = free_name("layoutId", "", &mut taken);
+         let epoch = free_name("schemaEpoch", "", &mut taken);
+-        head.push(struct_field(
+-            &version,
+-            number("u8", false),
+-            Some(number_value(u64::from(layout.initial_version_byte()))),
+-        ));
++        if !layout.has_tag9() {
++            head.push(struct_field(
++                &version,
++                number("u8", false),
++                Some(number_value(u64::from(layout.initial_version_byte()))),
++            ));
++        }
+         let short = layout.has_short_header();
+         let word = if short { &epoch } else { &flags };
+         let width = if layout.has_epoch8() { "u8" } else { "u16" };
+-        if !layout.has_packed_epoch() {
++        if !layout.has_tag9() && !layout.has_packed_epoch() {
+             head.push(struct_field(word, number(width, false), None));
+         }
+         head.push(struct_field(
+@@ -549,7 +551,9 @@
+         if !short {
+             head.push(struct_field(&epoch, number("u32", false), None));
+         }
+-        discriminators.push(field_discriminator(&version, 1));
++        if !layout.has_tag9() {
++            discriminators.push(field_discriminator(&version, 1));
++        }
+         discriminators.push(field_discriminator(&layout_id, layout.layout_id_offset()));
+         layout.header_len()
+     } else {
+--- a/crates/hopper-schema/src/c_client.rs
++++ b/crates/hopper-schema/src/c_client.rs
+@@ -276,6 +276,13 @@
+             "    if (data_len < {}u) return HOPPER_CLIENT_BUFFER_TOO_SMALL;",
+             layout.header_prefix_len()
+         )?;
++        if layout.has_tag9() {
++            writeln!(
++                f,
++                "    if ((data[0] & 0xbfu) != {}u) return HOPPER_CLIENT_LAYOUT_MISMATCH;",
++                layout.initial_tag() & 0xbf
++            )?;
++        }
+         writeln!(f, "    return memcmp(data + {}u, {}, HOPPER_LAYOUT_ID_LENGTH) == 0 ? HOPPER_CLIENT_OK : HOPPER_CLIENT_LAYOUT_MISMATCH;",layout.layout_id_offset(),n.upper("HOPPER_", "_LAYOUT_ID"))?;
+     } else {
+         writeln!(
+--- a/crates/hopper-schema/src/go_client.rs
++++ b/crates/hopper-schema/src/go_client.rs
+@@ -222,6 +222,13 @@
+         writeln!(f, "\tif len(data) < {end} {{")?;
+         writeln!(f, "\t\treturn ErrBufferTooSmall")?;
+         writeln!(f, "\t}}")?;
++        if layout.has_tag9() {
++            writeln!(
++                f,
++                "\tif data[0]&0xbf != {} {{ return ErrDiscriminatorMismatch }}",
++                layout.initial_tag() & 0xbf
++            )?;
++        }
+         writeln!(f, "\tvar actual [8]byte")?;
+         writeln!(f, "\tcopy(actual[:], data[{start}:{end}])")?;
+         writeln!(f, "\tif actual != {layout_id} {{")?;
+--- a/crates/hopper-schema/src/lib.rs
++++ b/crates/hopper-schema/src/lib.rs
+@@ -824,6 +824,23 @@
+ pub const SEEDED_DISC: u8 = 0x5D;
+ 
+ impl LayoutManifest {
++    /// Fixed layout with all three control fields in byte zero.
++    pub const fn has_tag9(&self) -> bool {
++        !self.has_dynamic_tail
++            && self.total_size >= 9
++            && !self.fields.is_empty()
++            && self.fields[0].offset == 9
++    }
++
++    /// The first wire byte at schema epoch one.
++    pub const fn initial_tag(&self) -> u8 {
++        if self.has_tag9() {
++            self.disc | self.version << 3 | 0x40
++        } else {
++            self.disc
++        }
++    }
++
+     /// A fixed layout with version and epoch encoded in byte one.
+     pub const fn has_packed_epoch(&self) -> bool {
+         !self.has_dynamic_tail
+@@ -834,12 +851,14 @@
+ 
+     /// Fixed header without independent flags.
+     pub const fn has_short_header(&self) -> bool {
+-        self.has_packed_epoch() || self.has_epoch8() || self.has_epoch16()
+-    }
+-
+-    /// Byte one of a newly initialized account.
++        self.has_tag9() || self.has_packed_epoch() || self.has_epoch8() || self.has_epoch16()
++    }
++
++    /// Version byte for layouts with a separate version. For tag9 use initial_tag.
+     pub const fn initial_version_byte(&self) -> u8 {
+-        if self.has_packed_epoch() {
++        if self.has_tag9() {
++            self.layout_id[0]
++        } else if self.has_packed_epoch() {
+             self.version | 0x40
+         } else {
+             self.version
+@@ -856,7 +875,9 @@
+ 
+     /// First byte of the layout ID in a headered account.
+     pub const fn layout_id_offset(&self) -> usize {
+-        if self.has_packed_epoch() {
++        if self.has_tag9() {
++            1
++        } else if self.has_packed_epoch() {
+             2
+         } else if self.has_epoch8() {
+             3
+@@ -880,7 +901,9 @@
+ 
+     /// Header length including the discriminator.
+     pub fn header_len(&self) -> usize {
+-        if self.has_packed_epoch() {
++        if self.has_tag9() {
++            9
++        } else if self.has_packed_epoch() {
+             10
+         } else if self.has_epoch8() {
+             11
+@@ -922,7 +945,7 @@
+     /// Use only the first [`Self::header_prefix_len`] bytes as a filter.
+     pub fn header_prefix(&self) -> [u8; 12] {
+         let mut prefix = [0u8; 12];
+-        prefix[0] = self.disc;
++        prefix[0] = self.initial_tag();
+         prefix[1] = self.initial_version_byte();
+         if self.has_epoch8() || self.has_epoch16() {
+             prefix[2] = 1;
+@@ -1101,6 +1124,7 @@
+ #[inline]
+ pub const fn is_backward_readable(older: &LayoutManifest, newer: &LayoutManifest) -> bool {
+     if older.disc != newer.disc
++        || older.has_tag9() != newer.has_tag9()
+         || older.has_packed_epoch() != newer.has_packed_epoch()
+         || older.has_epoch8() != newer.has_epoch8()
+         || older.has_epoch16() != newer.has_epoch16()
+@@ -1614,8 +1638,14 @@
+ pub fn decode_layout_header(data: &[u8], layout: &LayoutManifest) -> Option<DecodedHeader> {
+     if !layout.is_headered()
+         || data.len() < layout.header_len()
+-        || data[0] != layout.disc
+-        || (if layout.has_packed_epoch() {
++        || (if layout.has_tag9() {
++            data[0] & 7
++        } else {
++            data[0]
++        }) != layout.disc
++        || (if layout.has_tag9() {
++            (data[0] >> 3) & 7
++        } else if layout.has_packed_epoch() {
+             data[1] & 0x3f
+         } else {
+             data[1]
+@@ -1626,11 +1656,13 @@
+     }
+     if layout.has_short_header() {
+         Some(DecodedHeader {
+-            disc: data[0],
++            disc: layout.disc,
+             version: layout.version,
+             flags: 0,
+             layout_id: layout.layout_id,
+-            schema_epoch: if layout.has_packed_epoch() {
++            schema_epoch: if layout.has_tag9() {
++                u32::from(data[0] >> 6)
++            } else if layout.has_packed_epoch() {
+                 u32::from(data[1] >> 6)
+             } else if layout.has_epoch8() {
+                 u32::from(data[2])
+@@ -1656,7 +1688,11 @@
+     let mut i = 0;
+     while i < manifests.len() {
+         let m = &manifests[i];
+-        if m.disc == disc
++        if m.has_tag9() {
++            if decode_layout_header(data, m).is_some() {
++                return Some((i, m));
++            }
++        } else if m.disc == disc
+             && data.len() >= m.header_len()
+             && data.get(m.layout_id_offset()..m.header_prefix_len()) == Some(&m.layout_id[..])
+             && m.is_headered()
+@@ -1990,6 +2026,7 @@
+ 
+         // Different discriminators -- incompatible
+         if older.disc != newer.disc
++            || older.has_tag9() != newer.has_tag9()
+             || older.has_packed_epoch() != newer.has_packed_epoch()
+             || older.has_epoch8() != newer.has_epoch8()
+             || older.has_epoch16() != newer.has_epoch16()
+@@ -2007,7 +2044,9 @@
+             plan.policy = MigrationPolicy::AppendOnly;
+         }
+ 
+-        let header_len = if older.has_packed_epoch() {
++        let header_len = if older.has_tag9() {
++            9
++        } else if older.has_packed_epoch() {
+             10
+         } else if older.has_epoch8() {
+             11
+@@ -5209,10 +5248,13 @@
+ 
+     /// Find a layout that matches the given account data header.
+     pub fn identify_from_data(&self, data: &[u8]) -> Option<&LayoutManifest> {
++        if let Some((_, m)) = identify_account(data, self.layouts) {
++            return Some(m);
++        }
+         let header = decode_header(data)?;
+         // Try layout_id match first (strongest)
+         if let Some(m) = self.find_layout_by_id(&header.layout_id) {
+-            return Some(m);
++            return (!m.has_tag9()).then_some(m);
+         }
+         // Layouts that declare seeds all carry one discriminator, so the
+         // byte names one only when a single layout here has it. Their
+@@ -5233,6 +5275,7 @@
+         }
+         // Fall back to disc match
+         self.find_layout_by_disc(header.disc)
++            .filter(|m| !m.has_tag9())
+     }
+ 
+     /// Find an instruction by tag.
+@@ -6319,7 +6362,9 @@
+         // A dynamic tail changes the cost profile (realloc growth risk) and
+         // the loaded-data-size recommendation (tail headroom); the manifest
+         // carries the flag, so the projection must too.
+-        if m.has_packed_epoch() {
++        if m.has_tag9() {
++            descriptor.with_tag9()
++        } else if m.has_packed_epoch() {
+             descriptor.with_packed_epoch()
+         } else if m.has_epoch8() {
+             descriptor.with_epoch8()
+--- a/crates/hopper-schema/src/python_client.rs
++++ b/crates/hopper-schema/src/python_client.rs
+@@ -323,7 +323,15 @@
+         writeln!(f, "        if buf[0] != cls.DISC:")?;
+         writeln!(f, "            raise ValueError(f\"compact account discriminator mismatch: expected {{cls.DISC}}, got {{buf[0]}}\")")?;
+     } else {
+-        if layout.has_packed_epoch() || layout.has_epoch8() {
++        if layout.has_tag9() {
++            writeln!(
++                f,
++                "        if not buf or (buf[0] & 0xbf) != {}:",
++                layout.initial_tag() & 0xbf
++            )?;
++            writeln!(f, "            raise ValueError(\"packed tag mismatch\")")?;
++        }
++        if layout.has_tag9() || layout.has_packed_epoch() || layout.has_epoch8() {
+             writeln!(
+                 f,
+                 "        actual_id = bytes(buf[{}:{}])",
+--- a/crates/hopper-schema/src/rust_client.rs
++++ b/crates/hopper-schema/src/rust_client.rs
+@@ -598,6 +598,9 @@
+             writeln!(f, "    if data.len() < {need} {{")?;
+             writeln!(f, "        return Err(ClientError::BufferTooSmall {{ need: {need}, got: data.len() }});")?;
+             writeln!(f, "    }}")?;
++            if layout.has_tag9() {
++                writeln!(f,"    if data[0] & 0xbf != {} {{ return Err(ClientError::DiscriminatorMismatch {{expected: {}, actual: data[0]}}); }}",layout.initial_tag() & 0xbf,layout.initial_tag())?;
++            }
+             writeln!(f, "    let mut actual = [0u8; 8];")?;
+             writeln!(f, "    actual.copy_from_slice(&data[{start}..{need}]);")?;
+         } else {
+--- a/fuzz/fuzz_targets/fuzz_decode_header.rs
++++ b/fuzz/fuzz_targets/fuzz_decode_header.rs
+@@ -1,5 +1,5 @@
+ #![no_main]
+-//! Fuzz target for `hopper_schema::decode_header`.
++//! Exercise the wide header and compare packed tags with the typed loader.
+ //!
+ //! Contract: for any byte slice, `decode_header` returns
+ //! `Some(DecodedHeader)` with fields whose byte spans lie entirely
+@@ -7,6 +7,43 @@
+ 
+ use libfuzzer_sys::fuzz_target;
+ 
++use hopper_schema::{ArgKind, FieldDescriptor, FieldIntent, LayoutManifest};
++
++const TAGGED: LayoutManifest = LayoutManifest {
++    name: "Tagged",
++    disc: 1,
++    version: 1,
++    layout_id: [0x77; 8],
++    total_size: 10,
++    has_dynamic_tail: false,
++    field_count: 1,
++    fields: &[FieldDescriptor {
++        name: "value",
++        canonical_type: "u8",
++        size: 1,
++        offset: 9,
++        intent: FieldIntent::Custom,
++        kind: ArgKind::Undeclared,
++    }],
++};
++
+ fuzz_target!(|data: &[u8]| {
+     let _ = hopper_schema::decode_header(data);
++    let accepts = |bytes: &[u8]| {
++        let decoded = hopper_schema::decode_layout_header(bytes, &TAGGED);
++        let checked = hopper_runtime::layout::check_tag9(bytes, 1, 1, &TAGGED.layout_id, 1);
++        assert_eq!(
++            checked.is_ok(),
++            decoded.is_some_and(|header| header.schema_epoch <= 1)
++        );
++    };
++    accepts(data);
++    if let Some((&tag, tail)) = data.split_first() {
++        let mut prefix = TAGGED.header_prefix();
++        prefix[0] = tag;
++        for (byte, delta) in prefix[1..9].iter_mut().zip(tail) {
++            *byte ^= *delta;
++        }
++        accepts(&prefix[..9]);
++    }
+ });
+--- a/tools/hopper-cli/src/main.rs
++++ b/tools/hopper-cli/src/main.rs
+@@ -3786,6 +3786,8 @@
+     println!("  [12..16] schema_epoch u32 LE  Schema evolution epoch");
+     println!();
+     println!("Fixed headers keep the discriminator and version. They have no flags.");
++    println!("  tag9      [0] discriminator (3 bits), version (3), epoch (2), low to high");
++    println!("            layout_id [1..9]  body [9..]. No stored seed block.");
+     println!("  fixed_header  versions 0-63 use [1] for version (low 6 bits) and epoch (high 2)");
+     println!("                layout_id [2..10]  body [10..]. Versions 64-255 use header11.");
+     println!("  header11  epoch [2]     layout_id [3..11]  body [11..]");

@@ -404,7 +404,7 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
     writeln!(f, "    }}")?;
     writeln!(f, "}}")?;
     writeln!(f)?;
-    if prog.layouts.iter().any(|layout| !layout_is_compact(layout)) {
+    if prog.layouts.iter().any(|layout| layout.header_len() == 16) {
         writeln!(
             f,
             "/// Internal helper. Read the 8-byte `LAYOUT_ID` from a Hopper header."
@@ -592,7 +592,20 @@ fn write_layout_const_and_decoder(
         writeln!(f, "        return Err(ClientError::DiscriminatorMismatch {{ expected: {disc}, actual: data[0] }});", disc = n.upper("", "_DISC"))?;
         writeln!(f, "    }}")?;
     } else {
-        writeln!(f, "    let actual = read_layout_id(data)?;")?;
+        if layout.has_short_header() {
+            let need = layout.header_len();
+            let start = layout.layout_id_offset();
+            writeln!(f, "    if data.len() < {need} {{")?;
+            writeln!(f, "        return Err(ClientError::BufferTooSmall {{ need: {need}, got: data.len() }});")?;
+            writeln!(f, "    }}")?;
+            if layout.has_tag9() {
+                writeln!(f,"    if data[0] & 0x{:02x} != {} {{ return Err(ClientError::DiscriminatorMismatch {{expected: {}, actual: data[0]}}); }}",layout.tag9_mask(), layout.initial_tag() & layout.tag9_mask(),layout.initial_tag())?;
+            }
+            writeln!(f, "    let mut actual = [0u8; 8];")?;
+            writeln!(f, "    actual.copy_from_slice(&data[{start}..{need}]);")?;
+        } else {
+            writeln!(f, "    let actual = read_layout_id(data)?;")?;
+        }
         writeln!(
             f,
             "    if actual != {layout_id} {{",

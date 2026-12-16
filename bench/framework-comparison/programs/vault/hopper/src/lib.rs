@@ -19,7 +19,7 @@
 //!   `close` returns, and `close` refuses a vault that still holds a
 //!   balance.
 //!
-//! The account is 65 bytes: 16-byte header, balance, deposits, authority,
+//! The account is 58 bytes: 9-byte header, balance, deposits, authority,
 //! bump.
 //!
 //! Instruction data: `[0, bump]` initializes, `[1, amount]` deposits,
@@ -36,7 +36,7 @@ pub const SEED: &[u8] = b"vault";
 // Creation takes whichever valid bump the caller passes, as the Pina and
 // Pinocchio vaults this is measured next to do.
 #[cfg(not(feature = "canonical-bump"))]
-#[account(seeds = [SEED, authority: Address], any_bump)]
+#[account(tag9, seeds = [SEED, authority: Address], any_bump)]
 pub struct Vault {
     pub balance: u64,
     pub deposits: u64,
@@ -46,7 +46,7 @@ pub struct Vault {
 // an authority has one vault. That is the promise the Quasar and Anchor
 // vaults make by searching for the bump on chain.
 #[cfg(feature = "canonical-bump")]
-#[account(seeds = [SEED, authority: Address])]
+#[account(tag9, seeds = [SEED, authority: Address])]
 pub struct Vault {
     pub balance: u64,
     pub deposits: u64,

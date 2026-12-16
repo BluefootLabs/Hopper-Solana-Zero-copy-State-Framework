@@ -1,0 +1,95 @@
+--- a/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
+@@ -165,6 +165,7 @@
+     pub proposal: StateMut<'info, Proposal>,
+ 
+     pub system_program: Program<'info, System>,
++    pub observer: UncheckedAccount<'info>,
+ }
+ 
+ #[derive(Accounts)]
+@@ -316,7 +317,24 @@
+         let proposal = &mut ctx.accounts.proposal;
+         proposal.proposer = *ctx.accounts.proposer.key();
+         proposal.recipient = *ctx.accounts.recipient.key();
+-        Ok(())
++        let observer = Address::new_from_array([77; 32]);
++        require!(
++            *ctx.accounts.observer.key() == observer,
++            ProgramError::IncorrectProgramId
++        );
++        ctx.sign_as_proposal(amount, _bump, |account, _, signers| {
++            let metas = [hopper::cpi::InstructionAccount::new(
++                account.address(),
++                false,
++                true,
++            )];
++            let call = hopper::cpi::InstructionView {
++                program_id: &observer,
++                data: &[0],
++                accounts: &metas,
++            };
++            hopper::cpi::invoke_signed(&call, &[account], signers)
++        })
+     }
+ 
+     #[instruction(8)]
+--- a/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
+@@ -21,6 +21,7 @@
+ 
+ /// The program id pina's treasury fixtures declare.
+ const PROGRAM: Pubkey = Pubkey::from_str_const("8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC");
++const OBSERVER: Pubkey = Pubkey::new_from_array([77; 32]);
+ const SYSTEM: Pubkey = Pubkey::new_from_array([0; 32]);
+ const ADMIN: Pubkey = Pubkey::new_from_array([1; 32]);
+ const GUARDIAN: Pubkey = Pubkey::new_from_array([2; 32]);
+@@ -113,6 +114,8 @@
+             std::fs::read(std::env::var(var).unwrap_or_else(|_| panic!("set {var}"))).unwrap();
+         let mut svm = Mollusk::default();
+         svm.add_program_with_loader_and_elf(&PROGRAM, &LOADER_V3, &elf);
++        let observer = std::fs::read(std::env::var("HOPPER_HELLO_SBF").unwrap()).unwrap();
++        svm.add_program_with_loader_and_elf(&OBSERVER, &LOADER_V3, &observer);
+         let treasury = Pubkey::find_program_address(&[b"treasury", ADMIN.as_ref()], &PROGRAM);
+         let member = |wallet: &Pubkey| {
+             Pubkey::find_program_address(
+@@ -136,6 +139,16 @@
+ 
+     /// Run one instruction. Each account is `(key, signer, writable, state)`.
+     fn run(&self, data: &[u8], accounts: &[(Pubkey, bool, bool, Account)]) -> InstructionResult {
++        let mut wired = accounts.to_vec();
++        if data.first() == Some(&7) {
++            wired.push((
++                OBSERVER,
++                false,
++                false,
++                mollusk_svm::program::create_program_account_loader_v3(&OBSERVER),
++            ));
++        }
++        let accounts = &wired;
+         let metas = accounts
+             .iter()
+             .map(|(key, signer, writable, _)| meta(*key, *signer, *writable))
+@@ -1506,3 +1519,22 @@
+         }
+     }
+ }
++
++#[test]
++#[ignore = "requires the treasury and checked hello programs"]
++fn proposal_observer_rejects_an_unsigned_proposal() {
++    let t = Treasury::new();
++    let (flow, _) = run_to_creation(&t, MEMBER_FIELDS);
++    let key = t.proposal.0;
++    let ix =
++        Instruction::new_with_bytes(OBSERVER, &[0], vec![AccountMeta::new_readonly(key, false)]);
++    let denied = t
++        .svm
++        .process_instruction(&ix, &[(key, flow.proposal.clone())]);
++    assert_eq!(
++        denied.raw_result,
++        Err(InstructionError::MissingRequiredSignature)
++    );
++    assert_eq!(account(&denied, &key), flow.proposal);
++    println!("observer-unsigned {}", denied.compute_units_consumed);
++}

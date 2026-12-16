@@ -1,0 +1,966 @@
+{
+  "table": [
+    {
+      "candidateCu": 16,
+      "case": "empty",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 16,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 17,
+      "case": "short",
+      "controlCu": 17,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 17,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 17,
+      "case": "long",
+      "controlCu": 17,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 17,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 31,
+      "case": "unsigned create",
+      "controlCu": 31,
+      "result": "Err(MissingRequiredSignature)",
+      "previousCu": 31,
+      "previousResult": "Err(MissingRequiredSignature)"
+    },
+    {
+      "candidateCu": 1447,
+      "case": "create",
+      "controlCu": 1447,
+      "result": "Ok(())",
+      "previousCu": 1447,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1450,
+      "case": "one lamport",
+      "controlCu": 1450,
+      "result": "Ok(())",
+      "previousCu": 1450,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1450,
+      "case": "one short",
+      "controlCu": 1450,
+      "result": "Ok(())",
+      "previousCu": 1450,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1450,
+      "case": "fully funded",
+      "controlCu": 1450,
+      "result": "Ok(())",
+      "previousCu": 1450,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1450,
+      "case": "overfunded",
+      "controlCu": 1450,
+      "result": "Ok(())",
+      "previousCu": 1450,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1450,
+      "case": "large surplus",
+      "controlCu": 1450,
+      "result": "Ok(())",
+      "previousCu": 1450,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 31,
+      "case": "occupied",
+      "controlCu": 31,
+      "result": "Err(AccountAlreadyInitialized)",
+      "previousCu": 31,
+      "previousResult": "Err(AccountAlreadyInitialized)"
+    },
+    {
+      "candidateCu": 11,
+      "case": "short create list",
+      "controlCu": 11,
+      "result": "Err(NotEnoughAccountKeys)",
+      "previousCu": 11,
+      "previousResult": "Err(NotEnoughAccountKeys)"
+    },
+    {
+      "candidateCu": 16,
+      "case": "empty with short create list",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 16,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 9,
+      "case": "long create list",
+      "controlCu": 9,
+      "result": "Err(Custom(45057))",
+      "previousCu": 9,
+      "previousResult": "Err(Custom(45057))"
+    },
+    {
+      "candidateCu": 16,
+      "case": "empty with long create list",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 16,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 12,
+      "case": "short update list",
+      "controlCu": 12,
+      "result": "Err(NotEnoughAccountKeys)",
+      "previousCu": 12,
+      "previousResult": "Err(NotEnoughAccountKeys)"
+    },
+    {
+      "candidateCu": 16,
+      "case": "empty with short update list",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 16,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 10,
+      "case": "long update list",
+      "controlCu": 10,
+      "result": "Err(Custom(45057))",
+      "previousCu": 10,
+      "previousResult": "Err(Custom(45057))"
+    },
+    {
+      "candidateCu": 16,
+      "case": "empty with long update list",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 16,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 22,
+      "case": "duplicate payer",
+      "controlCu": 22,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 22,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 208,
+      "case": "duplicate counter",
+      "controlCu": 208,
+      "result": "Err(InvalidSeeds)",
+      "previousCu": 208,
+      "previousResult": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 22,
+      "case": "owner byte 0",
+      "controlCu": 22,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 22,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 25,
+      "case": "owner byte 8",
+      "controlCu": 25,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 25,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 28,
+      "case": "owner byte 16",
+      "controlCu": 28,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 28,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 31,
+      "case": "owner byte 24",
+      "controlCu": 31,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 31,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 31,
+      "case": "owner byte 31",
+      "controlCu": 31,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 31,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 325,
+      "case": "trailing 1",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 325,
+      "case": "trailing 2",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 325,
+      "case": "trailing 3",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 325,
+      "case": "trailing 4",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 325,
+      "case": "trailing 5",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 325,
+      "case": "trailing 6",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 325,
+      "case": "trailing 7",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 325,
+      "case": "trailing 8",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 325,
+      "case": "update",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 38,
+      "case": "byte 0",
+      "controlCu": 38,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 38,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 41,
+      "case": "fingerprint 0",
+      "controlCu": 41,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 41,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 41,
+      "case": "fingerprint 1",
+      "controlCu": 41,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 41,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 41,
+      "case": "fingerprint 2",
+      "controlCu": 41,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 41,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 41,
+      "case": "fingerprint 3",
+      "controlCu": 41,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 41,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 41,
+      "case": "fingerprint 4",
+      "controlCu": 41,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 41,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 41,
+      "case": "fingerprint 5",
+      "controlCu": 41,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 41,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 41,
+      "case": "fingerprint 6",
+      "controlCu": 41,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 41,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 41,
+      "case": "fingerprint 7",
+      "controlCu": 41,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 41,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 208,
+      "case": "bump",
+      "controlCu": 208,
+      "result": "Err(InvalidSeeds)",
+      "previousCu": 208,
+      "previousResult": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 38,
+      "case": "version",
+      "controlCu": 38,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 38,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 38,
+      "case": "packed epoch",
+      "controlCu": 38,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 38,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 325,
+      "case": "legacy epoch",
+      "controlCu": 325,
+      "result": "Ok(())",
+      "previousCu": 325,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 22,
+      "case": "owner",
+      "controlCu": 22,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 22,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 12,
+      "case": "unsigned update",
+      "controlCu": 12,
+      "result": "Err(MissingRequiredSignature)",
+      "previousCu": 12,
+      "previousResult": "Err(MissingRequiredSignature)"
+    },
+    {
+      "candidateCu": 20,
+      "case": "readonly",
+      "controlCu": 20,
+      "result": "Err(Immutable)",
+      "previousCu": 20,
+      "previousResult": "Err(Immutable)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "truncated account",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 34,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 2",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 34,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 3",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 34,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 4",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 34,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 5",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 34,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 6",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 34,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 7",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 34,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 8",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 34,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 220,
+      "case": "overflow",
+      "controlCu": 220,
+      "result": "Err(ArithmeticOverflow)",
+      "previousCu": 220,
+      "previousResult": "Err(ArithmeticOverflow)"
+    }
+  ],
+  "walk": [
+    {
+      "candidateCu": 14,
+      "case": "empty",
+      "controlCu": 14,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 14,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 21,
+      "case": "short",
+      "controlCu": 21,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 21,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 21,
+      "case": "long",
+      "controlCu": 21,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 21,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 57,
+      "case": "unsigned create",
+      "controlCu": 57,
+      "result": "Err(MissingRequiredSignature)",
+      "previousCu": 57,
+      "previousResult": "Err(MissingRequiredSignature)"
+    },
+    {
+      "candidateCu": 1472,
+      "case": "create",
+      "controlCu": 1472,
+      "result": "Ok(())",
+      "previousCu": 1472,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1475,
+      "case": "one lamport",
+      "controlCu": 1475,
+      "result": "Ok(())",
+      "previousCu": 1475,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1475,
+      "case": "one short",
+      "controlCu": 1475,
+      "result": "Ok(())",
+      "previousCu": 1475,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1475,
+      "case": "fully funded",
+      "controlCu": 1475,
+      "result": "Ok(())",
+      "previousCu": 1475,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1475,
+      "case": "overfunded",
+      "controlCu": 1475,
+      "result": "Ok(())",
+      "previousCu": 1475,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 1475,
+      "case": "large surplus",
+      "controlCu": 1475,
+      "result": "Ok(())",
+      "previousCu": 1475,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 57,
+      "case": "occupied",
+      "controlCu": 57,
+      "result": "Err(AccountAlreadyInitialized)",
+      "previousCu": 57,
+      "previousResult": "Err(AccountAlreadyInitialized)"
+    },
+    {
+      "candidateCu": 14,
+      "case": "short create list",
+      "controlCu": 14,
+      "result": "Err(NotEnoughAccountKeys)",
+      "previousCu": 14,
+      "previousResult": "Err(NotEnoughAccountKeys)"
+    },
+    {
+      "candidateCu": 14,
+      "case": "empty with short create list",
+      "controlCu": 14,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 14,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 12,
+      "case": "long create list",
+      "controlCu": 12,
+      "result": "Err(Custom(45057))",
+      "previousCu": 12,
+      "previousResult": "Err(Custom(45057))"
+    },
+    {
+      "candidateCu": 14,
+      "case": "empty with long create list",
+      "controlCu": 14,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 14,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 15,
+      "case": "short update list",
+      "controlCu": 15,
+      "result": "Err(NotEnoughAccountKeys)",
+      "previousCu": 15,
+      "previousResult": "Err(NotEnoughAccountKeys)"
+    },
+    {
+      "candidateCu": 14,
+      "case": "empty with short update list",
+      "controlCu": 14,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 14,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 13,
+      "case": "long update list",
+      "controlCu": 13,
+      "result": "Err(Custom(45057))",
+      "previousCu": 13,
+      "previousResult": "Err(Custom(45057))"
+    },
+    {
+      "candidateCu": 14,
+      "case": "empty with long update list",
+      "controlCu": 14,
+      "result": "Err(InvalidInstructionData)",
+      "previousCu": 14,
+      "previousResult": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 30,
+      "case": "duplicate payer",
+      "controlCu": 30,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 30,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 216,
+      "case": "duplicate counter",
+      "controlCu": 216,
+      "result": "Err(InvalidSeeds)",
+      "previousCu": 216,
+      "previousResult": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 30,
+      "case": "owner byte 0",
+      "controlCu": 30,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 30,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 33,
+      "case": "owner byte 8",
+      "controlCu": 33,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 33,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 36,
+      "case": "owner byte 16",
+      "controlCu": 36,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 36,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 39,
+      "case": "owner byte 24",
+      "controlCu": 39,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 39,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 39,
+      "case": "owner byte 31",
+      "controlCu": 39,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 39,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 333,
+      "case": "trailing 1",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 333,
+      "case": "trailing 2",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 333,
+      "case": "trailing 3",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 333,
+      "case": "trailing 4",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 333,
+      "case": "trailing 5",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 333,
+      "case": "trailing 6",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 333,
+      "case": "trailing 7",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 333,
+      "case": "trailing 8",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 333,
+      "case": "update",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 46,
+      "case": "byte 0",
+      "controlCu": 46,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 46,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "fingerprint 0",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 49,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "fingerprint 1",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 49,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "fingerprint 2",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 49,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "fingerprint 3",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 49,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "fingerprint 4",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 49,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "fingerprint 5",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 49,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "fingerprint 6",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 49,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "fingerprint 7",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 49,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 216,
+      "case": "bump",
+      "controlCu": 216,
+      "result": "Err(InvalidSeeds)",
+      "previousCu": 216,
+      "previousResult": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 46,
+      "case": "version",
+      "controlCu": 46,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 46,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 46,
+      "case": "packed epoch",
+      "controlCu": 46,
+      "result": "Err(InvalidAccountData)",
+      "previousCu": 46,
+      "previousResult": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 333,
+      "case": "legacy epoch",
+      "controlCu": 333,
+      "result": "Ok(())",
+      "previousCu": 333,
+      "previousResult": "Ok(())"
+    },
+    {
+      "candidateCu": 30,
+      "case": "owner",
+      "controlCu": 30,
+      "result": "Err(IncorrectProgramId)",
+      "previousCu": 30,
+      "previousResult": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 25,
+      "case": "unsigned update",
+      "controlCu": 25,
+      "result": "Err(MissingRequiredSignature)",
+      "previousCu": 25,
+      "previousResult": "Err(MissingRequiredSignature)"
+    },
+    {
+      "candidateCu": 28,
+      "case": "readonly",
+      "controlCu": 28,
+      "result": "Err(Immutable)",
+      "previousCu": 28,
+      "previousResult": "Err(Immutable)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "truncated account",
+      "controlCu": 42,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 42,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "count short 2",
+      "controlCu": 42,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 42,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "count short 3",
+      "controlCu": 42,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 42,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "count short 4",
+      "controlCu": 42,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 42,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "count short 5",
+      "controlCu": 42,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 42,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "count short 6",
+      "controlCu": 42,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 42,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "count short 7",
+      "controlCu": 42,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 42,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "count short 8",
+      "controlCu": 42,
+      "result": "Err(AccountDataTooSmall)",
+      "previousCu": 42,
+      "previousResult": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 228,
+      "case": "overflow",
+      "controlCu": 228,
+      "result": "Err(ArithmeticOverflow)",
+      "previousCu": 228,
+      "previousResult": "Err(ArithmeticOverflow)"
+    }
+  ]
+}

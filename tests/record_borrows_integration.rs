@@ -219,7 +219,9 @@ fn a_page_run_recovers_full_ids_and_applies_repeated_slots_in_order() {
                 let namespace = Address::new(bytes[..32].try_into().unwrap());
                 let number = u64::from_le_bytes(bytes[32..40].try_into().unwrap());
                 let rows: std::vec::Vec<_> = bytes[40..]
-                    .chunks_exact(10)
+                    .as_chunks::<10>()
+                    .0
+                    .iter()
                     .map(|r| (r[0], u64::from_le_bytes(r[1..9].try_into().unwrap()), r[9]))
                     .collect();
                 Deck::visit_indexed_page_mut(

@@ -1,5 +1,62 @@
 # hopper-runtime
 
+A `tag9` account with `seed_pair` stores a final numeric seed and an
+immutable value before the fixed seeds and bump. `layout::SeedPair`
+encodes them in six or sixteen bytes. The runtime authenticates the
+selected width and all eight fingerprint bytes. `StateMut::seed_pair`
+checks the final bump byte before reading the pair. The fixed seed block
+moves ten bytes in the wide form. Typed tail writes, resizes and
+fixed-block migrations cannot overwrite the pair.
+
+`layout::check_tag9` validates every byte of the layout ID. Stored seeds
+require the exact marker `0x5d` at version one and epoch one. Unseeded
+layouts use three discriminator bits, three version bits and two epoch bits.
+The alias planner keeps the dynamic check across tag formats because
+a packed tag can equal a literal discriminator.
+[Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
+
+When a tiny instruction checks exactly two accounts and uses the owner
+address in a PDA hash, the entrypoint can hold the two views locally.
+Both views refer to the original account records. Duplicates still share
+borrow state. [Compiled cases](../../audit/counter-layout-2026-12-15/README.md)
+
+For a signed `InitAccount` with a single live rent read, the runtime
+handles the threshold in the creation frame. It reads the same sysvar
+and saturates on overflow. [The equivalence proof and compiled cases](../../audit/counter-size-2026-12-15/README.md)
+cover the fallback arithmetic and prefunded addresses.
+
+The exact entrypoint checks each instruction's original account range.
+After a failed check, adjacent limits can use one comparison to distinguish
+short and excessive lists. Empty instruction data retains its own error.
+On sBPF, a lamport transfer reads the installed policy once and checks
+the source before the destination. A denied debit still stops the transfer
+before the credit check. [Compiled replays](../../audit/binary-size-2026-12-15/README.md)
+
+For fixed layouts at schema epoch one, `#[account(fixed_header)]` packs
+versions 0 through 63 and the epoch into byte 1. The fingerprint spans
+bytes 2 through 9. Epoch zero still reads as one. A larger version uses
+the 11-byte format. The version is never truncated.
+
+Fixed `#[account(header11)]` layouts store the epoch at byte 2, the full
+fingerprint at bytes 3 through 10 and the body from byte 11. The `header12`
+format has a two-byte epoch, a fingerprint at byte 4 and a body at byte 12.
+Use `LayoutContract::validate_header` before reading the body and
+`layout::read_layout_epoch::<T>` for the stored epoch. Untyped header
+readers assume the original 16-byte format. Switching formats changes
+the layout ID and requires an explicit migration.
+
+Use `transfer_lamports` for an exact amount. The account close helper
+uses the entire source balance after acquiring the data borrow. Both
+paths check the lamport policy and writability of both accounts before
+writing either balance. The caller must authenticate the debit.
+[Balance limits and compiled replays](../../audit/vault-dispatch-2026-12-15/README.md)
+
+The shared dispatcher returns nonzero custom error codes unchanged and
+maps `Custom(0)` to `1u64 << 32`. It negates each custom code in 32 bits
+and subtracts the widened result from `2^32`. Built-in codes use a wrapping
+64-bit offset from the same value. The [compiled replays](../../audit/layout-identity-2026-12-15/README.md)
+cover error codes, account state, write permissions and compute costs.
+
 [![Crates.io](https://img.shields.io/crates/v/hopper-runtime.svg)](https://crates.io/crates/hopper-runtime)
 [![Docs.rs](https://img.shields.io/docsrs/hopper-runtime)](https://docs.rs/hopper-runtime)
 

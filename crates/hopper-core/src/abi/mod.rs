@@ -11,11 +11,13 @@
 mod boolean;
 mod field_ref;
 mod integers;
+mod permissions;
 mod typed_address;
 
 pub use boolean::WireBool;
 pub use field_ref::{FieldMut, FieldRef};
 pub use integers::{WireI128, WireI16, WireI32, WireI64, WireU128, WireU16, WireU32, WireU64};
+pub use permissions::PermissionByte;
 pub use typed_address::{
     Authority, Mint, Program, Token, TokenAccount, TypedAddress, UntypedAddress,
 };

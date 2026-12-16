@@ -270,6 +270,21 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Rol
             n_disc = n.upper("HOPPER_", "_DISC")
         )?;
         writeln!(f, "    return HOPPER_CLIENT_OK;")?;
+    } else if layout.has_short_header() {
+        writeln!(
+            f,
+            "    if (data_len < {}u) return HOPPER_CLIENT_BUFFER_TOO_SMALL;",
+            layout.header_prefix_len()
+        )?;
+        if layout.has_tag9() {
+            writeln!(
+                f,
+                "    if ((data[0] & 0x{:02x}u) != {}u) return HOPPER_CLIENT_LAYOUT_MISMATCH;",
+                layout.tag9_mask(),
+                layout.initial_tag() & layout.tag9_mask()
+            )?;
+        }
+        writeln!(f, "    return memcmp(data + {}u, {}, HOPPER_LAYOUT_ID_LENGTH) == 0 ? HOPPER_CLIENT_OK : HOPPER_CLIENT_LAYOUT_MISMATCH;",layout.layout_id_offset(),n.upper("HOPPER_", "_LAYOUT_ID"))?;
     } else {
         writeln!(
             f,

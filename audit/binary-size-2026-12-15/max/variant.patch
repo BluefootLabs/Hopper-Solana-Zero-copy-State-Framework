@@ -1,0 +1,13 @@
+--- a/crates/hopper-runtime/src/rent.rs
++++ b/crates/hopper-runtime/src/rent.rs
+@@ -252,7 +252,9 @@
+ #[cold]
+ #[inline(never)]
+ fn prefunded_shortfall(target: u64, current: u64) -> u64 {
+-    target.saturating_sub(current)
++    // Charge the difference up to the higher of the target and the
++    // existing balance. The minuend is never smaller than current.
++    target.max(current).wrapping_sub(current)
+ }
+ 
+ /// Per-invocation cache of the Rent sysvar, in the reserved heap scratch

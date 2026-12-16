@@ -20,7 +20,7 @@ fn verify_page(folded: bool) {
     let payer = Pubkey::new_unique();
     let book = Pubkey::new_unique();
     let signer = Pubkey::new_unique();
-    let mut bank = BTreeMap::from([(system, sys), (payer, Account::new(50_000_000, 0, &system))]);
+    let mut bank = BTreeMap::from([(system, sys), (payer, Account::empty(50_000_000, &system))]);
     let mut run = |data: Vec<u8>, metas: Vec<AccountMeta>, success: bool| {
         let inputs: Vec<_> = metas
             .iter()

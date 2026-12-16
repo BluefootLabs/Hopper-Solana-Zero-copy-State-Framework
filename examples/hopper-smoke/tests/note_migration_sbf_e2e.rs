@@ -89,8 +89,8 @@ fn v1_note_migrates_on_first_touch_and_stays_v2_after() {
     let created = svm.process(
         &init_note_instruction(program_id, payer, note),
         &[
-            (payer, Account::new(1_000_000_000, 0, &Pubkey::default())),
-            (note, Account::new(0, 0, &Pubkey::default())),
+            (payer, Account::empty(1_000_000_000, &Pubkey::default())),
+            (note, Account::empty(0, &Pubkey::default())),
             LiteSvmHarness::system_program_account(),
         ],
     );
@@ -118,7 +118,7 @@ fn v1_note_migrates_on_first_touch_and_stays_v2_after() {
     let migrated = svm.process(
         &touch_note_instruction(program_id, payer, note),
         &[
-            (payer, Account::new(1_000_000_000, 0, &Pubkey::default())),
+            (payer, Account::empty(1_000_000_000, &Pubkey::default())),
             (note, v1),
         ],
     );
@@ -143,7 +143,7 @@ fn v1_note_migrates_on_first_touch_and_stays_v2_after() {
     let touched = svm.process(
         &touch_note_instruction(program_id, payer, note),
         &[
-            (payer, Account::new(1_000_000_000, 0, &Pubkey::default())),
+            (payer, Account::empty(1_000_000_000, &Pubkey::default())),
             (note, v2),
         ],
     );
@@ -196,7 +196,7 @@ fn foreign_layout_in_the_note_slot_fails_bind() {
     let result = svm.process(
         &touch_note_instruction(program_id, payer, intruder),
         &[
-            (payer, Account::new(1_000_000_000, 0, &Pubkey::default())),
+            (payer, Account::empty(1_000_000_000, &Pubkey::default())),
             (intruder, blank.clone()),
         ],
     );

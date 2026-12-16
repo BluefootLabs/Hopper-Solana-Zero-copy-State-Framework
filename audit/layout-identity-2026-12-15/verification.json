@@ -1,0 +1,243 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+    "platform-tools": "v1.57",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "host": {
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "workspace": {
+      "passed": 3608,
+      "failed": 0,
+      "ignored": 147
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "trybuild": "compile_fail_cases passed",
+    "clippyWarningsDenied": true,
+    "rustfmt": "checked changed Rust files",
+    "offlineComparisonTests": 7
+  },
+  "programs": {
+    "firstBuild": "2026-12-15 20:44 UTC",
+    "repeatBuild": "2026-12-15 20:49 UTC",
+    "gridSha256": "ebdd3d79006d29d869cc8cad725e2f858d7c32d03e0ae42d212af30b426fd0a7",
+    "rebuiltGrid": 28,
+    "localVariants": 10,
+    "extensionsReused": 19,
+    "extensionsFrom": "../binary-size-2026-12-15/extensions.json",
+    "extensionsSha256": "82b10f3557b7ccf80cc3515f631e18f5b39cf5ede694caea1b226408caf94c9d",
+    "compiledChecks": {
+      "passed": 26,
+      "failed": 0,
+      "ignored": 0
+    },
+    "pointerTable": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "accountWalk": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "replays": {
+      "table": 60,
+      "walk": 60,
+      "vault": 32,
+      "storedAuthority": 32
+    },
+    "independentGateCases": 37
+  },
+  "samePda": {
+    "compilerProfile": {
+      "CARGO_PROFILE_RELEASE_LTO": "fat",
+      "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+      "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+      "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+    },
+    "alternatePatchSha256": "804ab68bd16495cc1fd41bd0cf29bb4b0cf35428e5cc603708623cef2a91e7b1",
+    "alternateElfSha256": "171e413db59b9ef4c5881c0da5dc441f6b6f54b961d52e9d1ade1432b3b2fdc1",
+    "currentElfSha256": "8033981c8b6bdb132994b9a4cfa92391506abbdbaa3dff53564229af05869283",
+    "alternateBytes": 3208,
+    "currentBytes": 3200,
+    "calls": 24,
+    "test": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "miri": {
+    "coreAndNative": {
+      "passed": 76,
+      "failed": 0,
+      "ignored": 0
+    },
+    "errorEncoding": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "fixedHeaders": {
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "kani": {
+    "runtime": {
+      "verified": 16,
+      "harnesses": [
+        "error::custom_error_matches_loader_code",
+        "layout::header12_checks_all_identity_bytes",
+        "layout::header11_checks_all_identity_bytes",
+        "layout::packed_header_checks_each_component",
+        "layout::tag9_checks_each_component",
+        "rejected_count_keeps_the_direction_of_the_error",
+        "rent::funding_shortfall_never_overcharges",
+        "rent::local_rent_scale_matches_native",
+        "segment_borrow::kani_proofs::release_removes_exact_borrow_and_preserves_others",
+        "segment_borrow::kani_proofs::fingerprint_collision_different_addresses_do_not_conflict",
+        "segment_borrow::kani_proofs::overlapping_reads_are_shared_for_same_account",
+        "segment_borrow::kani_proofs::overlapping_write_blocks_same_account_accesses",
+        "segment_borrow::kani_proofs::range_overlap_is_symmetric_for_arbitrary_u32s",
+        "tail::kani_proofs::tail_payload_bounds_checks_arbitrary_prefixes",
+        "tail::kani_proofs::bounded_vec_mutators_preserve_capacity",
+        "tail::kani_proofs::bounded_string_decode_never_exceeds_capacity"
+      ]
+    },
+    "spl": {
+      "verified": 74,
+      "harnesses": [
+        "layout::kani_proofs::system_upgrade_nonce_account_matches_reference",
+        "layout::kani_proofs::system_authorize_nonce_account_matches_reference",
+        "layout::kani_proofs::system_initialize_nonce_account_matches_reference",
+        "layout::kani_proofs::system_withdraw_nonce_account_matches_reference",
+        "layout::kani_proofs::system_advance_nonce_account_matches_reference",
+        "layout::kani_proofs::system_create_account_matches_reference",
+        "layout::kani_proofs::system_assign_matches_reference",
+        "layout::kani_proofs::system_allocate_matches_reference",
+        "layout::kani_proofs::system_transfer_matches_reference",
+        "layout::kani_proofs::spl_set_authority_none_matches_reference",
+        "layout::kani_proofs::spl_set_authority_some_matches_reference",
+        "layout::kani_proofs::spl_initialize_account3_matches_reference",
+        "layout::kani_proofs::spl_initialize_account2_matches_reference",
+        "layout::kani_proofs::spl_single_byte_matches_reference",
+        "layout::kani_proofs::spl_burn_checked_matches_reference",
+        "layout::kani_proofs::spl_mint_to_checked_matches_reference",
+        "layout::kani_proofs::spl_approve_checked_matches_reference",
+        "layout::kani_proofs::spl_transfer_checked_matches_reference",
+        "layout::kani_proofs::spl_burn_matches_reference",
+        "layout::kani_proofs::spl_mint_to_matches_reference",
+        "layout::kani_proofs::spl_approve_matches_reference",
+        "layout::kani_proofs::spl_transfer_matches_reference",
+        "layout::kani_proofs::system_upgrade_nonce_account_layout",
+        "layout::kani_proofs::system_authorize_nonce_account_layout",
+        "layout::kani_proofs::system_initialize_nonce_account_layout",
+        "layout::kani_proofs::system_withdraw_nonce_account_layout",
+        "layout::kani_proofs::system_advance_nonce_account_layout",
+        "layout::kani_proofs::system_create_account_allow_prefund_layout",
+        "layout::kani_proofs::system_create_account_layout",
+        "layout::kani_proofs::system_assign_layout",
+        "layout::kani_proofs::system_allocate_layout",
+        "layout::kani_proofs::system_transfer_layout",
+        "layout::kani_proofs::spl_set_authority_none_layout",
+        "layout::kani_proofs::spl_set_authority_some_layout",
+        "layout::kani_proofs::spl_initialize_account3_layout",
+        "layout::kani_proofs::spl_initialize_account2_layout",
+        "layout::kani_proofs::spl_single_byte_discriminators",
+        "layout::kani_proofs::spl_burn_checked_layout",
+        "layout::kani_proofs::spl_mint_to_checked_layout",
+        "layout::kani_proofs::spl_approve_checked_layout",
+        "layout::kani_proofs::spl_transfer_checked_layout",
+        "layout::kani_proofs::spl_burn_layout",
+        "layout::kani_proofs::spl_mint_to_layout",
+        "layout::kani_proofs::spl_approve_layout",
+        "layout::kani_proofs::spl_transfer_layout",
+        "layout::kani_proofs::initialize_account_is_single_byte_1",
+        "layout::kani_proofs::close_account_is_single_byte_9",
+        "layout::kani_proofs::revoke_is_single_byte_5",
+        "layout::kani_proofs::burn_len_is_9",
+        "layout::kani_proofs::burn_amount_le_at_offset_1",
+        "layout::kani_proofs::burn_discriminator",
+        "layout::kani_proofs::mint_to_len_is_9",
+        "layout::kani_proofs::mint_to_amount_le_at_offset_1",
+        "layout::kani_proofs::mint_to_discriminator",
+        "layout::kani_proofs::approve_len_is_9",
+        "layout::kani_proofs::approve_amount_le_at_offset_1",
+        "layout::kani_proofs::approve_discriminator",
+        "layout::kani_proofs::transfer_len_is_9",
+        "layout::kani_proofs::transfer_amount_le_at_offset_1",
+        "layout::kani_proofs::transfer_discriminator",
+        "layout::kani_proofs::recover_nested_is_single_byte_2",
+        "layout::kani_proofs::create_idempotent_is_single_byte_1",
+        "layout::kani_proofs::create_is_single_byte_0",
+        "encoding::kani_proofs::write_str_length_prefix_is_u32_le",
+        "encoding::kani_proofs::write_option_u64_some_is_tag_then_le_value",
+        "encoding::kani_proofs::write_option_u64_none_is_single_zero_byte",
+        "encoding::kani_proofs::write_option_some_tag_is_one_tag",
+        "encoding::kani_proofs::write_option_none_is_zero_tag",
+        "encoding::kani_proofs::write_bool_is_zero_or_one",
+        "encoding::kani_proofs::write_u64_le_lands_le_and_advances_eight",
+        "encoding::kani_proofs::write_u32_le_lands_le_and_advances_four",
+        "encoding::kani_proofs::write_u16_le_lands_le_and_advances_two",
+        "encoding::kani_proofs::write_disc_is_write_u8",
+        "encoding::kani_proofs::write_u8_lands_at_cursor_and_advances_one"
+      ]
+    },
+    "nativeSelected": {
+      "verified": 18,
+      "harnesses": [
+        "raw_input::kani_proofs::trap_slot_zero_marker_0xfe_max_forward_reference",
+        "raw_input::kani_proofs::trap_slot_zero_marker_0x01_forward_reference",
+        "raw_input::kani_proofs::trap_slot_zero_marker_0x00_self_reference",
+        "raw_input::kani_proofs::trap_fires_on_any_duplicate_marker_at_slot_zero",
+        "raw_input::kani_proofs::trap_fires_in_scan_frame_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_in_scan_frame_dl0",
+        "raw_input::kani_proofs::trap_fires_in_fast_walk_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_in_fast_walk_dl0",
+        "raw_input::kani_proofs::trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_on_malformed_marker_in_materialize_range_dl0",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_slot_zero",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_dl_nonzero",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_dl0",
+        "raw_input::kani_proofs::account_pair_rejects_bad_second_marker",
+        "raw_input::kani_proofs::account_pair_keeps_canonical_pointers",
+        "raw_input::kani_proofs::stride_lemma_matches_checked_align_offset_formula",
+        "raw_input::kani_proofs::differential_two_accounts_symbolic_markers::first_8::canonical_1::ix_8",
+        "raw_input::kani_proofs::differential_two_accounts_symbolic_markers::first_0::duplicate::ix_1"
+      ]
+    }
+  },
+  "fuzzExecutions": {
+    "fuzz_account_view_load": 1125621,
+    "fuzz_decode_header": 8013542,
+    "fuzz_decode_segments": 13424029,
+    "fuzz_instruction_frame": 13035950,
+    "fuzz_pod_overlay": 19839627
+  },
+  "cycleFilesSha256NormalizedLf": {
+    "crates/hopper-runtime/src/lib.rs": "7aef81812a108bf238b39365bfac0aedf6adc235dc4606d22f8d9011be4c5b5d",
+    "crates/hopper-runtime/src/error.rs": "01b237b50d2a98164f41a5c51fde68aa3142fc6b93dc92f8c4c24bace04cac85",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "571cd02ac3ffd870e5bd20154dad6b3147ec2b5fc6a3e28959c3f1029eb3482a",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "835941dc80477205df96f9c06b35aaee941e5f14afd1958ff4c01bee0864c856",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs": "8e16ad0a34ede39b03fad32de46b8a37ada56bf3049240f45dfef8a50b449442",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "0a0c7fecb5464f76d1b4f163eb0e62506a7731f87716ab2ba1ad4333ce4a9d24",
+    "bench/framework-comparison/verifier/tests/layout_identity.rs": "eb7e250564247be749e91126460595c5b3e1a4860b8df391b18e4f66081f75db",
+    "bench/framework-comparison/verifier/tests/support/layout_bits.rs": "77ae00ee13f2aa754f2a560302edb7a48e4b7be5466ec5b07223fecff8c1f20e",
+    "scripts/bench-framework-comparison.py": "4aeca517ec3b9d49c739021882aa2d2bbdd6e4bbdaab7e61f414b128462aee19"
+  },
+  "unsafeInventory": {
+    "publicPackages": 29,
+    "files": 402,
+    "sites": 1095,
+    "hashesChanged": 0
+  }
+}

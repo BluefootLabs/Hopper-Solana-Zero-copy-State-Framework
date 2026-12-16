@@ -36,6 +36,43 @@ An SBF build fails when `cargo-build-sbf` reports `overflows the maximum allowed
 
 Run `cargo test` in the nearest project root. Flags and filters pass through to cargo. `--watch` re-runs tests on save.
 
+### `hopper pack [--compact-headers] [--fold-returns] [--short-loads [--gate-calls] [--share-tails]] <built.so> <deployment.so>`
+
+Write a smaller sBPF v3 deployment file. The output path must be new.
+The base command removes section metadata. Keep the original for debugging.
+
+- `--compact-headers` removes empty program headers at the end of the table.
+- `--fold-returns` replaces unconditional jumps to exits with direct returns.
+- `--short-loads` in this checkout shortens constants and combines a load
+  with its only stack store when the temporary is overwritten before reuse.
+  This changes code offsets. The packer updates the entrypoint, direct
+  calls and jumps. It refuses invalid destinations and requires a single
+  final text segment. By default, any indirect call stops this rewrite.
+- `--share-tails` requires `--short-loads`. It shares identical runs of
+  register moves that jump to equivalent returns through the same direct
+  callee. The packer leaves each check and return value in place.
+- `--gate-calls` requires `--short-loads` and the unstripped Rust sBPF v3
+  link produced with `-C link-arg=--emit-relocs`. Use it only with trusted
+  Hopper builds where the runtime alone writes the checker slot at
+  `HEAP_START + 8` and the compiler emits the function references.
+  It checks the source of each indirect call and rewrites the address of
+  the installed checker. It cannot establish exclusive heap access for
+  arbitrary code. Omit both text rewrites for custom pointer arithmetic,
+  handwritten function addresses or unsupported indirect calls.
+
+For direct calls, use the ordinary compiler output. For a Hopper program
+with checker calls, pass the link before stripping symbols and relocations.
+
+```sh
+hopper pack --compact-headers --fold-returns --short-loads --share-tails program.so program.deploy.so
+hopper pack --compact-headers --fold-returns --short-loads --share-tails --gate-calls linked.so checked.deploy.so
+```
+
+Keep the link and verify the exact deployment file before use. The
+[reproduction steps](../audit/gate-calls-2026-12-15/README.md#reproduction)
+include a check that the link and the benchmark have identical loaded
+segments and entrypoints.
+
 ### `hopper deploy [--dry-run] [--no-build] [-p|--package <crate>] [--cluster <name>] [solana program deploy args]`
 
 Build and upload the current program on a cluster through the Solana CLI. This

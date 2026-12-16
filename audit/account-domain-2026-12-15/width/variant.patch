@@ -1,0 +1,329 @@
+--- a/crates/hopper-macros/src/lib.rs
++++ b/crates/hopper-macros/src/lib.rs
+@@ -839,8 +839,15 @@
+         )
+     }};
+     (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr $(, share_funded = $shared:expr)?) => {{
++        let mut __space=$space;
++        $(
++          if <$layout as $crate::hopper_runtime::layout::LayoutContract>::ZERO_WORD
++           && $index+1==<$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_PARTS.len(){
++              __space+=8*usize::from($seed!=[0;8]);
++          }
++        )*
+         $crate::hopper_init!(
+-            @create $payer, $account, $system, $program_id, $layout, $space,
++            @create $payer, $account, $system, $program_id, $layout, __space,
+             signers = $signers, bump = $bump, rent = $rent,
+             refuse_existing = false,
+             entry_ungated = $entry_ungated, $(share_funded = $shared,)?
+@@ -949,6 +956,9 @@
+         #[allow(unsafe_code)]
+         let data = unsafe { account.created_data_mut_at(__hopper_entry_ungated) }?;
+         // One length test for the header, the stored seeds and the bump.
++        if <$layout as $crate::hopper_runtime::layout::LayoutContract>::ZERO_WORD && data.len() != space as usize {
++            Err($crate::hopper_runtime::ProgramError::AccountDataTooSmall)?;
++        }
+         if data.len() < <$layout>::LEN {
+             Err($crate::hopper_runtime::ProgramError::AccountDataTooSmall)?;
+         }
+--- a/crates/hopper-runtime/src/layout.rs
++++ b/crates/hopper-runtime/src/layout.rs
+@@ -611,6 +611,22 @@
+     index: usize,
+     seed: &[u8],
+ ) -> ProgramResult {
++    if T::ZERO_WORD && index + 1 == T::SEED_PARTS.len() {
++        let Ok(word) = <&[u8; 8]>::try_from(seed) else {
++            return Err(ProgramError::InvalidSeeds);
++        };
++        if *word == [0; 8] {
++            if data.len() != T::SIZE {
++                return ProgramError::err_data_too_small();
++            }
++            return Ok(());
++        }
++        let Some(dst) = data.get_mut(T::SIZE..T::SIZE + 8) else {
++            return ProgramError::err_data_too_small();
++        };
++        dst.copy_from_slice(word);
++        return Ok(());
++    }
+     match T::SEED_PARTS.get(index) {
+         Some(SeedPart::Stored { offset, len }) if seed.len() == *len => {
+             match data.get_mut(*offset..*offset + *len) {
+@@ -950,6 +966,7 @@
+     /// `#[hopper::state(seeds = [..])]` sets it to the layout's
+     /// [`StoredSeeds::PARTS`]. Code that is generic over the layout reads it
+     /// here to refuse a header write that would not store them.
++    const ZERO_WORD: bool = false;
+     const SEED_PARTS: &'static [SeedPart] = &[];
+ 
+     /// Where the stored seeds and the bump sit: account-absolute offset and
+@@ -1010,6 +1027,19 @@
+     /// account what I think it is?" check.
+     #[inline(always)]
+     fn validate_header(data: &[u8]) -> ProgramResult {
++        if Self::ZERO_WORD {
++            if data.len() != Self::SIZE && data.len() != Self::SIZE + 8 {
++                return ProgramError::err_data_too_small();
++            }
++            let id = u64::from_le_bytes(Self::LAYOUT_ID) ^ data.len() as u64;
++            return check_tag9(
++                data,
++                Self::DISC,
++                Self::VERSION,
++                &id.to_le_bytes(),
++                Self::SCHEMA_EPOCH,
++            );
++        }
+         if data.len() < Self::required_len() {
+             return ProgramError::err_data_too_small();
+         }
+@@ -1235,6 +1265,7 @@
+ 
+ #[inline(always)]
+ pub(crate) fn write_tag9<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
++    let width = if T::ZERO_WORD { data.len() as u64 } else { 0 };
+     let Some(h) = data.first_chunk_mut::<TAG9_HEADER_LEN>() else {
+         return ProgramError::err_data_too_small();
+     };
+@@ -1253,7 +1284,8 @@
+         }
+         SEEDED_DISC
+     };
+-    h[1..].copy_from_slice(&T::LAYOUT_ID);
++    let id = u64::from_le_bytes(T::LAYOUT_ID) ^ width;
++    h[1..].copy_from_slice(&id.to_le_bytes());
+     Ok(())
+ }
+ 
+--- a/crates/hopper-macros-proc/src/state.rs
++++ b/crates/hopper-macros-proc/src/state.rs
+@@ -47,6 +47,7 @@
+     epoch8: bool,
+     fixed_header: bool,
+     tag9: bool,
++    zero_word: bool,
+     /// Compact layouts only: opt into a program-managed dynamic tail
+     /// (`[disc][fixed_head][tail]`) with no length prefix, typically overlaid
+     /// with a zero-copy collection (TailVec/TailRing/TailSlab) via the
+@@ -124,6 +125,7 @@
+             epoch8: false,
+             fixed_header: false,
+             tag9: false,
++            zero_word: false,
+             compact: false,
+             dynamic: false,
+             accessors: false,
+@@ -674,12 +676,14 @@
+             pub fn write_init_header
+         }
+     };
++    let zero_word = options.zero_word;
+     let seeds_any_bump = options.any_bump;
+     let seed_parts_const = if seeded_layout {
+         quote! {
+             const SEED_PARTS: &'static [::hopper::__runtime::layout::SeedPart] =
+                 <#name as ::hopper::__runtime::layout::StoredSeeds>::PARTS;
+             const SEED_BLOCK: (usize, usize) = (#name::SEEDS_OFFSET, #name::SEEDS_LEN);
++            const ZERO_WORD: bool = #zero_word;
+             const SEEDS_ANY_BUMP: bool = #seeds_any_bump;
+         }
+     } else {
+@@ -2227,7 +2231,7 @@
+     let mut fingerprint = String::from("|seeds");
+     let mut stored_names: Vec<&syn::Ident> = Vec::new();
+     let mut stored_types: Vec<Type> = Vec::new();
+-    for seed in seeds {
++    for (at, seed) in seeds.iter().enumerate() {
+         match seed {
+             SeedDecl::Stored {
+                 name: seed_name,
+@@ -2260,6 +2264,19 @@
+                 // Where this seed sits in the block: after the ones before it.
+                 let before = stored_types.clone();
+                 fingerprint.push_str(&format!(":stored={seed_name}:{}", canonical_wire_stem(ty)));
++                let marker: Type = syn::parse_quote!([u8; 0]);
++                let ty = if options.zero_word && at + 1 == seeds.len() {
++                    if !matches!(declared_ty, Type::Path(p) if p.path.is_ident("u64")) {
++                        return Err(syn::Error::new(
++                            seed_name.span(),
++                            "expected a final u64 seed",
++                        ));
++                    }
++                    fingerprint.push_str("|zero-word");
++                    &marker
++                } else {
++                    ty
++                };
+                 parts.push(quote! {
+                     ::hopper::__runtime::layout::SeedPart::Stored {
+                         offset: #name::SEEDS_OFFSET
+@@ -2989,6 +3006,10 @@
+         if meta.path.is_ident("raw_tail") {
+             let value: syn::LitBool = meta.value()?.parse()?;
+             options.raw_tail = value.value;
++            return Ok(());
++        }
++        if meta.path.is_ident("zero_word") {
++            options.zero_word = true;
+             return Ok(());
+         }
+         if meta.path.is_ident("tag9") {
+--- a/crates/hopper-runtime/src/account_wrappers.rs
++++ b/crates/hopper-runtime/src/account_wrappers.rs
+@@ -923,6 +923,9 @@
+     /// or of the seeds it stores when that is later.
+     #[inline(always)]
+     fn tail_start() -> usize {
++        if T::ZERO_WORD {
++            return usize::MAX;
++        }
+         let layout = T::required_len();
+         let seeds = T::SEED_BLOCK.0 + T::SEED_BLOCK.1;
+         if seeds > layout {
+--- a/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
+@@ -52,7 +52,7 @@
+     pub limit: u64,
+ }
+ 
+-#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], any_bump)]
++#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], zero_word, any_bump)]
+ pub struct Proposal {
+     pub executed: u8,
+     pub approvals: u8,
+--- a/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
+@@ -430,7 +430,7 @@
+     treasury = account(&result, &treasury_key);
+     let proposal = account(&result, &t.proposal.0);
+     assert_eq!(word(&treasury, HEADER + 35), 1);
+-    assert_eq!(proposal.data.len(), PROPOSAL_LEN);
++    assert_eq!(proposal.data.len(), PROPOSAL_LEN - 8);
+     assert_eq!(&proposal.data[HEADER..HEADER + 2], &[0, 0]);
+     assert_eq!(&proposal.data[HEADER + 2..HEADER + 34], MEMBER_ONE.as_ref());
+     assert_eq!(&proposal.data[HEADER + 34..HEADER + 66], RECIPIENT.as_ref());
+@@ -439,8 +439,7 @@
+         &proposal.data[HEADER + 106..HEADER + 138],
+         treasury_key.as_ref()
+     );
+-    assert_eq!(word(&proposal, HEADER + 138), 0);
+-    assert_eq!(proposal.data[HEADER + 146], t.proposal.1);
++    assert_eq!(proposal.data[HEADER + 138], t.proposal.1);
+ 
+     (
+         Flow {
+@@ -730,7 +729,9 @@
+     // The number is the `_` seed: a proposal of this treasury with any
+     // number stored is approved.
+     let mut renumbered = flow.proposal.clone();
+-    renumbered.data[PROPOSAL_LEN - 9..PROPOSAL_LEN - 1].copy_from_slice(&7u64.to_le_bytes());
++    renumbered.data.extend_from_slice(&7u64.to_le_bytes());
++    assert!(approve(renumbered.clone()).raw_result.is_err());
++    renumbered.data[1] ^= ((PROPOSAL_LEN-8)^PROPOSAL_LEN) as u8;
+     assert_eq!(approve(renumbered).raw_result, Ok(()));
+ }
+ 
+@@ -1258,3 +1259,100 @@
+         states.len()
+     );
+ }
++
++/// The proposal number is an immutable seed. Its range and the overflow
++/// behavior at the end of that range must survive changes in storage.
++#[test]
++#[ignore = "requires the compiled treasury fixture"]
++fn proposal_numbers_preserve_the_full_nonce_and_bump() {
++    let mut t = Treasury::new();
++    t.svm.sysvars_mut().rent.lamports_per_byte = 2_575;
++    let (base, _) = run_to_creation(&t, MEMBER_FIELDS);
++    let nonce = HEADER + 35;
++    for id in [
++        0,
++        1,
++        2,
++        255,
++        256,
++        65535,
++        65536,
++        u64::from(u32::MAX),
++        1 << 32,
++        1 << 63,
++        u64::MAX - 1,
++        u64::MAX,
++    ] {
++        let bytes = id.to_le_bytes();
++        let seeds: &[&[u8]] = &[b"proposal", t.treasury.0.as_ref(), &bytes];
++        t.proposal = Pubkey::find_program_address(seeds, &PROGRAM);
++        let (key, bump) = t.proposal;
++        let mut flow = clone(&base);
++        flow.treasury.data[nonce..nonce + 8].copy_from_slice(&bytes);
++        let mut data = vec![7];
++        data.extend_from_slice(&250_000u64.to_le_bytes());
++        data.push(bump);
++        let payer = wallet(1_000_000_000);
++        let create = t.run(
++            &data,
++            &[
++                (MEMBER_ONE, true, true, payer.clone()),
++                (t.treasury.0, false, true, flow.treasury.clone()),
++                (t.member_one.0, false, false, flow.member_one.clone()),
++                (RECIPIENT, false, false, wallet(1_000_000)),
++                (key, false, true, Account::default()),
++                t.system(),
++            ],
++        );
++        if id == u64::MAX {
++            assert_eq!(create.raw_result, Err(InstructionError::ArithmeticOverflow));
++            assert_eq!(account(&create, &t.treasury.0), flow.treasury);
++            assert_eq!(account(&create, &MEMBER_ONE), payer);
++            assert_eq!(account(&create, &key), Account::default());
++            println!(
++                "nonce-case {}",
++                serde_json::json!({"id":id,"create":create.compute_units_consumed,"error":"ArithmeticOverflow"})
++            );
++            continue;
++        }
++        assert_eq!(create.raw_result, Ok(()), "id {id}");
++        flow.treasury = account(&create, &t.treasury.0);
++        assert_eq!(word(&flow.treasury, nonce), id + 1);
++        flow.proposal = account(&create, &key);
++        let stored = &flow.proposal;
++        assert_eq!(stored.owner, PROGRAM);
++        let len = stored.data.len();
++        let rent = t.svm.rent().minimum_balance(len);
++        assert_eq!(stored.lamports, rent);
++        assert_eq!(
++            account(&create, &MEMBER_ONE).lamports,
++            payer.lamports - rent
++        );
++        assert_eq!(
++            &stored.data[HEADER..HEADER + 138],
++            &base.proposal.data[HEADER..HEADER + 138]
++        );
++        assert_eq!(len, PROPOSAL_LEN - 8 * usize::from(id == 0));
++        assert_eq!(stored.data[HEADER + 138], bump);
++        if id != 0 {
++            assert_eq!(word(stored, HEADER + 139), id);
++            let mut bad = clone(&flow);
++            bad.proposal.data.truncate(PROPOSAL_LEN - 8);
++            assert!(vote(&t, &bad, MEMBER_TWO).raw_result.is_err());
++        }
++
++        let approve = vote(&t, &flow, MEMBER_TWO);
++        assert_eq!(approve.raw_result, Ok(()));
++        flow.proposal = account(&approve, &key);
++        let pay = execute(&t, &flow);
++        assert_eq!(pay.raw_result, Ok(()));
++        let mut expected = flow.proposal.clone();
++        expected.data[HEADER] = 1;
++        assert_eq!(account(&pay, &key), expected);
++        assert_eq!(account(&pay, &RECIPIENT).lamports, 1_250_000);
++        println!(
++            "nonce-case {}",
++            serde_json::json!({"id":id,"address":key.to_string(),"bump":bump,"bytes":len,"minimumLamports":rent,"create":create.compute_units_consumed,"approve":approve.compute_units_consumed,"execute":pay.compute_units_consumed})
++        );
++    }
++}

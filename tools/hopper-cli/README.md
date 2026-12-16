@@ -7,6 +7,12 @@ Generate clients for application integration, inspect account data, and review
 declared permissions before upgrades. Inspection over supplied files works
 offline; deployment and live account or transaction queries use RPC.
 
+For fixed accounts, `hopper manager accounts read` uses the manifest to
+locate the fingerprint at byte 2 for a 10-byte `fixed_header`, byte 3
+for `header11` and byte 4 for `header12` or the default 16-byte header.
+Use `hopper schema export` to see the offsets. Versions above 63 use
+`header11` when the declaration selects `fixed_header`.
+
 ## Recent additions
 
 In 0.6, a program with an account-key address argument exports its alternate instruction tag in the manifest. `hopper explain instruction <manifest> <tag>` identifies the handler and argument. Its generated TypeScript client can fit a multi-instruction draft to the selected Solana message limit before signing. [Fit a draft and inspect its instructions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/CLIENT_GENERATION.md#pack-address-arguments)
@@ -14,6 +20,18 @@ In 0.6, a program with an account-key address argument exports its alternate ins
 In 0.6, `hopper pack target/deploy/my_program.so my_program.deploy.so` writes a smaller sBPF v3 file for deployment. Give it a new output path and keep the compiler output for symbols and profiling. Run release verification on the exact file you intend to deploy. [Measurements and devnet receipts](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/sbpf-pack-2026-12-11)
 
 Use `hopper pack --compact-headers --fold-returns target/deploy/my_program.so my_program.deploy.so` to remove trailing empty ELF program headers and replace unconditional branches that lead to a return. Each option also works independently. Both preserve virtual instruction addresses. [Deployment size and compute measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/framework-cycle-2026-12-12/deployment-scorecard.md)
+
+This checkout adds `hopper pack --short-loads`. It shortens constants that fit
+a signed 32-bit immediate and can store one directly on the stack when the
+temporary register is overwritten before reuse. It relocates the entrypoint,
+branches and direct calls. Add `--share-tails` to merge identical
+return paths. With indirect calls, omit both options unless every call
+uses Hopper's write checker. For that case, add `--gate-calls` and use
+the unstripped link built with `-C link-arg=--emit-relocs`. This requires
+trusted Rust code, compiler-generated function pointers and exclusive
+runtime access to the reserved checker slot.
+Keep the original ELF for symbol addresses. Test the resulting file before
+deployment. [Measurements and limits](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/gate-calls-2026-12-15/README.md)
 
 In 0.6, `hopper init --template quasar-port` generates a multisig with a bounded member list. To rename it or add a member, pass the writable multisig, a signing authority and enough additional signing members to meet its threshold. The generated README gives a 2-of-3 example.
 
@@ -319,6 +337,14 @@ security-test commands are manifest-backed scaffolds unless a project extends
 the generated files into a production workflow.
 
 Docs: <https://docs.rs/crate/hopper-cli>
+
+## Packed indexed pages
+
+For indexed layouts with a ten-byte header, `hopper compile` writes
+`indexes[].addressId` for PDA derivation. The generated TypeScript
+decoder checks `layouts[].layoutId` against account bytes 2 through 9.
+The CLI rejects a missing or inconsistent address ID on these pages.
+Use a matching CLI and rebuild the client when migrating a collection.
 
 ## Record-aware TypeScript clients
 

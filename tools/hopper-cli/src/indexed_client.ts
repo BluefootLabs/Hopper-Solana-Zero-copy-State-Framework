@@ -70,7 +70,7 @@ function pageAddress(index: Index, program: PublicKey, namespace: PublicKey, num
   const seed = new Uint8Array(8);
   new DataView(seed.buffer).setBigUint64(0, number, true);
   return PublicKey.findProgramAddressSync([
-    new TextEncoder().encode("hopper-index-v1"), Uint8Array.from(index.layoutId), namespace.toBytes(), seed
+    new TextEncoder().encode("hopper-index-v1"), Uint8Array.from(index.addressId), namespace.toBytes(), seed
   ], program);
 }
 

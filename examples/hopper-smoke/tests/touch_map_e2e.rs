@@ -189,10 +189,7 @@ fn ok_withdraw_emits_exactly_one_touch_map_matching_the_balance_write() {
     let result = svm.process(
         &withdraw_instruction(program_id, authority, vault, withdraw_amount),
         &[
-            (
-                authority,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
-            ),
+            (authority, Account::empty(1_000_000_000, &Pubkey::default())),
             (vault, seeded_vault(&program_id, &authority)),
         ],
     );
@@ -290,10 +287,7 @@ fn wrapper_get_mut_write_lands_in_the_on_chain_touch_map() {
             ],
         ),
         &[
-            (
-                authority,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
-            ),
+            (authority, Account::empty(1_000_000_000, &Pubkey::default())),
             (vault, seeded_vault(&program_id, &authority)),
         ],
     );
@@ -355,10 +349,7 @@ fn err_withdraw_emits_no_touch_map() {
         // `InsufficientBalance` (custom error 6001 = 0x1771).
         &withdraw_instruction(program_id, authority, vault, VAULT_STATE_BALANCE + 1),
         &[
-            (
-                authority,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
-            ),
+            (authority, Account::empty(1_000_000_000, &Pubkey::default())),
             (vault, seeded_vault(&program_id, &authority)),
         ],
     );

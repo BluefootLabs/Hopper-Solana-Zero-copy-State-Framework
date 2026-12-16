@@ -112,7 +112,7 @@ pub(super) fn leaf_summary(fields: &[ContextField], offsets: &[TokenStream]) -> 
             bool,
             ::core::option::Option<[u8; 32]>,
             ::core::option::Option<usize>,
-            ::core::option::Option<(u8, u8, [u8; 8])>,
+            ::core::option::Option<::hopper::__runtime::layout::AliasIdentity>,
         )] = &[#(#roles),*];
     }
 }
@@ -148,7 +148,7 @@ pub(super) fn cross_validator(
                 bool,
                 ::core::option::Option<[u8; 32]>,
                 ::core::option::Option<usize>,
-                ::core::option::Option<(u8, u8, [u8; 8])>,
+                ::core::option::Option<::hopper::__runtime::layout::AliasIdentity>,
             );
             type #group_ty = (usize, &'static [#role_ty]);
             // Third member is the optional slot whose presence matters,

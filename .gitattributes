@@ -38,3 +38,38 @@ examples/hopper-derived-facts/interfaces/*.json -text
 examples/hopper-release-registry/interfaces/*.json -text
 # This module is embedded verbatim in the public schema API.
 crates/hopper-schema/src/clientgen/transactions.ts text eol=lf
+
+audit/agave-4.5-2026-12-14/*.json -text
+audit/agave-4.5-2026-12-14/**/*.json -text
+audit/header12-2026-12-14/*.json -text
+audit/header12-2026-12-14/**/*.json -text
+audit/header11-2026-12-14/*.json -text
+audit/header11-2026-12-14/**/*.json -text
+audit/fixed-header-2026-12-15/*.json -text
+audit/fixed-header-2026-12-15/**/*.json -text
+audit/binary-size-2026-12-15/*.json -text
+audit/binary-size-2026-12-15/**/*.json -text
+audit/counter-size-2026-12-15/*.json -text
+audit/counter-size-2026-12-15/**/*.json -text
+audit/counter-layout-2026-12-15/*.json -text
+audit/counter-layout-2026-12-15/**/*.json -text
+audit/tag9-2026-12-15/*.json -text
+audit/tag9-2026-12-15/**/*.json -text
+audit/seeded-tag-2026-12-15/*.json -text
+audit/seeded-tag-2026-12-15/**/*.json -text
+audit/layout-identity-2026-12-15/*.json -text
+audit/layout-identity-2026-12-15/**/*.json -text
+audit/vault-dispatch-2026-12-15/*.json -text
+audit/vault-dispatch-2026-12-15/**/*.json -text
+audit/member-storage-2026-12-15/*.json -text
+audit/member-storage-2026-12-15/**/*.json -text
+audit/account-words-2026-12-15/*.json -text
+audit/account-words-2026-12-15/**/*.json -text
+audit/gate-calls-2026-12-15/*.json -text
+audit/gate-calls-2026-12-15/**/*.json -text
+audit/account-domain-2026-12-15/*.json -text
+audit/account-domain-2026-12-15/**/*.json -text
+audit/account-tail-2026-12-15/*.json -text
+audit/account-tail-2026-12-15/**/*.json -text
+audit/seed-boundary-2026-12-16/*.json -text
+audit/seed-boundary-2026-12-16/**/*.json -text

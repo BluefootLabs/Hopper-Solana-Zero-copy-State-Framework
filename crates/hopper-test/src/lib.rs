@@ -6,10 +6,9 @@
 //! account data, and compute-unit cost without spinning up a
 //! validator.
 //!
-//! The name [`LiteSvmHarness`] reflects the role (a lightweight,
-//! in-process SVM) rather than a specific backend crate; the current
-//! implementation is backed by Mollusk, which is already vendored in
-//! this workspace.
+//! The workspace pins Mollusk 0.18.1 and Agave 4.5.0. The harness uses the
+//! December 14 network rent rate of 2,575 lamports per byte. Tests covering
+//! other schedules can set the Rent sysvar through [`LiteSvmHarness::mollusk_mut`].
 //!
 //! ```ignore
 //! use hopper_test::LiteSvmHarness;
@@ -120,6 +119,7 @@ impl LiteSvmHarness {
         let elf = std::fs::read(&so).ok()?;
         let elf_bytes = u64::try_from(elf.len()).ok()?;
         let mut mollusk = Mollusk::default();
+        mollusk.sysvars_mut().rent.lamports_per_byte = 2_575;
         mollusk.add_program_with_loader_and_elf(
             program_id,
             &mollusk_svm::program::loader_keys::LOADER_V3,
@@ -206,7 +206,7 @@ impl LiteSvmHarness {
     /// to [`Self::process`] in the seed list.
     pub fn funded_account(lamports: u64) -> (Pubkey, Account) {
         let addr = Pubkey::new_unique();
-        (addr, Account::new(lamports, 0, &Pubkey::default()))
+        (addr, Account::empty(lamports, &Pubkey::default()))
     }
 
     /// Build a zeroed, program-owned account of `space` bytes. The
@@ -214,7 +214,7 @@ impl LiteSvmHarness {
     /// [`hopper`-runtime helpers](crate) before processing, so this
     /// crate stays decoupled from any specific layout type.
     pub fn program_account(&self, space: usize, lamports: u64) -> Account {
-        Account::new(lamports, space, &self.program_id)
+        Account::new_with_data(lamports, vec![0; space], &self.program_id)
     }
 
     /// The System Program's keyed account, as an instruction fixture,

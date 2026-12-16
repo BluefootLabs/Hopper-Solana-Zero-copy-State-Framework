@@ -49,23 +49,25 @@ fn replay(sdk: &Value, elf: &[u8]) -> Vec<Vec<(Pubkey, Account)>> {
     let mut svm = Mollusk::default();
     svm.add_program_with_loader_and_elf(&id, &LOADER_V3, elf);
     token::add_program(&mut svm);
-    let mut mint_state = Account::new(svm.sysvars.rent.minimum_balance(82), 82, &token::ID);
+    let mut mint_state =
+        Account::new_with_data(svm.rent().minimum_balance(82), vec![0; 82], &token::ID);
     mint_state.data[..4].copy_from_slice(&1u32.to_le_bytes());
     mint_state.data[4..36].copy_from_slice(admin.as_ref());
     mint_state.data[44] = 6;
     mint_state.data[45] = 1;
-    let mut destination = Account::new(svm.sysvars.rent.minimum_balance(165), 165, &token::ID);
+    let mut destination =
+        Account::new_with_data(svm.rent().minimum_balance(165), vec![0; 165], &token::ID);
     destination.data[..32].copy_from_slice(mint_key.as_ref());
     destination.data[32..64].copy_from_slice(admin.as_ref());
     destination.data[108] = 1;
     let mut state = BTreeMap::from([
         (config, Account::default()),
         (authority, Account::default()),
-        (admin, Account::new(1_000_000_000, 0, &Pubkey::default())),
+        (admin, Account::empty(1_000_000_000, &Pubkey::default())),
         (mint_key, mint_state),
         (recipient, destination),
         (token::ID, token::account()),
-        svm.sysvars.keyed_account_for_rent_sysvar(),
+        svm.sysvars().keyed_account_for_rent_sysvar(),
         mollusk_svm::program::keyed_account_for_system_program(),
     ]);
     let expected_data = [
@@ -91,10 +93,7 @@ fn replay(sdk: &Value, elf: &[u8]) -> Vec<Vec<(Pubkey, Account)>> {
         assert_eq!(result.raw_result, Ok(()), "{name}");
         state.extend(result.resulting_accounts);
         assert_eq!(state[&config].owner, id);
-        assert_eq!(
-            state[&config].lamports,
-            svm.sysvars.rent.minimum_balance(105)
-        );
+        assert_eq!(state[&config].lamports, svm.rent().minimum_balance(105));
         assert_eq!(state[&config].data, expected_data);
         let tokens: u64 = if name == "initialize" { 0 } else { 513 };
         assert_eq!(&state[&mint_key].data[36..44], &tokens.to_le_bytes());
@@ -117,7 +116,7 @@ fn replay(sdk: &Value, elf: &[u8]) -> Vec<Vec<(Pubkey, Account)>> {
             other_admin.accounts[1].pubkey = Pubkey::new_from_array([21; 32]);
             state.insert(
                 other_admin.accounts[1].pubkey,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
+                Account::empty(1_000_000_000, &Pubkey::default()),
             );
             for (label, rejected, expected) in [
                 ("repeatInitialize", &init, 0),

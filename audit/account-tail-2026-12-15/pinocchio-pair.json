@@ -1,0 +1,102 @@
+{
+  "peer": "pinocchio-r2",
+  "case": "treasury",
+  "commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+  "args": [
+    "--program-id",
+    "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+    "--case",
+    "treasury",
+    "--initialize-takes-bump",
+    "--ix",
+    "init_treasury=00",
+    "--ix",
+    "set_guardian=01",
+    "--ix",
+    "set_paused=02",
+    "--ix",
+    "deposit=03",
+    "--ix",
+    "add_member=04",
+    "--ix",
+    "update_member=05",
+    "--ix",
+    "remove_member=06",
+    "--ix",
+    "create_proposal=07",
+    "--ix",
+    "approve_proposal=08",
+    "--ix",
+    "execute_proposal=09"
+  ],
+  "sourceSha256": "b8bc859a07c05e14fa0bfd6cd870a04f89efdd5e2c3930405d4bbf51e95fd6d9",
+  "lockSha256": "7b30f06f935735dcb91f0f3db4fcf7a1e1eff18445954ac15b40682d7980fce4",
+  "elfSha256": "9bd5a0f64f579be4e27593d6251072774a3dd20da8c3604e64642e92c31ef8a0",
+  "bytes": 20336,
+  "instructions": [
+    {
+      "name": "init_treasury",
+      "compute_units": 1405,
+      "ok": true
+    },
+    {
+      "name": "set_guardian",
+      "compute_units": 1661,
+      "ok": true
+    },
+    {
+      "name": "set_paused",
+      "compute_units": 71,
+      "ok": true
+    },
+    {
+      "name": "deposit",
+      "compute_units": 1229,
+      "ok": true
+    },
+    {
+      "name": "add_member",
+      "compute_units": 3043,
+      "ok": true
+    },
+    {
+      "name": "update_member",
+      "compute_units": 3299,
+      "ok": true
+    },
+    {
+      "name": "create_proposal",
+      "compute_units": 3126,
+      "ok": true
+    },
+    {
+      "name": "approve_proposal",
+      "compute_units": 3360,
+      "ok": true
+    },
+    {
+      "name": "execute_proposal",
+      "compute_units": 3411,
+      "ok": true
+    },
+    {
+      "name": "remove_member",
+      "compute_units": 3333,
+      "ok": true
+    }
+  ],
+  "layouts": {
+    "treasury": {
+      "bytes": 85,
+      "minimumLamports": 548475
+    },
+    "member": {
+      "bytes": 83,
+      "minimumLamports": 543325
+    },
+    "proposal": {
+      "bytes": 138,
+      "minimumLamports": 684950
+    }
+  }
+}

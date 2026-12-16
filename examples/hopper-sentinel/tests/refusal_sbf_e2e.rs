@@ -153,7 +153,7 @@ fn honest_pause_succeeds_on_chain_and_emits_the_declared_touch_map() {
     let result = svm.process(
         &pause_instruction(program_id, admin, config, HONEST_PAUSE_DISC),
         &[
-            (admin, Account::new(1_000_000_000, 0, &Pubkey::default())),
+            (admin, Account::empty(1_000_000_000, &Pubkey::default())),
             (config, seeded_config(&program_id, &admin)),
         ],
     );
@@ -228,7 +228,7 @@ fn malicious_pause_is_refused_on_chain_with_0xd001_and_admin_is_unchanged() {
     let result = svm.process(
         &pause_instruction(program_id, admin, config, MALICIOUS_PAUSE_DISC),
         &[
-            (admin, Account::new(1_000_000_000, 0, &Pubkey::default())),
+            (admin, Account::empty(1_000_000_000, &Pubkey::default())),
             (config, seeded_config(&program_id, &admin)),
         ],
     );

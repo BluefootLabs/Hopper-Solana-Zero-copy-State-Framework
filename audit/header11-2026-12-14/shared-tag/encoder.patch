@@ -1,0 +1,35 @@
+--- a/crates/hopper-runtime/src/error.rs
++++ b/crates/hopper-runtime/src/error.rs
+@@ -71,22 +71,16 @@
+ impl From<ProgramError> for u64 {
+     #[inline]
+     fn from(err: ProgramError) -> u64 {
+-        match err {
+-            ProgramError::Custom(0) => CUSTOM_ZERO,
+-            ProgramError::Custom(code) => code as u64,
+-            builtin => {
+-                // SAFETY: `ProgramError` is `#[repr(u64)]`, which
+-                // guarantees the discriminant is stored as a leading
+-                // `u64` tag readable through a pointer cast (RFC 2195
+-                // primitive-representation layout). `builtin` is one of
+-                // the fieldless variants (Custom was matched above), so
+-                // its tag is the explicit discriminant `1..=25`.
+-                let tag = unsafe { *(&builtin as *const ProgramError as *const u64) };
+-                // Variant k encodes to (k + 1) << 32, the old per-arm
+-                // to_builtin(k - 1) table without the 25-arm match.
+-                (tag + 1) << BUILTIN_BIT_SHIFT
+-            }
+-        }
++        if let ProgramError::Custom(code) = err {
++            if code != 0 {
++                return u64::from(code);
++            }
++        }
++        // Custom(0) has tag zero and maps to 1 << 32, so it shares the
++        // builtin encoding. Only a nonzero custom code uses the low word.
++        // SAFETY: repr(u64) puts the tag first for every variant (RFC 2195).
++        let tag = unsafe { *(&err as *const ProgramError as *const u64) };
++        (tag + 1) << BUILTIN_BIT_SHIFT
+     }
+ }
+ 

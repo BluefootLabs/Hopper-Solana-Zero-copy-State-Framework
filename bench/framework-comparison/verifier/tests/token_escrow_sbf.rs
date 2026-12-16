@@ -48,7 +48,8 @@ impl Harness {
         accounts[8].1.lamports = 10_000_000;
         accounts[13].1.lamports = 10_000_000;
         for i in [4, 5] {
-            let mut a = Account::new(svm.sysvars.rent.minimum_balance(82), 82, &keys[11]);
+            let mut a =
+                Account::new_with_data(svm.rent().minimum_balance(82), vec![0; 82], &keys[11]);
             a.data[36..44].copy_from_slice(&1_000_000u64.to_le_bytes());
             a.data[44] = 6;
             a.data[45] = 1;
@@ -60,7 +61,8 @@ impl Harness {
             (9, 4, 8, 0),
             (10, 5, 8, 5000),
         ] {
-            let mut a = Account::new(svm.sysvars.rent.minimum_balance(165), 165, &keys[11]);
+            let mut a =
+                Account::new_with_data(svm.rent().minimum_balance(165), vec![0; 165], &keys[11]);
             a.data[..32].copy_from_slice(keys[mint].as_ref());
             a.data[32..64].copy_from_slice(keys[owner].as_ref());
             a.data[108] = 1;
@@ -135,10 +137,10 @@ impl Harness {
         let r = self.svm.process_instruction(&self.ix(0), &self.accounts);
         assert_eq!(r.raw_result, Ok(()));
         let mut expected = self.accounts.clone();
-        let rent = self.svm.sysvars.rent.minimum_balance(state::Escrow::LEN);
-        let token_rent = self.svm.sysvars.rent.minimum_balance(165);
+        let rent = self.svm.rent().minimum_balance(state::Escrow::LEN);
+        let token_rent = self.svm.rent().minimum_balance(165);
         expected[0].1.lamports -= rent + token_rent;
-        expected[1].1 = Account::new(rent, state::Escrow::LEN, &self.program);
+        expected[1].1 = Account::new_with_data(rent, vec![0; state::Escrow::LEN], &self.program);
         state::Escrow::write_init_header(&mut expected[1].1.data).unwrap();
         for (offset, index) in [(16, 0), (48, 7), (80, 4), (112, 5), (144, 3)] {
             expected[1].1.data[offset..offset + 32]
@@ -146,7 +148,7 @@ impl Harness {
         }
         expected[1].1.data[176..184].copy_from_slice(&1000u64.to_le_bytes());
         expected[1].1.data[184..192].copy_from_slice(&2000u64.to_le_bytes());
-        expected[3].1 = Account::new(token_rent, 165, &self.accounts[11].0);
+        expected[3].1 = Account::new_with_data(token_rent, vec![0; 165], &self.accounts[11].0);
         expected[3].1.data[..32].copy_from_slice(self.accounts[4].0.as_ref());
         expected[3].1.data[32..64].copy_from_slice(self.accounts[2].0.as_ref());
         expected[3].1.data[108] = 1;

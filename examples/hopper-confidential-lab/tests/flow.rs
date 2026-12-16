@@ -130,10 +130,7 @@ impl Lab {
         );
         let payer = Pubkey::new_unique();
         let mut bank = BTreeMap::new();
-        bank.insert(
-            payer,
-            Account::new(1_000_000_000_000, 0, &Pubkey::default()),
-        );
+        bank.insert(payer, Account::empty(1_000_000_000_000, &Pubkey::default()));
         bank.insert(TOKEN_2022, mollusk_svm_programs_token::token2022::account());
         let (system, system_account) = LiteSvmHarness::system_program_account();
         bank.insert(system, system_account);
@@ -159,7 +156,7 @@ impl Lab {
                     .bank
                     .get(&key)
                     .cloned()
-                    .unwrap_or_else(|| Account::new(0, 0, &Pubkey::default()));
+                    .unwrap_or_else(|| Account::empty(0, &Pubkey::default()));
                 accounts.push((key, account));
             }
         }
@@ -206,10 +203,14 @@ impl Lab {
     {
         let context = Pubkey::new_unique();
         let size = core::mem::size_of::<ProofContextState<U>>();
-        let lamports = self.svm.mollusk_mut().sysvars.rent.minimum_balance(size);
+        let lamports = self.svm.mollusk_mut().rent().minimum_balance(size);
         self.bank.insert(
             context,
-            Account::new(lamports, size, &solana_zk_elgamal_proof_interface::id()),
+            Account::new_with_data(
+                lamports,
+                vec![0; size],
+                &solana_zk_elgamal_proof_interface::id(),
+            ),
         );
         let payer = self.payer;
         let ix = instruction.encode_verify_proof(
@@ -446,12 +447,7 @@ fn the_confidential_flow_runs_through_hoppers_builders() {
     );
     let mut data = carol.signer.to_bytes().to_vec();
     data.extend_from_slice(&carol.elgamal.pubkey().to_bytes());
-    let lamports = lab
-        .svm
-        .mollusk_mut()
-        .sysvars
-        .rent
-        .minimum_balance(data.len());
+    let lamports = lab.svm.mollusk_mut().rent().minimum_balance(data.len());
     lab.bank.insert(
         registry,
         Account {
@@ -835,9 +831,11 @@ fn a_transfer_on_a_fee_mint_carries_five_proofs() {
         ExtensionType::ConfidentialTransferFeeConfig,
     ])
     .unwrap();
-    let lamports = lab.svm.mollusk_mut().sysvars.rent.minimum_balance(size);
-    lab.bank
-        .insert(mint, Account::new(lamports, size, &TOKEN_2022));
+    let lamports = lab.svm.mollusk_mut().rent().minimum_balance(size);
+    lab.bank.insert(
+        mint,
+        Account::new_with_data(lamports, vec![0; size], &TOKEN_2022),
+    );
     use spl_token_2022_interface::extension::{
         confidential_transfer, confidential_transfer_fee, transfer_fee,
     };

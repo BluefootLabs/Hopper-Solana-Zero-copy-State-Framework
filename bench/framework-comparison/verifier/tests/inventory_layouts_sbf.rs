@@ -43,7 +43,7 @@ impl Deployment {
         let (system, system_account) = mollusk_svm::program::keyed_account_for_system_program();
         let bank = BTreeMap::from([
             (system, system_account),
-            (merchant, Account::new(50_000_000, 0, &system)),
+            (merchant, Account::empty(50_000_000, &system)),
         ]);
         Self {
             svm,
@@ -138,8 +138,8 @@ impl Deployment {
             assert_eq!(account.owner, self.program);
             assert_eq!(account.data.len(), 144);
             assert_eq!(&account.data[4..12], &self.layout);
-            for (slot, cell) in account.data[16..].chunks_exact(8).enumerate() {
-                let quantity = u64::from_le_bytes(cell.try_into().unwrap());
+            for (slot, cell) in account.data[16..].as_chunks::<8>().0.iter().enumerate() {
+                let quantity = u64::from_le_bytes(*cell);
                 let slot = slot as u64;
                 let id = 16 * (number ^ (slot % self.lanes)) + slot;
                 if quantity > 0 {
@@ -208,7 +208,7 @@ fn restock_has_one_logical_contract_across_two_compiled_layouts() {
         deployments[0].bank[&merchant].lamports - deployments[1].bank[&merchant].lamports;
     assert_eq!(
         extra_deposit,
-        2 * deployments[1].svm.sysvars.rent.minimum_balance(144)
+        2 * deployments[1].svm.rent().minimum_balance(144)
     );
     println!("same stock and errors across 11 adjustments; two additional pages tied up {extra_deposit} lamports");
 }

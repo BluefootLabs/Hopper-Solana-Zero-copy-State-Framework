@@ -16,8 +16,8 @@ hopper = { workspace = true, features = ["proc-macros"] }
 
 [dev-dependencies]
 hopper-test = { path = "../../../crates/hopper-test" }
-solana-account = "=4.3.1"
-solana-pubkey = "=4.2.1"
+solana-account = "5.4.0"
+solana-pubkey = "4.4.0"
 
 [lints]
 workspace = true

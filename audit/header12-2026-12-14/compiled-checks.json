@@ -1,0 +1,51 @@
+[
+  {
+    "suite": "ambient_gate_sbf",
+    "elf": {
+      "hopper_runtime_gate_fixture": "efb3fa89486987b07094fc59614abccf1091e65accf15ec084e807ad7f3d774a",
+      "hopper_entry_gate_fixture": "5afa5d7bfdb1185215dcc7f355ece8f08beb1e9e014fe88624ecbe725fb58eff"
+    },
+    "test": 0,
+    "passed": 3
+  },
+  {
+    "suite": "pda_boundaries_sbf",
+    "elf": {
+      "hopper_pda_boundaries_fixture": "18a62ccf075c548420fa4f3ccab44fcf36f01728970c15b86e1d6a9ef435df4d"
+    },
+    "test": 0,
+    "passed": 1
+  },
+  {
+    "suite": "canonical_pda_sbf",
+    "elf": {
+      "hopper_canonical_pda_fixture": "471cf20f9a5db61a6663c53c378f8ac33d3cb4c6c4e4a394eb7f9aefa6d62b7f"
+    },
+    "test": 0,
+    "passed": 4
+  },
+  {
+    "suite": "mint_plan_sbf",
+    "elf": {
+      "hopper_mint_plan_fixture": "3b584a188bffd7ba3b6b08ebde77734070f1e9fa4b3728958c3dab518ed170cd"
+    },
+    "test": 0,
+    "passed": 5
+  },
+  {
+    "suite": "byte_allowance_sbf",
+    "elf": {
+      "hopper_byte_allowance": "562c82c55f766b55bb7b9b6137a44e60fbd6a8b58aee8ba284ccef21f8a33c33"
+    },
+    "test": 0,
+    "passed": 3
+  },
+  {
+    "suite": "named_vault_sbf",
+    "elf": {
+      "hopper_vault": "2a00c5711f26fd8d5e2ba6db02ce34a12a10d96ed6766b9177988a2373608dfb"
+    },
+    "test": 0,
+    "passed": 2
+  }
+]

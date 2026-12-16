@@ -1,5 +1,15 @@
 # hopper-test
 
+The workspace locks Mollusk 0.18.1 and Agave 4.5.0. The harness uses 2,575
+lamports per byte, the rate observed on December 14, 2026. Read
+`harness.mollusk_mut().rent().minimum_balance(len)` for a fixture's minimum.
+To test a different rate, set `harness.mollusk_mut().sysvars_mut().rent.lamports_per_byte`.
+Mollusk checks rent transitions after successful instructions.
+
+The workspace patch in `tools/mollusk-message-compat` re-exports Agave's
+message types for the two Mollusk crates that require message v5. The
+adapter is private and absent from program builds.
+
 Reusable in-process SVM harness for testing Hopper programs without a
 validator. Workspace-internal (`publish = false`).
 

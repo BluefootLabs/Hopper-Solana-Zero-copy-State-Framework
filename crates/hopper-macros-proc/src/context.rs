@@ -99,6 +99,10 @@ struct AccountAttr {
     quoted_rent: Option<Expr>,
     /// `seeds = [expr1, expr2, ...]`. PDA derivation input.
     seeds: Option<Vec<Expr>>,
+    // Only bind-time init uses these readers. Keep the source expressions
+    // for the IDL, variable-seed classification and diagnostics.
+    field_seeds: Vec<(usize, Expr)>,
+    seed_pair: Option<Ident>,
     /// Namespace account and logical ID for an indexed state page.
     indexed_page: Option<(Ident, Ident)>,
     /// `seeds_fn = Type::seeds(&arg1, &arg2)`. Typed-seeds sugar. The
@@ -985,7 +989,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         let mut attr = parse_account_attr(&field.attrs)?;
-        if let Some((namespace, id)) = attr.indexed_page.take() {
+        if let Some((namespace, id)) = attr.indexed_page.clone() {
             if attr.seeds.is_some()
                 || attr.seeds_fn.is_some()
                 || attr.bump.is_some()
@@ -1008,7 +1012,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             };
             attr.seeds = Some(vec![
                 syn::parse_quote!(::hopper::hopper_core::placement::INDEX_SEED),
-                syn::parse_quote!(&<#layout>::LAYOUT_ID),
+                syn::parse_quote!(&<#layout>::INDEX_ADDRESS_ID),
                 syn::parse_quote!(#namespace.address().as_array()),
                 syn::parse_quote!(&<#layout>::index_location(#id).0.to_le_bytes()),
             ]);
@@ -1106,8 +1110,63 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     // layout's own `seeds = [SEED, authority: Address]` does. Written out
     // here once, so every later stage sees the full expression.
     let account_names: Vec<Ident> = ctx_fields.iter().map(|field| field.name.clone()).collect();
+    let sources: Vec<_> = ctx_fields
+        .iter()
+        .map(|f| {
+            if f.attr.init
+                || f.attr.init_if_needed
+                || f.attr.zero
+                || f.attr.realloc.is_some()
+                || f.attr.migrate.is_some()
+                || f.attr.epoch_migrate
+                || f.attr.composite
+                || option_inner_type(&f.ty).is_some()
+            {
+                return None;
+            }
+            match classify_wrapper(&f.ty) {
+                Some(WrapperKind::Account { inner, .. }) => Some(inner),
+                _ => None,
+            }
+        })
+        .collect();
     for field in ctx_fields.iter_mut() {
-        for seed in field.attr.seeds.iter_mut().flatten() {
+        let at_bind = field.attr.init && init_at_bind(field, &context_options);
+        if let Some(arg) = &field.attr.seed_pair {
+            if !at_bind
+                || !held_init(field)
+                || field.attr.space.is_some()
+                || field.attr.seeds.is_none()
+                || !instruction_args.iter().any(|a| {
+                    a.name == *arg && matches!(&a.ty,Type::Path(p) if p.path.is_ident("u64"))
+                })
+            {
+                return Err(syn::Error::new(arg.span(),"seed_pair needs a u64 instruction argument and a seeded StateMut init with inferred space"));
+            }
+        }
+        for (pos, seed) in field.attr.seeds.iter_mut().flatten().enumerate() {
+            if let Some((role, member, index)) = account_seed_field(seed, &account_names) {
+                let Some(ty) = sources[index].as_ref().filter(|_| at_bind) else {
+                    return Err(syn::Error::new_spanned(&*seed,
+                        "an account field seed needs a bind-time init and an existing typed source account"));
+                };
+                let size = format_ident!("{}_SIZE", crate::names::plain(member).to_uppercase());
+                field.attr.field_seeds.push((
+                    pos,
+                    syn::parse_quote!({
+                        const WIDTH: usize = <#ty>::#size as usize;
+                        const _: () = ::core::assert!(WIDTH != 0 && WIDTH <= 32,
+                            "a field seed must occupy 1 through 32 wire bytes");
+                        let offset = <#ty as ::hopper::__runtime::LayoutContract>::TYPE_OFFSET
+                            + ::core::mem::offset_of!(#ty, #member);
+                        let bytes = ::hopper::prelude::AccountView::try_borrow(#role)?;
+                        *bytes.get(offset..).and_then(|s| s.first_chunk::<WIDTH>())
+                            .ok_or(::hopper::__runtime::ProgramError::AccountDataTooSmall)?
+                    }),
+                ));
+                continue;
+            }
+
             let Expr::Path(path) = &*seed else { continue };
             let Some(ident) = path.path.get_ident().filter(|_| path.qself.is_none()) else {
                 continue;
@@ -2958,7 +3017,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         verify_fn
                     };
                     let hashed = layout_ty.as_ref().map(|bump_ty| {
-                        let offset = kept_bump_offset(&cf.name, bump_ty);
+                        let base = kept_bump_offset(&cf.name, bump_ty);
+                        let offset=quote!((#base)+::hopper::__runtime::layout::seed_shift::<#bump_ty>(ctx.account(#slot)?.data_len()));
                         quote! {
                             {
                                 #seed_binds
@@ -3149,7 +3209,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 // account address, so the gather is a plain field read.
                 BumpSpec::StoredField => match &layout_ty {
                     Some(bump_ty) => {
-                        let offset = kept_bump_offset(&cf.name, bump_ty);
+                        let base = kept_bump_offset(&cf.name, bump_ty);
+                        let offset = quote!((#base)+::hopper::__runtime::layout::seed_shift::<#bump_ty>(ctx.account(#slot)?.data_len()));
                         quote! { ctx.account(#slot)?.data_byte(#offset)? }
                     }
                     // The verify arm already emitted the compile error for
@@ -5132,6 +5193,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // not implement `FixedSpace`, so leaving `space` off there is a
             // compile error that says to state it.
             let space_expr = match &cf.attr.space {
+                None if cf.attr.seed_pair.is_some() => quote!(<#field_ty>::LEN),
                 Some(expr) => quote! { #expr },
                 None => quote! {
                     <#field_ty as ::hopper::hopper_runtime::layout::FixedSpace>::SPACE
@@ -5190,6 +5252,16 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         }
                     }
                 }
+                None if rent_uses == 1
+                    && !nests_a_context
+                    && matches!(
+                        classify_wrapper(&cf.ty),
+                        Some(WrapperKind::InitAccount { .. })
+                    )
+                    && cf.attr.seeds.is_some() =>
+                {
+                    quote! { ::hopper::__runtime::rent::minimum_balance_once_signed }
+                }
                 None => read_rent.clone(),
             };
             let init_takes_args =
@@ -5212,8 +5284,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 // `&AccountView` locals bound off `self.ctx` (Anchor
                 // parity), the same as the validator path above.
                 let self_ctx_ref = quote! { self.ctx };
-                let init_seed_exprs: Vec<TokenStream> =
+                let mut init_seed_exprs: Vec<TokenStream> =
                     seed_exprs.iter().map(|e| quote! { #e }).collect();
+                for (i, reader) in &cf.attr.field_seeds {
+                    init_seed_exprs[*i] = quote!(#reader);
+                }
                 let init_seed_binds = sibling_binds(&init_seed_exprs, &self_ctx_ref);
                 // Bind each seed to a lifetime-extended local BEFORE building
                 // the `Seed` array. `let s = &(expr);` extends an owned seed's
@@ -5225,7 +5300,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     .collect();
                 let seed_local_bindings = seed_locals
                     .iter()
-                    .zip(seed_exprs.iter())
+                    .zip(init_seed_exprs.iter())
                     .map(|(local, expr)| quote! { let #local = &(#expr); });
                 // A layout that declares its seeds stores the variable ones
                 // the creation is signed with, each at its place in the
@@ -5274,6 +5349,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         )?;
                     }
                 });
+                let paired = cf
+                    .attr
+                    .seed_pair
+                    .as_ref()
+                    .map(|arg| quote!(, seed_pair = #arg));
                 let seeded_creation = quote! {
                     #(#constant_checks)*
                     #canonical_check
@@ -5289,7 +5369,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         bump = ::core::option::Option::Some(__hopper_bump),
                         stored_seeds = [#(#pairs),*],
                         rent = #init_rent
-                        #init_ungated
+                        #init_ungated #paired
                     )
                 };
                 // `seeds::stored` says the layout declares seeds, and the
@@ -5767,7 +5847,27 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                 && !has_wildcard_seed(&cf.attr)
             {
                 let sign_fn = format_ident!("sign_as_{}", field_name);
-                let seed_exprs: Vec<TokenStream> = seeds.iter().map(|e| quote! { #e }).collect();
+                let mut seed_exprs: Vec<TokenStream> =
+                    seeds.iter().map(|e| quote! { #e }).collect();
+                for (i, reader) in &cf.attr.field_seeds {
+                    seed_exprs[*i] = quote!(#reader);
+                }
+                // The source counter can advance before the first CPI. Use
+                // the word saved by init, with its original eight-byte width.
+                let signed_pair = if cf.attr.seed_pair.is_some() {
+                    let Some(last) = seed_exprs.last_mut() else {
+                        return Err(syn::Error::new_spanned(
+                            &cf.name,
+                            "seed_pair requires a final seed",
+                        ));
+                    };
+                    *last = quote!(__hopper_pair_seed);
+                    quote! {
+                        let __hopper_pair_seed = self.accounts.#field_name.seed_pair()?.seed.to_le_bytes();
+                    }
+                } else {
+                    TokenStream::new()
+                };
                 let self_ctx_ref = quote! { self.ctx };
                 let seed_binds = sibling_binds(&seed_exprs, &self_ctx_ref);
                 let method_arg_fragment = if has_instruction_args {
@@ -5814,6 +5914,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                         ) -> ::core::result::Result<__HopperR, ::hopper::__runtime::ProgramError> {
                             #seed_binds
                             let __hopper_bump = [self.bumps.#field_name];
+                            #signed_pair
                             self.accounts.#field_name.lend(|__hopper_account, __hopper_state| {
                                 __hopper_f(__hopper_account, __hopper_state, #signers)
                             })
@@ -5919,7 +6020,11 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             let realloc_effective_ty: &Type = option_inner_type(&cf.ty).unwrap_or(&cf.ty);
             let realloc_floor = match classify_wrapper(realloc_effective_ty) {
                 Some(WrapperKind::Account { inner, .. }) => quote! {
-                    <#inner as ::hopper::__runtime::LayoutContract>::required_len()
+                    {
+                        const _: () = ::core::assert!(!<#inner as ::hopper::__runtime::LayoutContract>::PAIRED,
+                            "the immutable seed pair fixes account length at creation");
+                        <#inner as ::hopper::__runtime::LayoutContract>::required_len()
+                    }
                 },
                 None if !skips_layout_validation(realloc_effective_ty) => quote! {
                     <#realloc_effective_ty as ::hopper::__runtime::LayoutContract>::required_len()
@@ -6172,7 +6277,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // seeds here would derive the wrong address. Keep the base descriptor
             // caller-provided. The host address recipe carries the derivation program
             // for clients that understand it.
-            let seeds_lits: Vec<String> = if cf.attr.seeds_program.is_some() {
+            let seeds_lits: Vec<TokenStream> = if cf.attr.seeds_program.is_some() {
                 Vec::new()
             } else {
                 cf.attr
@@ -6180,7 +6285,28 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     .as_deref()
                     .unwrap_or(&[])
                     .iter()
-                    .map(|e| crate::names::plain_text(&quote!(#e).to_string()))
+                    .enumerate()
+                    .map(|(i, e)| {
+                        let seed = crate::names::plain_text(&quote!(#e).to_string());
+                        if cf.attr.indexed_page.is_some() && i == 1 {
+                            // The second page seed used to be the wire fingerprint.
+                            // Preserve that manifest and its embedded ABI hash when
+                            // the two IDs still coincide.
+                            let original = crate::names::plain_text(
+                                &quote!(&<#display_ty>::LAYOUT_ID).to_string(),
+                            );
+                            quote! {
+                                if u64::from_le_bytes(<#display_ty>::INDEX_ADDRESS_ID)
+                                    == u64::from_le_bytes(<#display_ty>::LAYOUT_ID) {
+                                    #original
+                                } else {
+                                    #seed
+                                }
+                            }
+                        } else {
+                            quote!(#seed)
+                        }
+                    })
                     .collect()
             };
             let has_one_lits: Vec<String> =
@@ -6223,6 +6349,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
                     }
                     _ => quote! { 0u32 },
                 }
+            } else if cf.attr.seed_pair.is_some() {
+                // The exact allocation depends on the two values at bind.
+                quote!(0u32)
             } else if cf.attr.init || cf.attr.init_if_needed {
                 // No `space`: the layout's one fixed size, the same value
                 // the lifecycle helper allocates.
@@ -9474,6 +9603,11 @@ fn parse_account_attr(attrs: &[Attribute]) -> Result<AccountAttr> {
                     result.space = Some(expr);
                     Ok(())
                 }
+                "seed_pair" => {
+                    if result.seed_pair.is_some(){return Err(meta.error("duplicate seed_pair"));}
+                    result.seed_pair = Some(meta.value()?.parse()?);
+                    Ok(())
+                }
                 "seeds" => {
                     // `seeds = [a, b, c]`
                     let content;
@@ -11477,6 +11611,21 @@ fn wrapper_takes_borrow(kind: &WrapperKind) -> bool {
     }
 }
 
+fn account_seed_field<'a>(
+    seed: &'a Expr,
+    names: &[Ident],
+) -> Option<(&'a Ident, &'a Ident, usize)> {
+    let Expr::Field(projection) = seed else {
+        return None;
+    };
+    let (Expr::Path(path), syn::Member::Named(member)) = (&*projection.base, &projection.member)
+    else {
+        return None;
+    };
+    let role = path.path.get_ident().filter(|_| path.qself.is_none())?;
+    Some((role, member, names.iter().position(|n| n == role)?))
+}
+
 fn is_pure_seed_expr(expr: &Expr, account_names: &[Ident]) -> bool {
     match expr {
         Expr::Path(_) | Expr::Infer(_) | Expr::Lit(_) => true,
@@ -11534,6 +11683,8 @@ fn has_pure_gate_exprs(attr: &AccountAttr, account_names: &[Ident]) -> bool {
         quoted_rent,
         seeds,
         indexed_page,
+        field_seeds,
+        seed_pair: _,
         seeds_fn,
         bump,
         has_one: _,
@@ -11676,9 +11827,11 @@ fn has_pure_gate_exprs(attr: &AccountAttr, account_names: &[Ident]) -> bool {
                 | Some(BumpSpec::StoredField)
                 | Some(BumpSpec::Stored(Expr::Path(_) | Expr::Lit(_)))
         )
-        && seeds
-            .as_ref()
-            .is_none_or(|s| s.iter().all(|e| is_pure_seed_expr(e, account_names)))
+        && seeds.as_ref().is_none_or(|s| {
+            s.iter().enumerate().all(|(i, e)| {
+                field_seeds.iter().any(|(pos, _)| *pos == i) || is_pure_seed_expr(e, account_names)
+            })
+        })
 }
 
 fn accounts_binding_fragments(
@@ -16932,6 +17085,40 @@ mod stored_seeds_tests {
         );
     }
 
+    #[test]
+    fn unsigned_creation_and_shared_rent_keep_their_readers() {
+        let plain = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct Open<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                #[account(init, payer = payer)]
+                pub tally: InitAccount<'info, Tally>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        let open = function(&plain, "__hopper_init_tally");
+        assert!(open.contains("rent :: minimum_balance_once"), "{open}");
+        assert!(!open.contains("minimum_balance_once_signed"), "{open}");
+
+        let pair = expanded(quote! {
+            #[derive(Accounts)]
+            pub struct OpenPair<'info> {
+                #[account(mut)]
+                pub payer: Signer<'info>,
+                #[account(init, payer = payer, seeds = [b"left"], bump)]
+                pub left: InitAccount<'info, Tally>,
+                #[account(init, payer = payer, seeds = [b"right"], bump)]
+                pub right: InitAccount<'info, Tally>,
+                pub system_program: Program<'info, System>,
+            }
+        });
+        for name in ["__hopper_init_left", "__hopper_init_right"] {
+            let body = function(&pair, name);
+            assert!(body.contains("rent :: minimum_balance_live"), "{body}");
+        }
+    }
+
     /// `init` writes each variable seed it signs the creation with, at its
     /// position in the layout's seeds.
     #[test]
@@ -16970,7 +17157,7 @@ mod stored_seeds_tests {
             "`seeds::stored` creates seeded: {init}"
         );
         assert!(
-            init.contains("rent = :: hopper :: __runtime :: rent :: minimum_balance_once"),
+            init.contains("rent = :: hopper :: __runtime :: rent :: minimum_balance_once_signed"),
             "one account created, one uncached rent read: {init}"
         );
         // The bump is the caller's, so it is checked to be the canonical

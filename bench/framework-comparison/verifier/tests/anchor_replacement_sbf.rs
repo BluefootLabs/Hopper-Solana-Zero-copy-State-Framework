@@ -27,9 +27,10 @@ fn client(line: &str, name: &str) -> Instruction {
         is_signer: signer.parse().unwrap(),
         is_writable: writable.parse().unwrap(),
     };
-    let data = data.as_bytes().chunks_exact(2);
-    assert!(data.remainder().is_empty());
+    let (data, tail) = data.as_bytes().as_chunks::<2>();
+    assert!(tail.is_empty());
     let bytes: Vec<_> = data
+        .iter()
         .map(|hex| u8::from_str_radix(std::str::from_utf8(hex).unwrap(), 16).unwrap())
         .collect();
     Instruction::new_with_bytes(program.parse().unwrap(), &bytes, vec![meta])
@@ -49,7 +50,7 @@ fn original_scale_client_crosses_the_upgrade_in_both_directions() {
     assert_eq!(tare.accounts, [AccountMeta::new(key, false)]);
     let anchor = vm("HOPPER_ANCHOR_IDL_WEIGHBRIDGE_SBF", &id);
     let hopper = vm("HOPPER_ANCHOR_IDL_REPLACEMENT_SBF", &id);
-    let mut blank = Account::new(1_000_000_000, 96, &id);
+    let mut blank = Account::new_with_data(1_000_000_000, vec![0; 96], &id);
     blank.data[88..].fill(0xab);
     let run = |svm: &Mollusk, ix: &Instruction, account: &Account| {
         svm.process_instruction(ix, &[(key, account.clone())])
@@ -266,7 +267,7 @@ fn original_scale_client_crosses_the_upgrade_in_both_directions() {
         let mut with_remaining = ix.clone();
         let spare = (
             Pubkey::new_unique(),
-            Account::new(1_000_000, 0, &Pubkey::default()),
+            Account::empty(1_000_000, &Pubkey::default()),
         );
         with_remaining
             .accounts
@@ -416,7 +417,7 @@ fn original_ledger_and_dial_clients_get_the_same_accounts_and_answers() {
         // Room for what is written and some to spare, with a mark at the
         // end that neither program may touch.
         let body = write.data.len() - 8;
-        let mut blank = Account::new(1_000_000_000, 8 + body.max(64) + 29, &id);
+        let mut blank = Account::new_with_data(1_000_000_000, vec![0; 8 + body.max(64) + 29], &id);
         let last = blank.data.len() - 1;
         blank.data[last] = 0xc1;
         selector(&write, writer, &blank);
@@ -492,7 +493,7 @@ fn scaffold_checks_the_canonical_address_before_the_stub() {
     let (vault, _) =
         Pubkey::find_program_address(&[&[1, 2], &number.to_le_bytes(), owner.as_ref()], &program);
     let svm = vm("HOPPER_PORT_PDA_SBF", &program);
-    let blank = Account::new(1_000_000, 0, &Pubkey::default());
+    let blank = Account::empty(1_000_000, &Pubkey::default());
     for (address, value, expected) in [
         (vault, number, InstructionError::InvalidInstructionData),
         (Pubkey::new_unique(), number, InstructionError::Custom(2006)),

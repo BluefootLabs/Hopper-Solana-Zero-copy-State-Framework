@@ -156,7 +156,7 @@ fn canonical_initialization_persists_the_validated_bump_and_rejects_reinitializa
     svm.add_program_with_loader_and_elf(&program_id, &LOADER_V3, &elf);
     let accounts = vec![
         (config, Account::default()),
-        (payer, Account::new(1_000_000_000, 0, &Pubkey::default())),
+        (payer, Account::empty(1_000_000_000, &Pubkey::default())),
         mollusk_svm::program::keyed_account_for_system_program(),
     ];
     let mut ix = Instruction::new_with_bytes(
@@ -178,10 +178,7 @@ fn canonical_initialization_persists_the_validated_bump_and_rejects_reinitializa
     assert_eq!(state.owner, program_id);
     assert_eq!(state.data.len(), Config::LEN);
     assert_eq!(state.data[Config::CANONICAL_BUMP_ABS_OFFSET as usize], bump);
-    assert_eq!(
-        state.lamports,
-        svm.sysvars.rent.minimum_balance(Config::LEN)
-    );
+    assert_eq!(state.lamports, svm.rent().minimum_balance(Config::LEN));
     let reused = svm.process_instruction(&ix, &initialized.resulting_accounts);
     assert!(reused.raw_result.is_err());
     assert_eq!(reused.resulting_accounts, initialized.resulting_accounts);
@@ -212,7 +209,7 @@ fn optional_provenance_avoids_hashing_after_creation() {
     assert_ne!(bump, 0);
     let mut svm = Mollusk::default();
     svm.add_program_with_loader_and_elf(&program_id, &LOADER_V3, &elf);
-    let wallet = || Account::new(1_000_000_000, 0, &Pubkey::default());
+    let wallet = || Account::empty(1_000_000_000, &Pubkey::default());
     let init = Instruction::new_with_bytes(
         program_id,
         &[13, bump],

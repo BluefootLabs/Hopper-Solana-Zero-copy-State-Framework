@@ -33,7 +33,7 @@ fn setup() -> Option<Fixture> {
     mollusk_svm_programs_token::token2022::add_program(svm.mollusk_mut());
     let payer = Pubkey::new_unique();
     let mut bank = BTreeMap::new();
-    bank.insert(payer, Account::new(1_000_000_000, 0, &Pubkey::default()));
+    bank.insert(payer, Account::empty(1_000_000_000, &Pubkey::default()));
     bank.insert(
         mollusk_svm_programs_token::token::ID,
         mollusk_svm_programs_token::token::account(),
@@ -65,7 +65,7 @@ fn process(f: &mut Fixture, tag: u8, payload: &[u8], accounts: Vec<AccountMeta>)
             .bank
             .get(&meta.pubkey)
             .cloned()
-            .unwrap_or_else(|| Account::new(0, 0, &Pubkey::default()));
+            .unwrap_or_else(|| Account::empty(0, &Pubkey::default()));
         seeds.push((meta.pubkey, account));
     }
     f.svm.capture_logs();
@@ -315,7 +315,7 @@ fn hook_wire_validation_in_compiled_program() {
     cases.push((bad, Some(6703)));
     let mut bad = valid;
     bad[16] = 1;
-    for seed in bad[17..49].chunks_exact_mut(2) {
+    for seed in bad[17..49].as_chunks_mut::<2>().0 {
         seed.copy_from_slice(&[3, 0]);
     }
     cases.push((bad, Some(6704)));

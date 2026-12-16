@@ -42,8 +42,7 @@ where
         check::check_owner(account, program_id)?;
         check::check_writable(account)?;
         let data = account.try_borrow()?;
-        crate::account::check_header(&data, From::DISC, From::VERSION, &From::LAYOUT_ID)?;
-        check::check_size(&data, From::LEN_WITH_HEADER)?;
+        crate::check::modifier::check_wire_header::<From>(&data)?;
         Ok(Self {
             view: account,
             program_id,
@@ -75,17 +74,29 @@ where
     #[inline]
     pub fn into_latest(&self) -> Result<VerifiedAccountMut<'a, To>, ProgramError> {
         let data = self.view.try_borrow_mut()?;
-        crate::account::check_header(&data, To::DISC, To::VERSION, &To::LAYOUT_ID)?;
-        check::check_size(&data, To::LEN_WITH_HEADER)?;
+        crate::check::modifier::check_wire_header::<To>(&data)?;
         let length = data.len().saturating_sub(To::OVERLAY_OFFSET);
         VerifiedAccountMut::from_ref_mut(data.slice(To::OVERLAY_OFFSET, length)?)
     }
 
     /// Perform an append migration in-place using the existing migration helper.
     ///
+    /// The append helper writes a 16-byte header. A shorter header on
+    /// either side requires a full migration.
     /// After this returns successfully, `into_latest()` will succeed.
     #[inline]
     pub fn migrate_append(&self, payer: &AccountView<'_>) -> Result<(), ProgramError> {
+        if From::HEADER9
+            || To::HEADER9
+            || From::HEADER10
+            || To::HEADER10
+            || From::HEADER11
+            || To::HEADER11
+            || From::HEADER12
+            || To::HEADER12
+        {
+            return Err(ProgramError::InvalidAccountData);
+        }
         crate::migrate::migrate_append(
             self.view,
             payer,
@@ -104,7 +115,17 @@ where
     /// and shares the same base prefix as the old layout.
     #[inline]
     pub fn migration_kind(&self) -> MigrationKind {
-        if To::LEN_WITH_HEADER > From::LEN_WITH_HEADER && To::DISC == From::DISC {
+        if !From::HEADER9
+            && !To::HEADER9
+            && !From::HEADER10
+            && !To::HEADER10
+            && !From::HEADER11
+            && !To::HEADER11
+            && !From::HEADER12
+            && !To::HEADER12
+            && To::LEN_WITH_HEADER > From::LEN_WITH_HEADER
+            && To::DISC == From::DISC
+        {
             MigrationKind::Append
         } else {
             MigrationKind::Full

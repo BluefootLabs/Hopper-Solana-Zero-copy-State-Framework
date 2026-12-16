@@ -58,10 +58,7 @@ impl Harness {
             ],
         );
         let initial = vec![
-            (
-                authority,
-                Account::new(1_000_000_000, 0, &Pubkey::default()),
-            ),
+            (authority, Account::empty(1_000_000_000, &Pubkey::default())),
             (book, Account::default()),
             mollusk_svm::program::keyed_account_for_system_program(),
         ];
@@ -86,9 +83,9 @@ impl Harness {
                 .collect::<String>()
         );
         let mut expected = self.initial.clone();
-        let rent = self.svm.sysvars.rent.minimum_balance(LEN);
+        let rent = self.svm.rent().minimum_balance(LEN);
         expected[0].1.lamports -= rent;
-        let mut book = Account::new(rent, LEN, &self.program);
+        let mut book = Account::new_with_data(rent, vec![0; LEN], &self.program);
         book.data[..16].copy_from_slice(&header);
         book.data[AUTHORITY..DELEGATES].copy_from_slice(self.authority.as_ref());
         for (slot, delegate) in self.delegates.iter().enumerate() {
@@ -108,7 +105,7 @@ impl Harness {
         accounts.extend(
             self.delegates
                 .iter()
-                .map(|key| (*key, Account::new(1_000_000, 0, &Pubkey::default()))),
+                .map(|key| (*key, Account::empty(1_000_000, &Pubkey::default()))),
         );
         accounts
     }
@@ -160,7 +157,7 @@ fn lifecycle_changes_only_selected_cells() {
     let book = &accounts[1].1;
     assert_eq!(book.data.len(), LEN);
     assert_eq!(book.owner, h.program);
-    assert_eq!(book.lamports, h.svm.sysvars.rent.minimum_balance(LEN));
+    assert_eq!(book.lamports, h.svm.rent().minimum_balance(LEN));
     assert_eq!(&book.data[AUTHORITY..DELEGATES], h.authority.as_ref());
     for slot in 0..4 {
         assert_eq!(
@@ -410,7 +407,7 @@ fn initialization_refusals_preserve_all_accounts() {
     }
     let extra = Pubkey::new_unique();
     let mut accounts = h.initial.clone();
-    accounts.push((extra, Account::new(1_000_000, 0, &Pubkey::default())));
+    accounts.push((extra, Account::empty(1_000_000, &Pubkey::default())));
     let baseline = h.svm.process_instruction(&h.init, &accounts);
     assert_eq!(baseline.raw_result, Ok(()));
     let mut ix = h.init.clone();

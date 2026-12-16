@@ -14,6 +14,22 @@ for their output buffers and strings.
 
 ## Recent additions
 
+Use `LayoutManifest::header_len()` for the start of an account's body.
+For `tag9`, `initial_tag()` combines the discriminator, version and epoch.
+`has_seeded_tag9()` selects the exact reserved tag `0x5d`. The generated
+decoders reject `0x1d`, which can identify a compact account.
+The full layout ID starts at byte 1 and the body starts at byte 9.
+In a 10-byte `fixed_header`, `initial_version_byte()` includes the epoch
+in its top two bits. The epoch occupies its own byte for `header11` and
+two for `header12`. Versions above 63 use the 11-byte encoding.
+`decode_layout_header(data, manifest)` checks the discriminator, version and
+full layout ID. For an RPC filter, take the first `header_prefix_len()` bytes
+of `header_prefix()`. This excludes the unused bytes of the prefix buffer. The creation prefix matches epoch one. To include
+legacy epoch zero, filter on the layout ID at `layout_id_offset()` and
+validate the full header locally. Generated TypeScript account assertions
+accept both encodings of the initial epoch and reject the two reserved values.
+The untyped `decode_header` reader assumes the original 16-byte format.
+
 In 0.6, the optional `fact-json` feature validates an exported account fact's provenance tree and portable wire layouts. Both the TypeScript client generator and the Rust program importer use this validator. [Contract format in use](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/docs/INSTRUCTION_INTROSPECTION.md#import-a-verified-result-from-another-program)
 
 The manifest exporter includes an `indexes` array when a state layout declares an indexed field. It records the field, addressing scheme, slots per page and lane count. `hopper-topology index-route` combines these with the exported layout ID to derive a canonical page for a logical ID. [Exported inventory manifest](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/indexed-state-2026-11-28/inventory-manifest.json)
@@ -90,6 +106,12 @@ ambiguous discriminator prefixes.
 Docs: <https://docs.rs/crate/hopper-schema>
 
 ## Indexed layout contracts (0.6)
+
+For indexed pages with the ten-byte header, the index entry includes
+`addressId`, the original eight PDA seed bytes in hexadecimal. The
+layout's `layoutId` identifies the bytes the decoder expects at offset 2.
+Other indexes derive their address from `layoutId` as before. A page's
+address alone cannot distinguish the two encodings.
 
 The manifest's `indexes` array describes the page calculation for each indexed field. A contiguous lane count uses `hopper-index-v1`. A sparse slot-bit mask uses `hopper-index-mask-v1` and includes `pageMask`; its layout ID commits to that mask. A compiled two-bank table uses `hopper-index-banks-v1`, `lanes: 2` and little-endian packed `bankBits`. Its layout ID includes the table bytes. Use the manifest from the deployed build when deriving addresses or decoding a workload. [Program and manifests for three layouts](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md#fit-a-ledger-layout-to-its-transactions)
 

@@ -1,0 +1,76 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "host": {
+    "rustc": "1.99.1 (58cf8f9c3)",
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "workspace": {
+      "passed": 3589,
+      "failed": 0,
+      "ignored": 144
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "clippy": "cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings",
+    "clippyExit": 0,
+    "macroAndSchemaRecheck": {
+      "passed": 730,
+      "failed": 0,
+      "ignored": 0
+    },
+    "layoutAndOverlay": {
+      "passed": 11,
+      "failed": 0,
+      "ignored": 0
+    },
+    "rustfmtPackages": 123
+  },
+  "programs": {
+    "vm": "Mollusk 0.18.1 / Agave 4.5.0",
+    "arch": "sBPF v3",
+    "gridBuilds": 28,
+    "gridSha256": "05851c445de971b29cedd38e79d61cf14094a7576b5c4736517e713da9a39514",
+    "firstRun": "2026-12-15 04:13 UTC",
+    "secondRun": "2026-12-15 04:18 UTC",
+    "duplicateBuildsIdentical": true,
+    "duplicateResultsIdentical": true,
+    "checks11": 24,
+    "checks12": 24,
+    "checks16": 24
+  },
+  "miri": {
+    "script": "scripts/miri-core.sh",
+    "toolchain": "miri 0.1.0 (995a63205e 2026-12-14)",
+    "passed": 70
+  },
+  "fuzz": {
+    "cargoFuzz": "0.13.2",
+    "rust": "nightly-2026-08-01 (ad3d0bc14)",
+    "args": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": 1447997,
+      "fuzz_decode_header": 28671382,
+      "fuzz_decode_segments": 16416572,
+      "fuzz_instruction_frame": 17284918,
+      "fuzz_pod_overlay": 28208597
+    }
+  },
+  "kani": {
+    "version": "0.67.0",
+    "runtime": 10,
+    "spl": 74,
+    "native": {
+      "evidence": "../header12-2026-12-14/verification.json",
+      "reused": true,
+      "verified": 1264,
+      "nativeSourceFiles": 45,
+      "nativeSourceSha256": "aed37c7b74177be3f9f0631f5b287415777a3046eb3fa168f6724cb988dea1e6"
+    }
+  }
+}

@@ -1,8 +1,7 @@
 //! Schema-epoch in-place migration runtime.
 //!
-//! Schema epochs and in-place migration helpers use the header's
-//! `schema_epoch: u32`, which
-//! lets accounts self-identify the ABI version they were written in.
+//! The stored epoch identifies the schema used when the account was written.
+//! A wide header uses four bytes. Fixed headers can use one or two bytes. The runtime compares epochs as `u32` for both formats.
 //! When a program later loads an account written at an older epoch,
 //! the runtime consults a declared migration chain, applies each edge
 //! in sequence atomically with a `schema_epoch` bump, and only then
@@ -11,8 +10,8 @@
 //! # Design rules
 //!
 //! * **In-place**. no allocation, no CPI. Migration rewrites the
-//!   account body (within its existing byte range) and the 16-byte
-//!   Hopper header.
+//!   account body within its allocation and the epoch in its header.
+//!   In-place migration keeps the account's header format.
 //! * **Atomic per edge under transaction-abort semantics.** Each
 //!   edge bumps the header's `schema_epoch` only after its body
 //!   mutation fully succeeded, so a *completed* edge is always
@@ -58,9 +57,8 @@ fn check_migratable(account: &AccountView<'_>, program_id: &Address) -> Result<(
 
 /// One step in a layout's migration chain.
 ///
-/// An edge takes the raw account *body* (the bytes after the 16-byte
-/// Hopper header), mutates them in place to match the new epoch's
-/// shape, and returns `Ok(())` on success. The runtime then atomically
+/// An edge mutates the raw account body after the header to match the
+/// new epoch and returns `Ok(())` on success. The runtime then atomically
 /// bumps the header's `schema_epoch` to `to_epoch` under the same
 /// mutable borrow.
 ///
@@ -148,7 +146,28 @@ where
     // edge is maintained by rewriting the header's schema_epoch byte
     // range before the borrow is released.
     let mut data = account.try_borrow_mut_ungated()?;
-    let header_len = core::mem::size_of::<HopperHeader>();
+    let header_len = if T::TAG9 || T::PACKED_EPOCH {
+        if target_epoch != 1 {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        if T::TAG9 {
+            crate::layout::TAG9_HEADER_LEN
+        } else {
+            crate::layout::PACKED_HEADER_LEN
+        }
+    } else if T::EPOCH8 {
+        if target_epoch > u8::MAX as u32 {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        crate::layout::EPOCH8_HEADER_LEN
+    } else if T::EPOCH16 {
+        if target_epoch > u16::MAX as u32 {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        crate::layout::EPOCH16_HEADER_LEN
+    } else {
+        core::mem::size_of::<HopperHeader>()
+    };
     if data.len() < header_len {
         return Err(ProgramError::AccountDataTooSmall);
     }
@@ -179,10 +198,17 @@ where
         // Step 1: mutate the body.
         (edge.migrator)(body_bytes)?;
         // Step 2: atomically bump the header's schema_epoch field.
-        // Header layout is `#[repr(C, packed)]`: bytes 12..16 are
-        // `schema_epoch: u32 LE` per `layout.rs`.
-        let new_epoch_bytes = edge.to_epoch.to_le_bytes();
-        header_bytes[12..16].copy_from_slice(&new_epoch_bytes);
+        if T::TAG9 {
+            header_bytes[0] |= 0x40;
+        } else if T::PACKED_EPOCH {
+            header_bytes[1] = <T as LayoutContract>::VERSION | 0x40;
+        } else if T::EPOCH8 {
+            header_bytes[2] = edge.to_epoch as u8;
+        } else if T::EPOCH16 {
+            header_bytes[2..4].copy_from_slice(&(edge.to_epoch as u16).to_le_bytes());
+        } else {
+            header_bytes[12..16].copy_from_slice(&edge.to_epoch.to_le_bytes());
+        }
         epoch = edge.to_epoch;
         applied += 1;
     }
@@ -246,7 +272,14 @@ impl SavedSeedBlock {
 /// compiles to nothing.
 #[inline(always)]
 fn check_layout_step<Old: LayoutContract, New: LayoutContract>() -> Result<(), ProgramError> {
-    if New::DISC != Old::DISC || New::VERSION <= Old::VERSION {
+    // An in-place version migration preserves the header format and flags.
+    if New::TAG9 != Old::TAG9
+        || New::PACKED_EPOCH != Old::PACKED_EPOCH
+        || New::EPOCH8 != Old::EPOCH8
+        || New::EPOCH16 != Old::EPOCH16
+        || New::DISC != Old::DISC
+        || New::VERSION <= Old::VERSION
+    {
         return Err(ProgramError::InvalidAccountData);
     }
     // A layout that declares its seeds can only take over an account that
@@ -304,9 +337,9 @@ fn check_layout_step<Old: LayoutContract, New: LayoutContract>() -> Result<(), P
 ///    all-zero default, stale `Old` bytes never leak through), and the
 ///    typed transform fills `New` from the copy.
 /// 4. Only after the transform returns `Ok` is the header re-stamped,
-///    `New`'s disc/version/layout_id/schema-epoch, with the header's
-///    FLAGS bytes preserved (flags are account state, not layout
-///    identity). A transform error therefore leaves the header on
+///    with the new discriminator, version, layout ID and epoch.
+///    A wide header also retains its flags.
+///    A transform error therefore leaves the header on
 ///    `Old`, same transaction-abort atomicity contract as the epoch
 ///    edges above: the error must propagate to instruction failure so
 ///    the runtime rolls the partially-written body back. When `Old`
@@ -438,6 +471,18 @@ where
 
     // Success: re-stamp the header as New, LAST, so an erroring
     // transform leaves the header on Old (see atomicity note above).
+    if New::TAG9 {
+        return crate::layout::write_tag9::<New>(&mut data);
+    }
+    if New::PACKED_EPOCH {
+        return crate::layout::write_packed::<New>(&mut data);
+    }
+    if New::EPOCH8 {
+        return crate::layout::write_epoch8::<New>(&mut data);
+    }
+    if New::EPOCH16 {
+        return crate::layout::write_epoch16::<New>(&mut data);
+    }
     // Flags are preserved: they describe the account, not the layout.
     let flags = crate::layout::read_flags(&data).unwrap_or(0);
     crate::layout::write_header_with_epoch(
@@ -611,18 +656,37 @@ pub fn validate_header_for_epoch_migration<T: LayoutContract>(
     data: &[u8],
 ) -> Result<u32, ProgramError> {
     use crate::layout::{
-        effective_schema_epoch, read_disc, read_layout_id, read_schema_epoch, read_version,
+        effective_schema_epoch, read_disc, read_layout_epoch, read_layout_id, read_version,
     };
     if data.len() < T::required_len() {
         return Err(ProgramError::AccountDataTooSmall);
     }
+    if T::TAG9 {
+        crate::layout::check_tag9(data, T::DISC, T::VERSION, &T::LAYOUT_ID, T::SCHEMA_EPOCH)?;
+        return Ok(1);
+    }
+    if T::PACKED_EPOCH {
+        crate::layout::check_packed_header(
+            data,
+            T::DISC,
+            T::VERSION,
+            &T::LAYOUT_ID,
+            T::SCHEMA_EPOCH,
+        )?;
+        return Ok(1);
+    }
+    let id = if T::EPOCH8 {
+        data.get(3..11).and_then(|id| id.try_into().ok())
+    } else {
+        read_layout_id(data)
+    };
     if read_disc(data) != Some(T::DISC)
         || read_version(data) != Some(T::VERSION)
-        || read_layout_id(data) != Some(&T::LAYOUT_ID)
+        || id != Some(&T::LAYOUT_ID)
     {
         return Err(ProgramError::InvalidAccountData);
     }
-    let stored = read_schema_epoch(data).ok_or(ProgramError::InvalidAccountData)?;
+    let stored = read_layout_epoch::<T>(data).ok_or(ProgramError::InvalidAccountData)?;
     let effective = effective_schema_epoch(stored);
     if effective > T::SCHEMA_EPOCH {
         return Err(ProgramError::InvalidAccountData);

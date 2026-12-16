@@ -228,6 +228,10 @@ pub fn derive_account_group(input: TokenStream) -> TokenStream {
 /// `#[account(mut(...))]` field-attribute syntax inside a
 /// `#[hopper::context]` keeps working because field-level attrs are
 /// consumed by the outer macro, not by this proc macro.
+///
+/// `#[account(header12)]` stores a 16-bit epoch in place of the flags and
+/// keeps the full eight-byte fingerprint. Use it for new fixed accounts
+/// at schema epoch one. Existing declarations retain their 16-byte header.
 #[proc_macro_attribute]
 pub fn account(attr: TokenStream, item: TokenStream) -> TokenStream {
     let attr: TokenStream = attr;

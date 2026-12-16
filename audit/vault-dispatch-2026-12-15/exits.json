@@ -1,0 +1,176 @@
+[
+  {
+    "candidateCu": 40,
+    "case": "close flags 0",
+    "controlCu": 40,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 35,
+    "case": "withdraw flags 0",
+    "controlCu": 35,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 41,
+    "case": "close flags 1",
+    "controlCu": 41,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 36,
+    "case": "withdraw flags 1",
+    "controlCu": 36,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 40,
+    "case": "close flags 2",
+    "controlCu": 40,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 35,
+    "case": "withdraw flags 2",
+    "controlCu": 35,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 41,
+    "case": "close flags 3",
+    "controlCu": 41,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 36,
+    "case": "withdraw flags 3",
+    "controlCu": 36,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 40,
+    "case": "close flags 4",
+    "controlCu": 40,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 35,
+    "case": "withdraw flags 4",
+    "controlCu": 35,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 41,
+    "case": "close flags 5",
+    "controlCu": 41,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 36,
+    "case": "withdraw flags 5",
+    "controlCu": 36,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 40,
+    "case": "close flags 6",
+    "controlCu": 40,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 35,
+    "case": "withdraw flags 6",
+    "controlCu": 35,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 107,
+    "case": "close flags 7",
+    "controlCu": 118,
+    "result": "Ok(())"
+  },
+  {
+    "candidateCu": 85,
+    "case": "withdraw flags 7",
+    "controlCu": 85,
+    "result": "Ok(())"
+  },
+  {
+    "candidateCu": 107,
+    "case": "close surplus 1",
+    "controlCu": 118,
+    "result": "Ok(())"
+  },
+  {
+    "candidateCu": 107,
+    "case": "close surplus 500000",
+    "controlCu": 118,
+    "result": "Ok(())"
+  },
+  {
+    "candidateCu": 107,
+    "case": "close surplus 4294967296",
+    "controlCu": 118,
+    "result": "Ok(())"
+  },
+  {
+    "candidateCu": 79,
+    "case": "close with balance",
+    "controlCu": 79,
+    "result": "Err(InvalidAccountData)"
+  },
+  {
+    "candidateCu": 73,
+    "case": "zero withdrawal",
+    "controlCu": 73,
+    "result": "Err(InvalidArgument)"
+  },
+  {
+    "candidateCu": 74,
+    "case": "excess withdrawal",
+    "controlCu": 74,
+    "result": "Err(InsufficientFunds)"
+  },
+  {
+    "candidateCu": 18,
+    "case": "short amount",
+    "controlCu": 18,
+    "result": "Err(InvalidInstructionData)"
+  },
+  {
+    "candidateCu": 107,
+    "case": "trailing bytes",
+    "controlCu": 118,
+    "result": "Ok(())"
+  },
+  {
+    "candidateCu": 42,
+    "case": "other owner",
+    "controlCu": 42,
+    "result": "Err(IncorrectProgramId)"
+  },
+  {
+    "candidateCu": 56,
+    "case": "close byte 0",
+    "controlCu": 56,
+    "result": "Err(InvalidAccountData)"
+  },
+  {
+    "candidateCu": 59,
+    "case": "close byte 8",
+    "controlCu": 59,
+    "result": "Err(InvalidAccountData)"
+  },
+  {
+    "candidateCu": 63,
+    "case": "close byte 25",
+    "controlCu": 63,
+    "result": "Err(InvalidSeeds)"
+  },
+  {
+    "candidateCu": 74,
+    "case": "close byte 57",
+    "controlCu": 74,
+    "result": "Err(InvalidSeeds)"
+  }
+]

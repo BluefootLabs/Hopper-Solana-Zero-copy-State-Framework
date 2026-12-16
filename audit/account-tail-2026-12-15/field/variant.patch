@@ -1,0 +1,116 @@
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -99,6 +99,8 @@
+     quoted_rent: Option<Expr>,
+     /// `seeds = [expr1, expr2, ...]`. PDA derivation input.
+     seeds: Option<Vec<Expr>>,
++    // Positions replaced by the generated fixed-width field reader.
++    field_seeds: Vec<usize>,
+     /// Namespace account and logical ID for an indexed state page.
+     indexed_page: Option<(Ident, Ident)>,
+     /// `seeds_fn = Type::seeds(&arg1, &arg2)`. Typed-seeds sugar. The
+@@ -1106,8 +1108,60 @@
+     // layout's own `seeds = [SEED, authority: Address]` does. Written out
+     // here once, so every later stage sees the full expression.
+     let account_names: Vec<Ident> = ctx_fields.iter().map(|field| field.name.clone()).collect();
++    let sources: Vec<_> = ctx_fields
++        .iter()
++        .map(|f| {
++            if f.attr.init
++                || f.attr.init_if_needed
++                || f.attr.zero
++                || f.attr.realloc.is_some()
++                || f.attr.migrate.is_some()
++                || f.attr.epoch_migrate
++                || f.attr.composite
++                || option_inner_type(&f.ty).is_some()
++            {
++                return None;
++            }
++            match classify_wrapper(&f.ty) {
++                Some(WrapperKind::Account { inner, .. }) => Some(inner),
++                _ => None,
++            }
++        })
++        .collect();
+     for field in ctx_fields.iter_mut() {
+-        for seed in field.attr.seeds.iter_mut().flatten() {
++        let at_bind = field.attr.init && init_at_bind(field, &context_options);
++        for (pos, seed) in field.attr.seeds.iter_mut().flatten().enumerate() {
++            if let Expr::Field(projection) = &*seed {
++                if let (Expr::Path(path), syn::Member::Named(member)) =
++                    (&*projection.base, &projection.member)
++                {
++                    if let Some(role) = path.path.get_ident().filter(|_| path.qself.is_none()) {
++                        if let Some(index) = account_names.iter().position(|name| name == role) {
++                            let Some(ty) = sources[index].as_ref().filter(|_| at_bind) else {
++                                return Err(syn::Error::new_spanned(&*seed,
++                                    "an account field seed needs a bind-time init and an existing typed source account"));
++                            };
++                            let size = format_ident!(
++                                "{}_SIZE",
++                                crate::names::plain(member).to_uppercase()
++                            );
++                            *seed = syn::parse_quote!({
++                                const WIDTH: usize = <#ty>::#size as usize;
++                                const _: () = ::core::assert!(WIDTH != 0 && WIDTH <= 32,
++                                    "a field seed must occupy 1 through 32 wire bytes");
++                                let offset = <#ty as ::hopper::__runtime::LayoutContract>::TYPE_OFFSET
++                                    + ::core::mem::offset_of!(#ty, #member);
++                                let bytes = ::hopper::prelude::AccountView::try_borrow(#role)?;
++                                *bytes.get(offset..).and_then(|s| s.first_chunk::<WIDTH>())
++                                    .ok_or(::hopper::__runtime::ProgramError::AccountDataTooSmall)?
++                            });
++                            field.attr.field_seeds.push(pos);
++                            continue;
++                        }
++                    }
++                }
++            }
++
+             let Expr::Path(path) = &*seed else { continue };
+             let Some(ident) = path.path.get_ident().filter(|_| path.qself.is_none()) else {
+                 continue;
+@@ -11565,6 +11619,7 @@
+         quoted_rent,
+         seeds,
+         indexed_page,
++        field_seeds,
+         seeds_fn,
+         bump,
+         has_one: _,
+@@ -11707,9 +11762,11 @@
+                 | Some(BumpSpec::StoredField)
+                 | Some(BumpSpec::Stored(Expr::Path(_) | Expr::Lit(_)))
+         )
+-        && seeds
+-            .as_ref()
+-            .is_none_or(|s| s.iter().all(|e| is_pure_seed_expr(e, account_names)))
++        && seeds.as_ref().is_none_or(|s| {
++            s.iter()
++                .enumerate()
++                .all(|(i, e)| field_seeds.contains(&i) || is_pure_seed_expr(e, account_names))
++        })
+ }
+ 
+ fn accounts_binding_fragments(
+@@ -12377,7 +12434,7 @@
+     for (index, seed) in seeds.iter().enumerate() {
+         // The messages name the field, the seed's place and the seed as it
+         // is written, and the error points at the seed.
+-        let written = seed.to_token_stream().to_string();
++        let written = seed.to_token_stream().to_string().replace('{', "{{").replace('}', "}}");
+         let place = index + 1;
+         if is_wildcard_seed(seed) {
+             // A `_` is the place of a stored seed that this context does
+--- a/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
+@@ -157,7 +157,7 @@
+     #[account(
+         init,
+         payer = proposer,
+-        seeds = [PROPOSAL, treasury, &treasury.load::<Treasury>()?.proposal_nonce.get().to_le_bytes()],
++        seeds = [PROPOSAL, treasury, treasury.proposal_nonce],
+         bump = bump
+     )]
+     pub proposal: StateMut<'info, Proposal>,

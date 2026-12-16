@@ -14,6 +14,8 @@ struct Manifest {
 
 #[derive(Deserialize)]
 struct Index {
+    #[serde(rename = "addressId")]
+    address_id: Option<String>,
     layout: String,
     field: String,
     scheme: String,
@@ -30,6 +32,13 @@ struct Index {
 struct Layout {
     name: String,
     layout_id: String,
+    #[serde(default)]
+    fields: Vec<LayoutField>,
+}
+
+#[derive(Deserialize)]
+struct LayoutField {
+    offset: Option<u32>,
 }
 
 fn unique<T>(mut items: impl Iterator<Item = T>, name: &str) -> Result<T, String> {
@@ -78,6 +87,15 @@ impl IndexedLayout {
         for (i, byte) in layout_id.iter_mut().enumerate() {
             *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16)
                 .map_err(|_| "invalid layout ID hex")?;
+        }
+        if definition.fields.first().and_then(|f| f.offset) == Some(10) {
+            layout_id = hopper_core::placement::packed_page_seed(layout_id);
+            let expected = layout_id.map(|byte| format!("{byte:02x}")).concat();
+            if index.address_id.as_deref() != Some(expected.as_str()) {
+                return Err("inconsistent indexed address ID".into());
+            }
+        } else if index.address_id.is_some() {
+            return Err("unexpected indexed address ID".into());
         }
         Ok(Self {
             field: index.field.clone(),

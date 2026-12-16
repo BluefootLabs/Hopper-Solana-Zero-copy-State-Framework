@@ -36,13 +36,16 @@ fn route(legs: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
                 ..Account::default()
             },
         ),
-        (AUTHORITY, Account::new(1_000_000, 0, &Pubkey::default())),
+        (AUTHORITY, Account::empty(1_000_000, &Pubkey::default())),
     ];
     let mut data = vec![legs];
     for leg in 0..legs {
         let tally = Pubkey::new_from_array([0x10 + leg; 32]);
         metas.push(AccountMeta::new(tally, false));
-        accounts.push((tally, Account::new(1_000_000, 8, &CALLED)));
+        accounts.push((
+            tally,
+            Account::new_with_data(1_000_000, vec![0; 8], &CALLED),
+        ));
         metas.push(AccountMeta::new_readonly(AUTHORITY, true));
         for slot in 2..width {
             let mut key = [0x40 + leg; 32];
@@ -53,7 +56,10 @@ fn route(legs: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
             } else {
                 AccountMeta::new_readonly(key, false)
             });
-            accounts.push((key, Account::new(1_000_000, 16, &Pubkey::default())));
+            accounts.push((
+                key,
+                Account::new_with_data(1_000_000, vec![0; 16], &Pubkey::default()),
+            ));
         }
         data.extend_from_slice(&[width, 8]);
         data.extend_from_slice(&u64::from(leg + 1).to_le_bytes());

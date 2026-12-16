@@ -1,0 +1,76 @@
+{
+  "case": "treasury",
+  "peer": "pinocchio-r2-pair",
+  "source": "9bd5a0f64f579be4e27593d6251072774a3dd20da8c3604e64642e92c31ef8a0",
+  "indirect": false,
+  "candidate": {
+    "bytes": 19496,
+    "sha256": "0c9520d4f634ce05d25017c81b656a7712d3309e655a408ab7b2996a8eb2a747",
+    "layouts": {
+      "treasury": {
+        "bytes": 85,
+        "minimumLamports": 548475
+      },
+      "member": {
+        "bytes": 83,
+        "minimumLamports": 543325
+      },
+      "proposal": {
+        "bytes": 138,
+        "minimumLamports": 684950
+      }
+    },
+    "instructions": [
+      {
+        "name": "init_treasury",
+        "compute_units": 1404,
+        "ok": true
+      },
+      {
+        "name": "set_guardian",
+        "compute_units": 1660,
+        "ok": true
+      },
+      {
+        "name": "set_paused",
+        "compute_units": 71,
+        "ok": true
+      },
+      {
+        "name": "deposit",
+        "compute_units": 1228,
+        "ok": true
+      },
+      {
+        "name": "add_member",
+        "compute_units": 3041,
+        "ok": true
+      },
+      {
+        "name": "update_member",
+        "compute_units": 3297,
+        "ok": true
+      },
+      {
+        "name": "create_proposal",
+        "compute_units": 3124,
+        "ok": true
+      },
+      {
+        "name": "approve_proposal",
+        "compute_units": 3358,
+        "ok": true
+      },
+      {
+        "name": "execute_proposal",
+        "compute_units": 3409,
+        "ok": true
+      },
+      {
+        "name": "remove_member",
+        "compute_units": 3331,
+        "ok": true
+      }
+    ]
+  }
+}

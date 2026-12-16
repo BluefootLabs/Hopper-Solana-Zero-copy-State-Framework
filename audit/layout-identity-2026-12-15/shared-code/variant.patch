@@ -1,0 +1,19 @@
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1487,15 +1487,7 @@
+ #[cold]
+ #[inline(never)]
+ pub fn entry_refusal(error: crate::ProgramError) -> u64 {
+-    match error {
+-        crate::ProgramError::Custom(code) => {
+-            // Subtract in u32 and restore in u64. Only zero wraps to 2^32.
+-            // Keep this arm off the fall-through path for builtin errors.
+-            crate::utils::hint::cold_path();
+-            u64::from(code.wrapping_sub(1)) + 1
+-        }
+-        builtin => builtin.into(),
+-    }
++    error.into()
+ }
+ 
+ /// The cold error conversion for a single-instruction, one-account dispatch.

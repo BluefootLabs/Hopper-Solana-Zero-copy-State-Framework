@@ -50,7 +50,7 @@ fn artifact() -> (String, bool) {
 }
 
 fn silo(owner: &Pubkey, keeper: &Address, sacks: u64) -> Account {
-    let mut account = Account::new(1_000_000, Silo::LEN, owner);
+    let mut account = Account::new_with_data(1_000_000, vec![0; Silo::LEN], owner);
     write_header(
         &mut account.data,
         Silo::DISC,
@@ -64,7 +64,7 @@ fn silo(owner: &Pubkey, keeper: &Address, sacks: u64) -> Account {
 }
 
 fn loft(owner: &Pubkey, keeper: &Address, deliveries: u32, sacks: u64) -> Account {
-    let mut account = Account::new(1_000_000, Loft::LEN, owner);
+    let mut account = Account::new_with_data(1_000_000, vec![0; Loft::LEN], owner);
     write_header(
         &mut account.data,
         Loft::DISC,
@@ -79,7 +79,7 @@ fn loft(owner: &Pubkey, keeper: &Address, deliveries: u32, sacks: u64) -> Accoun
 }
 
 fn council(owner: &Pubkey, seats: u8) -> Account {
-    let mut account = Account::new(1_000_000, Council::LEN, owner);
+    let mut account = Account::new_with_data(1_000_000, vec![0; Council::LEN], owner);
     write_header(
         &mut account.data,
         Council::DISC,

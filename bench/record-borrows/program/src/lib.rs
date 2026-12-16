@@ -146,7 +146,7 @@ mod tests {
         svm.add_program_with_loader_and_elf(&program, &LOADER_V3, &elf);
 
         for page_count in [1usize, 2] {
-            let mut accounts = vec![(issuer, Account::new(1_000_000, 0, &Pubkey::default()))];
+            let mut accounts = vec![(issuer, Account::empty(1_000_000, &Pubkey::default()))];
             let mut metas = vec![AccountMeta::new_readonly(issuer, true)];
             let mut expected = Vec::new();
             for i in 0..page_count {
@@ -159,7 +159,7 @@ mod tests {
                     ],
                     &program,
                 );
-                let mut state = Account::new(1_500_000, Page::LEN, &program);
+                let mut state = Account::new_with_data(1_500_000, vec![0; Page::LEN], &program);
                 hopper::layout::write_header(
                     &mut state.data,
                     Page::DISC,

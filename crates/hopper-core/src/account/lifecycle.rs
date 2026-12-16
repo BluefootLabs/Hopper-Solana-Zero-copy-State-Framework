@@ -1,11 +1,9 @@
 //! Account lifecycle operations: init, close, realloc.
 //!
-//! Every lamport movement in this module (close drain/credit, realloc
-//! rent top-up and refund) flows through `AccountView::try_set_lamports`
-//! or `transfer_lamports`, i.e. the
-//! `hopper-runtime` `native_boundary` funnel. Under a `strict_writes`
+//! Close uses `lamports::drain_for_close`. Rent top-ups and refunds use
+//! the same lamport gate through the runtime. Under a `strict_writes`
 //! context that declared its lamport dimension with `lamports(...)`, that
-//! funnel refuses mutation on any undeclared account. The macro's implied
+//! gate refuses mutation on any undeclared account. The macro's implied
 //! permission set (init account + payer,
 //! close account + destination, realloc account + payer, whole-`mut`
 //! and `sweep` accounts) exists precisely so these lifecycle helpers
@@ -31,11 +29,6 @@ pub fn zero_init(data: &mut [u8]) {
     }
 }
 
-#[inline]
-fn move_all_lamports(account: &AccountView<'_>, destination: &AccountView<'_>) -> ProgramResult {
-    hopper_runtime::transfer_lamports(account, destination, account.lamports())
-}
-
 /// Safely close a program-owned account by draining all lamports to `destination`.
 ///
 /// This is the advanced no-sentinel primitive: it zeroes account data but does
@@ -58,9 +51,8 @@ pub fn safe_close(
 
 /// Explicitly unchecked variant of [`safe_close`].
 ///
-/// This still uses fallible lamport and data mutation, but it does not verify
-/// writability or ownership. Use it only after those preconditions were already
-/// established by generated or hand-written validation.
+/// The caller must verify ownership. The drain still requires writable
+/// accounts, an exclusive data borrow and permission to move both balances.
 #[inline]
 pub fn safe_close_unchecked(
     account: &AccountView<'_>,
@@ -83,21 +75,11 @@ fn close_into(
     destination: &AccountView<'_>,
     sentinel: bool,
 ) -> ProgramResult {
-    // A destination aliasing the closed account would credit the lamports to
-    // an account that is drained in the same call: the balance is silently
-    // destroyed inside program scope, and the transaction only fails later at
-    // the runtime's global lamport-sum check (competitor bug class: Quasar
-    // #240). Refuse up front, before any mutation.
-    if account.is_same_account(destination) {
-        return Err(ProgramError::InvalidArgument);
-    }
-
-    let mut data = account.try_borrow_mut()?;
-    move_all_lamports(account, destination)?;
+    let mut data = hopper_runtime::lamports::drain_for_close(account, destination)?;
 
     // Zero account data even when the source has no lamports; closing is a data
     // lifecycle transition, not only a balance transfer.
-    zero_init(&mut data);
+    hopper_runtime::memory::zero_bytes(&mut data);
     if sentinel {
         // The sentinel keeps a closed account from being revived as live
         // state within the transaction.
@@ -438,6 +420,61 @@ mod tests {
         seed: u8,
     ) -> (std::vec::Vec<u64>, AccountView<'static>) {
         make_account_with_flags(data_len, lamports, seed, PROGRAM_BYTES, true, true)
+    }
+
+    #[test]
+    fn close_clears_the_entire_record_even_with_no_lamports() {
+        for len in [0, 1, 2, 8, 9, 58, 92, 156] {
+            for sentinel in [false, true] {
+                let (_from, source) = make_account(len, 0, 78);
+                let (_to, destination) = make_account(0, 5, 79);
+                source.try_borrow_mut().unwrap().fill(0x6a);
+                if sentinel {
+                    safe_close_with_sentinel(&source, &destination, &program_id()).unwrap();
+                } else {
+                    safe_close(&source, &destination, &program_id()).unwrap();
+                }
+                let data = source.try_borrow().unwrap();
+                assert_eq!(data.len(), len);
+                for (index, byte) in data.iter().enumerate() {
+                    let mark = sentinel && index == 0;
+                    assert_eq!(*byte, if mark { CLOSE_SENTINEL } else { 0 });
+                }
+                assert_eq!(source.lamports(), 0);
+                assert_eq!(destination.lamports(), 5);
+            }
+        }
+    }
+
+    #[test]
+    fn close_reports_borrow_and_permission_errors_in_order() {
+        use hopper_runtime::write_policy::{
+            install_lamport_gate, write_policy_violation, WritePolicy, WriteRange,
+        };
+
+        let (_from, source) = make_account(8, 10, 80);
+        let (_to, destination) = make_account_with_flags(0, 5, 81, PROGRAM_BYTES, false, false);
+        let accounts = [source, destination];
+        let [source, destination] = &accounts;
+        let close = || safe_close_with_sentinel_unchecked(source, destination);
+
+        let held = source.try_borrow().unwrap();
+        assert_eq!(close(), Err(ProgramError::AccountBorrowFailed));
+        assert_eq!(
+            safe_close_with_sentinel(source, destination, &program_id()),
+            Err(ProgramError::InvalidAccountData)
+        );
+        drop(held);
+        {
+            static POLICY: WritePolicy =
+                WritePolicy::with_lamports(&[WriteRange::whole_account(0)], &[0]);
+            let _gate = install_lamport_gate(&accounts, &POLICY);
+            assert_eq!(close(), Err(write_policy_violation(1)));
+        }
+        assert_eq!(close(), Err(ProgramError::Immutable));
+        assert_eq!(source.lamports(), 10);
+        assert_eq!(destination.lamports(), 5);
+        assert!(source.try_borrow_mut().is_ok());
     }
 
     #[test]

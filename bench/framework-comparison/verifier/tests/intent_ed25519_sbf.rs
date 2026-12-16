@@ -80,7 +80,7 @@ impl Drop for Scratch {
 }
 
 fn account(owner: &Pubkey, data: Vec<u8>) -> Account {
-    let mut account = Account::new(FUNDS, data.len(), owner);
+    let mut account = Account::new_with_data(FUNDS, vec![0; data.len()], owner);
     account.data = data;
     account
 }
@@ -153,7 +153,12 @@ fn ed25519_data(key: &[u8], message: &[u8], signature: &[u8]) -> Vec<u8> {
 /// Ed25519 one, then the program's.
 fn sysvar_data(ed25519: &[u8], ix: &Instruction) -> Vec<u8> {
     let first = Instruction::new_with_bytes(ed25519_program(), ed25519, vec![]);
-    mollusk_svm::instructions_sysvar::keyed_account([&first, ix].into_iter())
+    let message = solana_message::Message::new(&[first, ix.clone()], None);
+    let sanitized = solana_message::SanitizedMessage::Legacy(solana_message::LegacyMessage::new(
+        message,
+        &std::collections::HashSet::new(),
+    ));
+    mollusk_svm::instructions_sysvar::keyed_account(&sanitized)
         .1
         .data
 }
@@ -231,11 +236,11 @@ fn ed25519_intent_moves_funds_once_and_only_as_signed() {
     let ed25519 = ed25519_data(key, &message, &signature);
     let initial = vec![
         (AUTHORITY, account(&PROGRAM, authority_state(key))),
-        (funds, Account::new(FUNDS, 0, &SYSTEM)),
-        (RECIPIENT, Account::new(FUNDS, 0, &SYSTEM)),
+        (funds, Account::empty(FUNDS, &SYSTEM)),
+        (RECIPIENT, Account::empty(FUNDS, &SYSTEM)),
         keyed_account_for_system_program(),
         (sysvar, account(&sysvar_owner(), sysvar_data(&ed25519, &ix))),
-        (PAYER, Account::new(FUNDS, 0, &SYSTEM)),
+        (PAYER, Account::empty(FUNDS, &SYSTEM)),
     ];
 
     // The placeholder's own cost comes off every figure below.

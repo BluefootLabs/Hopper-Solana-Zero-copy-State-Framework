@@ -23,7 +23,7 @@
 //!   its seeds, so the context checks the owner and the layout fingerprint,
 //!   which show the account is one this program created, then compares the
 //!   signer with the stored authority. No hash runs on the update.
-//! - The account is 57 bytes: 16-byte header, count, authority, bump. The
+//! - The account is 50 bytes: 9-byte header, count, authority, bump. The
 //!   32 stored bytes are what the update no longer hashes for.
 //!
 //! Instruction data: `[0, bump, rent: u64 LE]` initializes, `[1]` increments. Both
@@ -38,7 +38,7 @@ hopper::nostd_runtime!();
 
 pub const SEED: &[u8] = b"counter";
 
-#[account(seeds = [SEED, authority: Address], any_bump)]
+#[account(tag9, seeds = [SEED, authority: Address], any_bump)]
 pub struct Counter {
     pub count: u64,
 }

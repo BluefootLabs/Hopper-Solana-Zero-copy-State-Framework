@@ -138,12 +138,12 @@ fn setup() -> Option<Fixture> {
     let vault_ata = associated_address(&authority, &mint);
     let destination = Pubkey::new_unique();
     let mut bank = Bank::new();
-    bank.insert(payer, Account::new(1_000_000_000, 0, &Pubkey::default()));
-    bank.insert(authority, Account::new(1_000_000, 0, &Pubkey::default()));
-    bank.insert(attacker, Account::new(1_000_000, 0, &Pubkey::default()));
-    bank.insert(state, Account::new(0, 0, &Pubkey::default()));
+    bank.insert(payer, Account::empty(1_000_000_000, &Pubkey::default()));
+    bank.insert(authority, Account::empty(1_000_000, &Pubkey::default()));
+    bank.insert(attacker, Account::empty(1_000_000, &Pubkey::default()));
+    bank.insert(state, Account::empty(0, &Pubkey::default()));
     bank.insert(mint, token_2022_mint(&authority));
-    bank.insert(vault_ata, Account::new(0, 0, &Pubkey::default()));
+    bank.insert(vault_ata, Account::empty(0, &Pubkey::default()));
     bank.insert(
         destination,
         token_2022_account(&mint, &Pubkey::new_unique(), 0),
@@ -224,7 +224,7 @@ fn canonical_token_2022_lifecycle_preserves_authority_and_binding() {
 
     let attacker_ata = associated_address(&f.attacker, &f.mint);
     f.bank
-        .insert(attacker_ata, Account::new(0, 0, &Pubkey::default()));
+        .insert(attacker_ata, Account::empty(0, &Pubkey::default()));
     let state_before = f.bank[&f.state].clone();
     let unauthorized = prepare_ix(&f, f.attacker, f.mint, attacker_ata);
     let result = process(&mut f, &unauthorized);
@@ -265,7 +265,7 @@ fn canonical_token_2022_lifecycle_preserves_authority_and_binding() {
     let second_ata = associated_address(&f.authority, &second_mint);
     f.bank.insert(second_mint, token_2022_mint(&f.authority));
     f.bank
-        .insert(second_ata, Account::new(0, 0, &Pubkey::default()));
+        .insert(second_ata, Account::empty(0, &Pubkey::default()));
     let bound_state = f.bank[&f.state].clone();
     let rebind = prepare_ix(&f, f.authority, second_mint, second_ata);
     let result = process(&mut f, &rebind);

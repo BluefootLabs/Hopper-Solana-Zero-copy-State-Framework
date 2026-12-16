@@ -1,0 +1,1033 @@
+--- a/bench/framework-comparison/programs/counter/hopper-quoted/src/lib.rs
++++ b/bench/framework-comparison/programs/counter/hopper-quoted/src/lib.rs
+@@ -23,7 +23,7 @@
+ //!   its seeds, so the context checks the owner and the layout fingerprint,
+ //!   which show the account is one this program created, then compares the
+ //!   signer with the stored authority. No hash runs on the update.
+-//! - The account is 51 bytes: 10-byte header, count, authority, bump. The
++//! - The account is 50 bytes: 9-byte header, count, authority, bump. The
+ //!   32 stored bytes are what the update no longer hashes for.
+ //!
+ //! Instruction data: `[0, bump, rent: u64 LE]` initializes, `[1]` increments. Both
+@@ -38,7 +38,7 @@
+ 
+ pub const SEED: &[u8] = b"counter";
+ 
+-#[account(fixed_header, seeds = [SEED, authority: Address], any_bump)]
++#[account(tag9, seeds = [SEED, authority: Address], any_bump)]
+ pub struct Counter {
+     pub count: u64,
+ }
+--- a/bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs
++++ b/bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs
+@@ -23,7 +23,7 @@
+ //!   its seeds, so the context checks the owner and the layout fingerprint,
+ //!   which show the account is one this program created, then compares the
+ //!   signer with the stored authority. No hash runs on the update.
+-//! - The account is 51 bytes: 10-byte header, count, authority, bump. The
++//! - The account is 50 bytes: 9-byte header, count, authority, bump. The
+ //!   32 stored bytes are what the update no longer hashes for.
+ //!
+ //! Instruction data: `[0, bump]` initializes, `[1]` increments. Both
+@@ -38,7 +38,7 @@
+ 
+ pub const SEED: &[u8] = b"counter";
+ 
+-#[account(fixed_header, seeds = [SEED, authority: Address], any_bump)]
++#[account(tag9, seeds = [SEED, authority: Address], any_bump)]
+ pub struct Counter {
+     pub count: u64,
+ }
+--- a/bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs
++++ b/bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs
+@@ -22,7 +22,7 @@
+ //!   its seeds, so the context checks the owner and the layout fingerprint,
+ //!   which show the account is one this program created, then compares the
+ //!   signer with the stored authority. No hash runs on the update.
+-//! - The account is 51 bytes: 10-byte header, count, authority, bump. The
++//! - The account is 50 bytes: 9-byte header, count, authority, bump. The
+ //!   32 stored bytes are what the update no longer hashes for.
+ //!
+ //! Instruction data: `[0, bump]` initializes, `[1]` increments. Both
+@@ -37,7 +37,7 @@
+ 
+ pub const SEED: &[u8] = b"counter";
+ 
+-#[account(fixed_header, seeds = [SEED, authority: Address])]
++#[account(tag9, seeds = [SEED, authority: Address])]
+ pub struct Counter {
+     pub count: u64,
+ }
+--- a/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
+@@ -34,7 +34,7 @@
+ /// Role bit: the member may execute a proposal.
+ pub const EXECUTES: u8 = 2;
+ 
+-#[account(fixed_header, seeds = [TREASURY, admin: Address], any_bump)]
++#[account(tag9, seeds = [TREASURY, admin: Address], any_bump)]
+ pub struct Treasury {
+     pub paused: u8,
+     pub member_count: u8,
+@@ -44,7 +44,7 @@
+     pub total_deposited: u64,
+ }
+ 
+-#[account(fixed_header, seeds = [MEMBER, treasury: Address, authority: Address], any_bump)]
++#[account(tag9, seeds = [MEMBER, treasury: Address, authority: Address], any_bump)]
+ pub struct Member {
+     pub role: u8,
+     pub active: u8,
+@@ -52,7 +52,7 @@
+     pub limit: u64,
+ }
+ 
+-#[account(fixed_header, seeds = [PROPOSAL, treasury: Address, id: u64], any_bump)]
++#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], any_bump)]
+ pub struct Proposal {
+     pub executed: u8,
+     pub approvals: u8,
+--- a/bench/framework-comparison/programs/vault/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/vault/hopper/src/lib.rs
+@@ -19,7 +19,7 @@
+ //!   `close` returns, and `close` refuses a vault that still holds a
+ //!   balance.
+ //!
+-//! The account is 59 bytes: 10-byte header, balance, deposits, authority,
++//! The account is 58 bytes: 9-byte header, balance, deposits, authority,
+ //! bump.
+ //!
+ //! Instruction data: `[0, bump]` initializes, `[1, amount]` deposits,
+@@ -36,7 +36,7 @@
+ // Creation takes whichever valid bump the caller passes, as the Pina and
+ // Pinocchio vaults this is measured next to do.
+ #[cfg(not(feature = "canonical-bump"))]
+-#[account(fixed_header, seeds = [SEED, authority: Address], any_bump)]
++#[account(tag9, seeds = [SEED, authority: Address], any_bump)]
+ pub struct Vault {
+     pub balance: u64,
+     pub deposits: u64,
+@@ -46,7 +46,7 @@
+ // an authority has one vault. That is the promise the Quasar and Anchor
+ // vaults make by searching for the bump on chain.
+ #[cfg(feature = "canonical-bump")]
+-#[account(fixed_header, seeds = [SEED, authority: Address])]
++#[account(tag9, seeds = [SEED, authority: Address])]
+ pub struct Vault {
+     pub balance: u64,
+     pub deposits: u64,
+--- a/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs
+@@ -39,8 +39,10 @@
+     12
+ } else if cfg!(feature = "header11") {
+     11
++} else if cfg!(feature = "header10") {
++    10
+ } else {
+-    10
++    9
+ };
+ const COUNTER_LEN: usize = HEADER + 8 + 32 + 1;
+ const COUNT_AT: usize = HEADER;
+@@ -251,15 +253,15 @@
+         .raw_result
+         .is_err());
+ 
+-    for byte in if HEADER == 16 {
+-        12..16
+-    } else if HEADER == 10 {
+-        1..2
+-    } else {
+-        2..HEADER - 8
++    for byte in match HEADER {
++        16 => 12..16,
++        12 => 2..4,
++        11 => 2..3,
++        10 => 1..2,
++        _ => 0..1,
+     } {
+         let mut invalid_epoch = account.clone();
+-        invalid_epoch.data[byte] ^= if HEADER == 10 { 0x80 } else { 2 };
++        invalid_epoch.data[byte] ^= if HEADER <= 10 { 0x80 } else { 2 };
+         assert_eq!(
+             h.increment(authority, (address, invalid_epoch)).raw_result,
+             Err(InstructionError::InvalidAccountData),
+@@ -270,7 +272,21 @@
+     // Discriminator, version, each byte of the layout fingerprint.
+     let end = HEADER.min(12);
+     let fingerprint = end - 8..end;
+-    for byte in (0..2).chain(fingerprint) {
++    if HEADER == 9 {
++        for tag in 0..=u8::MAX {
++            if tag == SEEDED_DISC {
++                continue;
++            }
++            let mut other = account.clone();
++            other.data[0] = tag;
++            assert_eq!(
++                h.increment(authority, (address, other)).raw_result,
++                Err(InstructionError::InvalidAccountData),
++                "tag {tag:#04x}"
++            );
++        }
++    }
++    for byte in (0..(end - 8).min(2)).chain(fingerprint) {
+         let mut other_layout = account.clone();
+         other_layout.data[byte] ^= 1;
+         assert_eq!(
+--- a/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
+@@ -34,8 +34,10 @@
+     12
+ } else if cfg!(feature = "header11") {
+     11
++} else if cfg!(feature = "header10") {
++    10
+ } else {
+-    10
++    9
+ };
+ const TREASURY_LEN: usize = HEADER + 3 + 32 + 8 + 8 + 32 + 1;
+ const MEMBER_LEN: usize = HEADER + 2 + 8 + 8 + 64 + 1;
+--- a/bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs
+@@ -28,8 +28,10 @@
+     12
+ } else if cfg!(feature = "header11") {
+     11
++} else if cfg!(feature = "header10") {
++    10
+ } else {
+-    10
++    9
+ };
+ const VAULT_LEN: usize = HEADER + 8 + 8 + 32 + 1;
+ 
+@@ -398,7 +400,11 @@
+         "another layout id",
+     );
+     let mut other_version = held.clone();
+-    other_version.data[1] ^= 1;
++    if HEADER == 9 {
++        other_version.data[0] ^= 0x40;
++    } else {
++        other_version.data[1] ^= 1;
++    }
+     refused_by_all(
+         other_version,
+         InstructionError::InvalidAccountData,
+--- a/crates/hopper-core/src/manifest.rs
++++ b/crates/hopper-core/src/manifest.rs
+@@ -1651,7 +1651,9 @@
+             return AccountCheck::TooSmall;
+         }
+         if data.is_empty()
+-            || (if self.flags & ENTRY_FLAG_TAG9 != 0 {
++            || (if self.flags & ENTRY_FLAG_TAG9 != 0
++                && self.disc != hopper_runtime::layout::SEEDED_DISC
++            {
+                 data[0] & 7
+             } else {
+                 data[0]
+--- a/crates/hopper-macros-proc/src/state.rs
++++ b/crates/hopper-macros-proc/src/state.rs
+@@ -170,10 +170,19 @@
+     let mut options = parse_state_options(attr)?;
+     if options.tag9 {
+         let disc = options.disc.unwrap_or(0);
+-        if options.fixed_header
++        if options.seeds.is_some() {
++            if options.disc.is_some()
++                || options.version != 1
++                || options.fixed_header
++                || options.epoch8
++                || options.epoch16
++            {
++                return Err(syn::Error::new(proc_macro2::Span::call_site(),
++                    "tag9 with stored seeds requires version 1, no discriminator and no other header option"));
++            }
++        } else if options.fixed_header
+             || options.epoch8
+             || options.epoch16
+-            || options.seeds.is_some()
+             || !(1..=7).contains(&disc)
+             || options.version >= 8
+             || (disc | options.version << 3 | 0x40) == SEEDED_DISC
+@@ -570,7 +579,11 @@
+     if options.tag9 || options.fixed_header || options.epoch8 || options.epoch16 {
+         // Same fields with a different body offset must have distinct identities.
+         let mut hash = Sha256::new();
+-        if options.tag9 {
++        if options.tag9 && seeded_layout {
++            hash.update(b"hopper:tag9:seeds:");
++            hash.update([SEEDED_DISC, version]);
++            hash.update(schema_epoch.to_le_bytes());
++        } else if options.tag9 {
+             hash.update(b"hopper:tag9:");
+         } else if options.fixed_header {
+             hash.update(b"hopper:packed-epoch:");
+@@ -4114,6 +4127,17 @@
+     }
+ 
+     #[test]
++    fn only_init_writes_a_seeded_tag() {
++        let s = expanded(
++            quote! { tag9, seeds = [SEED, authority: Address] },
++            counter(),
++        );
++        assert!(!s.contains("fn write_init_header"));
++        assert!(s.contains("pub fn __hopper_write_seeded_header"));
++        assert!(s.contains("const TAG9 : bool = true"));
++    }
++
++    #[test]
+     fn a_layout_without_seeds_keeps_the_fingerprint_it_had() {
+         // The framework counter's layout id, as its deployed accounts carry
+         // it. Declaring no seeds must leave it where it was.
+@@ -4224,6 +4248,10 @@
+             quote! { tag9, discriminator=1,version=8 },
+             quote! { tag9, discriminator=5, version=3 },
+             quote! { tag9, discriminator=1, seeds=[SEED, authority: Address] },
++            quote! { tag9, version=2, seeds=[SEED, authority: Address] },
++            quote! { tag9, schema_epoch=2, seeds=[SEED, authority: Address] },
++            quote! { tag9, fixed_header, seeds=[SEED, authority: Address] },
++            quote! { tag9, header11, seeds=[SEED, authority: Address] },
+             quote! { tag9, discriminator=1, fixed_header },
+             quote! { tag9, discriminator=1, header11 },
+             quote! { tag9, discriminator=1, compact },
+--- a/crates/hopper-runtime/src/layout.rs
++++ b/crates/hopper-runtime/src/layout.rs
+@@ -1093,7 +1093,12 @@
+     /// Check only the discriminator (fast path for dispatch).
+     #[inline(always)]
+     fn check_disc(data: &[u8]) -> ProgramResult {
+-        match read_disc(data) {
++        let disc = if Self::TAG9 && Self::DISC != SEEDED_DISC {
++            data.first().map(|tag| tag & 7)
++        } else {
++            read_disc(data)
++        };
++        match disc {
+             Some(d) if d == Self::DISC => Ok(()),
+             _ => ProgramError::err_invalid_data(),
+         }
+@@ -1102,7 +1107,16 @@
+     /// Check only the version (for migration gates).
+     #[inline(always)]
+     fn check_version(data: &[u8]) -> ProgramResult {
+-        match read_version(data) {
++        let version = if Self::TAG9 && Self::DISC == SEEDED_DISC {
++            (data.first() == Some(&SEEDED_DISC)).then_some(1)
++        } else if Self::TAG9 {
++            data.first().map(|tag| (tag >> 3) & 7)
++        } else if Self::PACKED_EPOCH {
++            read_version(data).map(|byte| byte & 0x3f)
++        } else {
++            read_version(data)
++        };
++        match version {
+             Some(v) if v == Self::VERSION => Ok(()),
+             _ => ProgramError::err_invalid_data(),
+         }
+@@ -1224,15 +1238,27 @@
+     let Some(h) = data.first_chunk_mut::<TAG9_HEADER_LEN>() else {
+         return ProgramError::err_data_too_small();
+     };
+-    if !valid_tag9(T::DISC, T::VERSION, T::SCHEMA_EPOCH) || !T::SEED_PARTS.is_empty() {
+-        return ProgramError::err_invalid_data();
+-    }
+-    h[0] = T::DISC | T::VERSION << 3 | 0x40;
++    h[0] = if T::SEED_PARTS.is_empty() {
++        if !valid_tag9(T::DISC, T::VERSION, T::SCHEMA_EPOCH) {
++            return ProgramError::err_invalid_data();
++        }
++        T::DISC | T::VERSION << 3 | 0x40
++    } else {
++        if !SEEDED_DISC_RESERVED
++            || T::DISC != SEEDED_DISC
++            || T::VERSION != 1
++            || T::SCHEMA_EPOCH != 1
++        {
++            return ProgramError::err_invalid_data();
++        }
++        SEEDED_DISC
++    };
+     h[1..].copy_from_slice(&T::LAYOUT_ID);
+     Ok(())
+ }
+ 
+-/// Validate the packed tag. Epoch zero is the legacy spelling of epoch one.
++/// Validate the packed tag. Only unseeded accounts admit the epoch-zero alias.
++/// The reserved seed tag identifies exactly version one at epoch one.
+ #[inline(always)]
+ pub fn check_tag9(
+     data: &[u8],
+@@ -1244,10 +1270,14 @@
+     let Some(h) = data.first_chunk::<TAG9_HEADER_LEN>() else {
+         return ProgramError::err_data_too_small();
+     };
+-    if !valid_tag9(disc, version, epoch)
+-        || h[0] & !0x40 != (disc | version << 3)
+-        || h[1..] != *layout_id
+-    {
++    // Only the exact reserved byte proves this came from a seeded layout.
++    // Masking off the epoch here would admit compact accounts with tag 0x1d.
++    let matches = if disc == SEEDED_DISC {
++        SEEDED_DISC_RESERVED && version == 1 && epoch == 1 && h[0] == SEEDED_DISC
++    } else {
++        valid_tag9(disc, version, epoch) && h[0] & !0x40 == (disc | version << 3)
++    };
++    if !matches || h[1..] != *layout_id {
+         return ProgramError::err_invalid_data();
+     }
+     Ok(())
+@@ -1266,6 +1296,20 @@
+     let result = check_tag9(&data[..len], disc, version, &id, epoch);
+     if len < 9 {
+         assert_eq!(result, Err(ProgramError::AccountDataTooSmall));
++    } else if disc == SEEDED_DISC {
++        let valid = SEEDED_DISC_RESERVED
++            && data[0] == 0x5d
++            && version == 1
++            && epoch == 1
++            && data[1..9] == id;
++        assert_eq!(
++            result,
++            if valid {
++                Ok(())
++            } else {
++                Err(ProgramError::InvalidAccountData)
++            }
++        );
+     } else if disc == 0
+         || disc != data[0] & 7
+         || version != (data[0] >> 3) & 7
+--- a/crates/hopper-schema/src/c_client.rs
++++ b/crates/hopper-schema/src/c_client.rs
+@@ -279,8 +279,9 @@
+         if layout.has_tag9() {
+             writeln!(
+                 f,
+-                "    if ((data[0] & 0xbfu) != {}u) return HOPPER_CLIENT_LAYOUT_MISMATCH;",
+-                layout.initial_tag() & 0xbf
++                "    if ((data[0] & 0x{:02x}u) != {}u) return HOPPER_CLIENT_LAYOUT_MISMATCH;",
++                layout.tag9_mask(),
++                layout.initial_tag() & layout.tag9_mask()
+             )?;
+         }
+         writeln!(f, "    return memcmp(data + {}u, {}, HOPPER_LAYOUT_ID_LENGTH) == 0 ? HOPPER_CLIENT_OK : HOPPER_CLIENT_LAYOUT_MISMATCH;",layout.layout_id_offset(),n.upper("HOPPER_", "_LAYOUT_ID"))?;
+--- a/crates/hopper-schema/src/clientgen.rs
++++ b/crates/hopper-schema/src/clientgen.rs
+@@ -2592,7 +2592,7 @@
+             f.write_str(&n.upper("", "_LAYOUT_ID"))?;
+             writeln!(f, ");")?;
+             if layout.has_tag9() {
+-                writeln!(f, "  if ((data[0] & 0xbf) !== {}) throw new Error(\"Hopper packed tag mismatch\");",layout.initial_tag() & 0xbf)?;
++                writeln!(f, "  if ((data[0] & 0x{:02x}) !== {}) throw new Error(\"Hopper packed tag mismatch\");",layout.tag9_mask(),layout.initial_tag() & layout.tag9_mask())?;
+             } else {
+                 let version = if layout.has_packed_epoch() {
+                     // Epoch zero and one differ only in bit 6. Keep bit 7
+@@ -3753,12 +3753,14 @@
+             "export function decodeHeader(data: Uint8Array): HopperHeader {{"
+         )?;
+         for layout in prog.layouts.iter().filter(|m| m.has_short_header()) {
+-            let disc = if layout.has_tag9() {
++            let disc = if layout.has_tag9() && !layout.has_seeded_tag9() {
+                 "(data[0] & 7)"
+             } else {
+                 "data[0]"
+             };
+-            let version = if layout.has_tag9() {
++            let version = if layout.has_seeded_tag9() {
++                "1"
++            } else if layout.has_tag9() {
+                 "((data[0] >>> 3) & 7)"
+             } else if layout.has_packed_epoch() {
+                 "(data[1] & 63)"
+@@ -5109,8 +5111,9 @@
+                 if layout.has_tag9() {
+                     writeln!(
+                         f,
+-                        "    require((data[0].toInt() and 191) == {})",
+-                        layout.initial_tag() & 0xbf
++                        "    require((data[0].toInt() and {}) == {})",
++                        layout.tag9_mask(),
++                        layout.initial_tag() & layout.tag9_mask()
+                     )?;
+                 }
+             }
+@@ -6106,12 +6109,14 @@
+         )?;
+         writeln!(f, "fun decodeHeader(data: ByteArray): HopperHeader {{")?;
+         for layout in prog.layouts.iter().filter(|m| m.has_short_header()) {
+-            let disc = if layout.has_tag9() {
++            let disc = if layout.has_tag9() && !layout.has_seeded_tag9() {
+                 "(data[0].toInt() and 7)"
+             } else {
+                 "data[0].toInt()"
+             };
+-            let version = if layout.has_tag9() {
++            let version = if layout.has_seeded_tag9() {
++                "1"
++            } else if layout.has_tag9() {
+                 "((data[0].toInt() ushr 3) and 7)"
+             } else if layout.has_packed_epoch() {
+                 "(data[1].toInt() and 63)"
+@@ -6684,7 +6689,36 @@
+             }],
+             ..SHORT
+         };
+-        m.layouts = &[SHORT, WIDE, ONE_BYTE_EPOCH, PACKED, TAGGED];
++        const SEEDED: LayoutManifest = LayoutManifest {
++            name: "Seeded",
++            disc: crate::SEEDED_DISC,
++            layout_id: [0x79; 8],
++            ..TAGGED
++        };
++        m.layouts = &[SHORT, WIDE, ONE_BYTE_EPOCH, PACKED, TAGGED, SEEDED];
++        assert!(TsAccounts(&m)
++            .to_string()
++            .contains("(data[0] & 0xff) !== 93"));
++        assert!(KtAccounts(&m).to_string().contains("and 255) == 93"));
++        assert!(crate::go_client::GoClientGen(&m)
++            .to_string()
++            .contains("data[0]&0xff != 93"));
++        assert!(crate::rust_client::RsClientGen(&m)
++            .to_string()
++            .contains("data[0] & 0xff != 93"));
++        assert!(crate::c_client::CClientGen(&m)
++            .to_string()
++            .contains("data[0] & 0xffu) != 93u"));
++        assert!(crate::python_client::PyAccounts(&m)
++            .to_string()
++            .contains("buf[0] & 0xff) != 93"));
++        let mut bytes = [0; 16];
++        bytes[..9].copy_from_slice(&SEEDED.header_prefix()[..9]);
++        assert_eq!(m.identify_from_data(&bytes).unwrap().name, "Seeded");
++        let mut one = test_manifest();
++        one.layouts = &[SEEDED];
++        bytes[1] ^= 1;
++        assert!(one.identify_from_data(&bytes).is_none());
+         assert!(TsAccounts(&m)
+             .to_string()
+             .contains("(data[0] & 0xbf) !== 9"));
+--- a/crates/hopper-schema/src/go_client.rs
++++ b/crates/hopper-schema/src/go_client.rs
+@@ -225,8 +225,9 @@
+         if layout.has_tag9() {
+             writeln!(
+                 f,
+-                "\tif data[0]&0xbf != {} {{ return ErrDiscriminatorMismatch }}",
+-                layout.initial_tag() & 0xbf
++                "\tif data[0]&0x{:02x} != {} {{ return ErrDiscriminatorMismatch }}",
++                layout.tag9_mask(),
++                layout.initial_tag() & layout.tag9_mask()
+             )?;
+         }
+         writeln!(f, "\tvar actual [8]byte")?;
+--- a/crates/hopper-schema/src/lib.rs
++++ b/crates/hopper-schema/src/lib.rs
+@@ -832,9 +832,23 @@
+             && self.fields[0].offset == 9
+     }
+ 
++    /// The reserved tag names version one at epoch one. Unlike unseeded
++    /// layouts it cannot also accept 0x1d, a possible compact discriminator.
++    pub const fn has_seeded_tag9(&self) -> bool {
++        self.has_tag9() && self.disc == SEEDED_DISC
++    }
++
++    pub(crate) const fn tag9_mask(&self) -> u8 {
++        if self.has_seeded_tag9() {
++            0xff
++        } else {
++            0xbf
++        }
++    }
++
+     /// The first wire byte at schema epoch one.
+     pub const fn initial_tag(&self) -> u8 {
+-        if self.has_tag9() {
++        if self.has_tag9() && !self.has_seeded_tag9() {
+             self.disc | self.version << 3 | 0x40
+         } else {
+             self.disc
+@@ -1638,12 +1652,14 @@
+ pub fn decode_layout_header(data: &[u8], layout: &LayoutManifest) -> Option<DecodedHeader> {
+     if !layout.is_headered()
+         || data.len() < layout.header_len()
+-        || (if layout.has_tag9() {
++        || (if layout.has_tag9() && !layout.has_seeded_tag9() {
+             data[0] & 7
+         } else {
+             data[0]
+         }) != layout.disc
+-        || (if layout.has_tag9() {
++        || (if layout.has_seeded_tag9() {
++            1
++        } else if layout.has_tag9() {
+             (data[0] >> 3) & 7
+         } else if layout.has_packed_epoch() {
+             data[1] & 0x3f
+@@ -5271,7 +5287,7 @@
+                 }
+                 i += 1;
+             }
+-            return only;
++            return only.filter(|m| !m.has_tag9());
+         }
+         // Fall back to disc match
+         self.find_layout_by_disc(header.disc)
+--- a/crates/hopper-schema/src/python_client.rs
++++ b/crates/hopper-schema/src/python_client.rs
+@@ -326,8 +326,9 @@
+         if layout.has_tag9() {
+             writeln!(
+                 f,
+-                "        if not buf or (buf[0] & 0xbf) != {}:",
+-                layout.initial_tag() & 0xbf
++                "        if not buf or (buf[0] & 0x{:02x}) != {}:",
++                layout.tag9_mask(),
++                layout.initial_tag() & layout.tag9_mask()
+             )?;
+             writeln!(f, "            raise ValueError(\"packed tag mismatch\")")?;
+         }
+--- a/crates/hopper-schema/src/rust_client.rs
++++ b/crates/hopper-schema/src/rust_client.rs
+@@ -599,7 +599,7 @@
+             writeln!(f, "        return Err(ClientError::BufferTooSmall {{ need: {need}, got: data.len() }});")?;
+             writeln!(f, "    }}")?;
+             if layout.has_tag9() {
+-                writeln!(f,"    if data[0] & 0xbf != {} {{ return Err(ClientError::DiscriminatorMismatch {{expected: {}, actual: data[0]}}); }}",layout.initial_tag() & 0xbf,layout.initial_tag())?;
++                writeln!(f,"    if data[0] & 0x{:02x} != {} {{ return Err(ClientError::DiscriminatorMismatch {{expected: {}, actual: data[0]}}); }}",layout.tag9_mask(), layout.initial_tag() & layout.tag9_mask(),layout.initial_tag())?;
+             }
+             writeln!(f, "    let mut actual = [0u8; 8];")?;
+             writeln!(f, "    actual.copy_from_slice(&data[{start}..{need}]);")?;
+--- a/fuzz/fuzz_targets/fuzz_decode_header.rs
++++ b/fuzz/fuzz_targets/fuzz_decode_header.rs
+@@ -30,6 +30,19 @@
+ fuzz_target!(|data: &[u8]| {
+     let _ = hopper_schema::decode_header(data);
+     let accepts = |bytes: &[u8]| {
++        let seeded = LayoutManifest {
++            disc: 0x5d,
++            ..TAGGED
++        };
++        let decoded_seed = hopper_schema::decode_layout_header(bytes, &seeded);
++        let checked_seed = hopper_runtime::layout::check_tag9(bytes, 0x5d, 1, &seeded.layout_id, 1);
++        assert_eq!(checked_seed.is_ok(), decoded_seed.is_some());
++        if let Some(header) = decoded_seed {
++            assert_eq!(
++                (bytes[0], header.version, header.schema_epoch),
++                (0x5d, 1, 1)
++            );
++        }
+         let decoded = hopper_schema::decode_layout_header(bytes, &TAGGED);
+         let checked = hopper_runtime::layout::check_tag9(bytes, 1, 1, &TAGGED.layout_id, 1);
+         assert_eq!(
+--- a/scripts/bench-framework-comparison.py
++++ b/scripts/bench-framework-comparison.py
+@@ -54,7 +54,7 @@
+ # The headered account of a layout that declares its seeds: header, count,
+ # then the stored seeds (the authority the address derives from) and the
+ # bump. Its first byte is the discriminator reserved for such layouts.
+-HOPPER_SEEDED = {"size": 51, "discriminator": "5d", "bump_offset": 50, "count_offset": 10}
++HOPPER_SEEDED = {"size": 50, "discriminator": "5d", "bump_offset": 49, "count_offset": 9}
+ 
+ HELLO_LOG = "Hello, Solana!"
+ 
+@@ -308,7 +308,7 @@
+ 
+ 
+ RESULTS_JSON = "bench/framework-comparison/results/results.json"
+-BASELINE = REPO / "audit/tag9-2026-12-15"
++BASELINE = REPO / "audit/seeded-tag-2026-12-15"
+ 
+ 
+ def v3_counter_table(results: dict) -> str:
+@@ -337,7 +337,7 @@
+         f"Rent uses {results['lamports_per_byte']:,} lamports per byte including 128 bytes of overhead.",
+         "", hello_table(results), "", v3_counter_table(results), "",
+         "The Pinocchio reference logs hello without checking an instruction tag. The Hopper macro checks it.",
+-        "Stored seeds add a 32-byte authority and one header byte. Quoted rent adds eight instruction bytes and still checks the balance.",
++        "Stored seeds add a 32-byte authority. Quoted rent adds eight instruction bytes and still checks the balance.",
+         "Account walk reads consecutive account records instead of the runtime pointer table.", "",
+     ])
+ 
+--- a/scripts/test-framework-comparison.py
++++ b/scripts/test-framework-comparison.py
+@@ -1,5 +1,6 @@
+ """Offline checks for the sBPF comparison driver."""
+ 
++import base64
+ import copy
+ import hashlib
+ import json
+@@ -13,6 +14,46 @@
+ 
+ 
+ class ComparisonTests(unittest.TestCase):
++    def test_devnet_offsets_match_measured_layouts(self):
++        vault = runpy.run_path(str(ROOT / "scripts/test-vault-treasury-devnet.py"))
++        fixtures = vault["F"]
++        counter = fixtures["counter_layout"]
++        for header in (9, 10, 11, 12, 16):
++            hashed = counter("counter-hashed", header + 9)
++            self.assertEqual(hashed["disc"], 0x49 if header == 9 else 1)
++            self.assertEqual((hashed["bump"], hashed["count"]), (header, header + 1))
++            stored = counter("counter-seeded", header + 41)
++            self.assertEqual((stored["count"], stored["authority"], stored["bump"]),
++                             (header, header + 8, header + 40))
++            for case, size in (("vault", header + 49), ("treasury", header + 84)):
++                self.assertEqual(vault["header_size"](case, size), header)
++                data = bytearray(size)
++                data[0] = 0x5d
++                data[-33:] = bytes(range(33))
++                def check():
++                    account = {"owner": "program", "data": [base64.b64encode(data)]}
++                    vault["check_created"](case, account, "program", size, bytes(range(32)), 32)
++                check()
++                for index in (0, -33, -2, -1):
++                    data[index] ^= 0x40
++                    with self.assertRaises(RuntimeError):
++                        check()
++                    data[index] ^= 0x40
++                data.pop()
++                with self.assertRaises(RuntimeError):
++                    check()
++        with self.assertRaises(ValueError):
++            counter("counter-seeded", 49)
++        with self.assertRaises(ValueError):
++            vault["header_size"]("vault", 57)
++        for name, wire in (("counter-raw", "BUMP_THEN_COUNT"), ("counter-hashed", "HOPPER_HEADERED"),
++                           ("counter-seeded", "HOPPER_SEEDED")):
++            row = DRIVER[wire]
++            layout = counter(name, row["size"])
++            self.assertEqual(layout["disc"], int(row["discriminator"], 16))
++            self.assertEqual(layout["bump"], row["bump_offset"])
++            self.assertEqual(layout["count"], row["count_offset"])
++
+     def test_vm_pins(self):
+         for path in (ROOT / "Cargo.lock", DRIVER["FIXTURES"].parent / "observer/Cargo.lock"):
+             DRIVER["check_lock"](path)
+--- a/scripts/test-framework-fixtures-devnet.py
++++ b/scripts/test-framework-fixtures-devnet.py
+@@ -46,24 +46,39 @@
+ # The discriminator every layout that declares its seeds carries.
+ SEEDED_DISC = 0x5D
+ 
+-# name, ELF stem, the results.json row it is, kind, and for the counters
+-# the account the benchmark verifier checks: total size, discriminator, the
+-# offsets of the bump and the little-endian count, and where a stored
+-# authority sits.
++HEADER_LENGTHS = (9, 10, 11, 12, 16)
++
++
++def counter_layout(name: str, size: int) -> dict[str, int]:
++    """Resolve the layout of the measured ELF before any deployment."""
++    if name == "counter-raw":
++        if size != 10:
++            raise ValueError(f"{name}: unexpected account size {size}")
++        return {"size": 10, "disc": 1, "bump": 1, "count": 2}
++    hashed = name == "counter-hashed"
++    header = size - (9 if hashed else 41)
++    if header not in HEADER_LENGTHS:
++        raise ValueError(f"{name}: unsupported header length {header}")
++    if hashed:
++        return {"size": size, "disc": 0x49 if header == 9 else 1, "bump": header, "count": header + 1}
++    return {"size": size, "disc": SEEDED_DISC, "bump": size - 1, "count": header, "authority": header + 8}
++
++
++# Name, ELF stem, measured row, kind and creation options.
+ FIXTURES = [
+     ("hello-raw", "hello_hopper_substrate", "Hopper (substrate, sBPFv3)", "hello", None),
+     ("hello-framework", "hello_hopper", "Hopper (macro, sBPFv3)", "hello", None),
+     ("counter-raw", "counter_hopper_substrate", "Hopper (substrate, sBPFv3)", "counter",
+-     {"size": 10, "disc": 1, "bump": 1, "count": 2}),
++     {}),
+     ("counter-hashed", "counter_hopper", "Hopper (macro, sBPFv3)", "counter",
+-     {"size": 25, "disc": 1, "bump": 16, "count": 17}),
++     {}),
+     ("counter-seeded", "counter_hopper_seeded", "Hopper (macro, stored seeds, sBPFv3)", "counter",
+-     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "canonical": True}),
++     {"canonical": True}),
+     ("counter-seeded-any", "counter_hopper_seeded_any", "Hopper (macro, stored seeds, any bump, sBPFv3)", "counter",
+-     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "any_bump": True}),
++     {"any_bump": True}),
+     ("counter-quoted", "counter_hopper_quoted",
+      "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)", "counter",
+-     {"size": 57, "disc": SEEDED_DISC, "bump": 56, "count": 16, "authority": 24, "quoted": True}),
++     {"quoted": True}),
+ ]
+ 
+ B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+@@ -131,7 +146,8 @@
+     # The local ELFs have to be the ones the benchmark measured.
+     results = json.loads(args.results.read_text(encoding="utf-8"))
+     measured: dict[str, dict] = {}
+-    for name, stem, label, kind, _ in fixtures:
++    layouts = {}
++    for name, stem, label, kind, options in fixtures:
+         rows = [row for row in results[kind] if row["label"] == label]
+         if len(rows) != 1:
+             raise RuntimeError(f"{name}: results.json has no single row `{label}`")
+@@ -139,6 +155,8 @@
+         elf = (args.sbf_dir / f"{stem}.so").read_bytes()
+         if row.get("so") != f"{stem}.so" or row.get("elf_sha256") != sha256(elf):
+             raise RuntimeError(f"{name}: the local ELF is not the one results.json measured; rebuild first")
++        if kind == "counter":
++            layouts[name] = counter_layout(name, row["account_size"]) | options
+         measured[name] = row
+ 
+     out.mkdir(parents=True, exist_ok=False)
+@@ -243,7 +261,7 @@
+     verify_deployments("before")
+     stranger_path, stranger = keypair("stranger")
+ 
+-    for name, _, _, kind, layout in fixtures:
++    for name, _, _, kind, _ in fixtures:
+         program_id = programs[name]["id"]
+         program_bytes = b58decode(program_id)
+         if kind == "hello":
+@@ -263,6 +281,7 @@
+         (bump, counter_bytes), (lower_bump, lower_bytes) = valid[0], valid[1]
+         counter, lower = b58encode(counter_bytes), b58encode(lower_bytes)
+         programs[name].update({"counter": counter, "bump": bump})
++        layout = layouts[name]
+         size = layout["size"]
+         minimum = rpc("getMinimumBalanceForRentExemption", [size])
+         quoted = layout.get("quoted", False)
+--- a/scripts/test-vault-treasury-devnet.py
++++ b/scripts/test-vault-treasury-devnet.py
+@@ -37,8 +37,28 @@
+ RPC, GENESIS, SYSTEM = (F[k] for k in ("RPC", "GENESIS", "SYSTEM"))
+ b58decode, b58encode, derive, sha256 = (F[k] for k in ("b58decode", "b58encode", "derive", "sha256"))
+ 
+-# The header every Hopper layout starts with.
+-HEADER = 16
++# Fixed fields, stored authority and bump after the header.
++BODY_SIZE = {"vault": 16 + 32 + 1, "treasury": 3 + 32 + 16 + 32 + 1}
++
++
++def header_size(case: str, space: int) -> int:
++    header = space - BODY_SIZE[case]
++    if header not in F["HEADER_LENGTHS"]:
++        raise ValueError(f"{case}: unsupported header length {header}")
++    return header
++
++
++def check_created(case: str, created: dict | None, owner: str, space: int, payer: bytes, bump: int) -> None:
++    if created is None or created["owner"] != owner:
++        raise RuntimeError(f"{case}: missing account or wrong owner")
++    data = base64.b64decode(created["data"][0])
++    if len(data) != space or data[0] != F["SEEDED_DISC"]:
++        raise RuntimeError(f"{case}: wrong size or seed tag")
++    if data[-33:-1] != payer or data[-1] != bump:
++        raise RuntimeError(f"{case}: wrong stored authority or bump")
++
++
++
+ # System instructions. Creation is the one that accepts an address that
+ # already holds lamports: the new account first, then the payer.
+ CREATE = 13
+@@ -68,12 +88,16 @@
+     flows = json.loads(args.flows.read_text(encoding="utf-8"))
+     measured: dict[str, dict] = {}
+     elfs: dict[str, Path] = {}
++    spaces = {}
++    headers = {}
+     for case in ("vault", "treasury"):
+         [row] = [row for row in flows if row["case"] == case and row["framework"] == "hopper"]
+         path = args.grid / case / "hopper" / f"{case}_hopper.so"
+         if sha256(path.read_bytes()) != row["sha256"]:
+             raise RuntimeError(f"{case}: the local ELF is not the one the run measured; rebuild first")
+         measured[case] = {step["name"]: step["compute_units"] for step in row["instructions"]}
++        spaces[case] = row["layouts"][case]["bytes"]
++        headers[case] = header_size(case, spaces[case])
+         elfs[case] = path
+ 
+     out.mkdir(parents=True, exist_ok=False)
+@@ -199,29 +223,29 @@
+         data = base64.b64decode(account(address, slot)["data"][0])
+         return int.from_bytes(data[offset:offset + 8], "little")
+ 
+-    # The vault: 65 bytes, a balance and a deposit count after the header.
++    vault_space = spaces["vault"]
++    vault_header = headers["vault"]
+     program_id = programs["vault"]["id"]
+     vault, bump = pda(b"vault", program_id)
+     programs["vault"].update({"vault": vault, "bump": bump})
+     tx = send("vault-initialize", program_id, ["payer:sw", f"{vault}:w", SYSTEM], bytes([0, bump]))
+     compare("vault", "initialize", tx, exact=False)
+     wire = one_system_call("vault-initialize", tx, [vault, payer], CREATE)
+-    funded = created_as("vault-initialize", wire, 65, program_id)
++    funded = created_as("vault-initialize", wire, vault_space, program_id)
+     created = account(vault, tx["slot"])
+-    if created is None or created["owner"] != program_id or len(base64.b64decode(created["data"][0])) != 65:
+-        raise RuntimeError("vault-initialize: the vault is missing, not the program's, or not 65 bytes")
++    check_created("vault", created, program_id, vault_space, payer_bytes, bump)
+     rent = created["lamports"]
+-    if rent != rpc("getMinimumBalanceForRentExemption", [65]) or funded != rent:
++    if rent != rpc("getMinimumBalanceForRentExemption", [vault_space]) or funded != rent:
+         raise RuntimeError("vault-initialize: the vault does not hold the rent-exempt minimum")
+-    checks.append(f"vault-initialize: 65 bytes, owned by the program, {rent} lamports, created by a call "
++    checks.append(f"vault-initialize: {vault_space} bytes, owned by the program, {rent} lamports, created by a call "
+                   "signed with the vault's seeds")
+ 
+     tx = send("vault-deposit", program_id, ["payer:sw", f"{vault}:w", SYSTEM],
+               bytes([1]) + AMOUNT.to_bytes(8, "little"))
+     compare("vault", "deposit", tx, exact=True)
+     one_system_call("vault-deposit", tx, [payer, vault], TRANSFER)
+-    if lamports(vault, tx["slot"]) != rent + AMOUNT or word(vault, tx["slot"], HEADER) != AMOUNT \
+-            or word(vault, tx["slot"], HEADER + 8) != 1:
++    if lamports(vault, tx["slot"]) != rent + AMOUNT or word(vault, tx["slot"], vault_header) != AMOUNT \
++            or word(vault, tx["slot"], vault_header + 8) != 1:
+         raise RuntimeError("vault-deposit: the lamports, the balance or the deposit count is wrong")
+     checks.append(f"vault-deposit: {AMOUNT} lamports moved by a call that signs for nothing, balance "
+                   f"{AMOUNT}, one deposit")
+@@ -236,7 +260,7 @@
+     tx = send("vault-withdraw", program_id, ["payer:sw", f"{vault}:w"],
+               bytes([2]) + AMOUNT.to_bytes(8, "little"))
+     compare("vault", "withdraw", tx, exact=True)
+-    if lamports(vault, tx["slot"]) != rent or word(vault, tx["slot"], HEADER) != 0:
++    if lamports(vault, tx["slot"]) != rent or word(vault, tx["slot"], vault_header) != 0:
+         raise RuntimeError("vault-withdraw: the lamports or the balance is wrong")
+     checks.append(f"vault-withdraw: {AMOUNT} lamports back, balance 0")
+ 
+@@ -257,14 +281,14 @@
+               bytes([0, 1]) + b58decode(guardian) + bytes([bump]))
+     compare("treasury", "init_treasury", tx, exact=False)
+     wire = one_system_call("treasury-init", tx, [treasury, payer], CREATE)
+-    funded = created_as("treasury-init", wire, 100, program_id)
++    treasury_space = spaces["treasury"]
++    funded = created_as("treasury-init", wire, treasury_space, program_id)
+     created = account(treasury, tx["slot"])
+-    if created is None or created["owner"] != program_id:
+-        raise RuntimeError("treasury-init: the treasury is missing or not the program's")
++    check_created("treasury", created, program_id, treasury_space, payer_bytes, bump)
+     rent = created["lamports"]
+-    if rent != rpc("getMinimumBalanceForRentExemption", [100]) or funded != rent:
++    if rent != rpc("getMinimumBalanceForRentExemption", [treasury_space]) or funded != rent:
+         raise RuntimeError("treasury-init: the treasury does not hold the rent-exempt minimum")
+-    total = HEADER + 3 + 32 + 8
++    total = headers["treasury"] + 3 + 32 + 8
+     checks.append(f"treasury-init: {len(base64.b64decode(created['data'][0]))} bytes, owned by the "
+                   f"program, {rent} lamports")
+ 
+--- a/tests/fixed_header.rs
++++ b/tests/fixed_header.rs
+@@ -52,6 +52,15 @@
+     pub balance: u64,
+ }
+ 
++mod packed {
++    use super::*;
++
++    #[account(tag9, seeds = [b"vault", owner: Address], any_bump)]
++    pub struct Vault {
++        pub balance: u64,
++    }
++}
++
+ #[account(tag9, discriminator = 1)]
+ pub struct Tagged {
+     #[bump]
+@@ -67,6 +76,85 @@
+ #[account(fixed_header, discriminator = 73)]
+ pub struct Literal {
+     pub value: u8,
++}
++
++#[test]
++fn only_the_reserved_tag_can_name_a_seed_block() {
++    use packed::Vault as V;
++    let m = V::LAYOUT_MANIFEST;
++    let owner = [3; 32];
++    let expected = V::DESCRIPTOR.expect_owned_by(owner);
++    assert_eq!((V::LEN, V::INIT_SPACE, V::SEEDS_OFFSET), (50, 50, 17));
++    assert_eq!(V::DESCRIPTOR.body_offset, 9);
++    assert_eq!(m.initial_tag(), 0x5d);
++    assert_ne!(V::LAYOUT_ID, Vault::LAYOUT_ID);
++    assert!(!is_backward_readable(&m, &Vault::LAYOUT_MANIFEST));
++    assert!(!layouts_never_alias::<V, Vault>());
++    assert!(layouts_never_alias::<V, Tagged>());
++    let mut data = [0xab; V::LEN];
++    write_created_seeded_header::<V>(&mut data).unwrap();
++    assert_eq!(&data[..9], &m.header_prefix()[..9]);
++    assert_eq!(&data[1..9], &V::LAYOUT_ID);
++    assert_eq!(&data[9..], &[0xab; 41]);
++    assert_eq!(read_layout_epoch::<V>(&data), Some(1));
++    assert!(!expected
++        .check_decodable(&[0; 32], &data, expected.fingerprint)
++        .is_ok());
++    for len in 0..V::LEN {
++        assert_eq!(
++            V::validate_header(&data[..len]),
++            Err(ProgramError::AccountDataTooSmall)
++        );
++    }
++    for tag in 0..=u8::MAX {
++        data[0] = tag;
++        let valid = tag == 0x5d;
++        assert_eq!(V::validate_header(&data).is_ok(), valid);
++        assert_eq!(V::check_disc(&data).is_ok(), valid);
++        assert_eq!(V::check_version(&data).is_ok(), valid);
++        assert_eq!(LayoutInfo::from_data(&data).unwrap().matches::<V>(), valid);
++        assert_eq!(
++            expected
++                .check_decodable(&owner, &data, expected.fingerprint)
++                .is_ok(),
++            valid
++        );
++        assert_eq!(decode_layout_header(&data, &m).is_some(), valid);
++        assert_eq!(identify_account(&data, &[m]).is_some(), valid);
++    }
++    data[0] = 0x5d;
++    for i in 1..9 {
++        for bit in 0..8 {
++            data[i] ^= 1 << bit;
++            assert_eq!(
++                V::validate_header(&data),
++                Err(ProgramError::InvalidAccountData)
++            );
++            assert!(!expected
++                .check_decodable(&owner, &data, expected.fingerprint)
++                .is_ok());
++            assert!(identify_account(&data, &[m]).is_none());
++            data[i] ^= 1 << bit;
++        }
++    }
++    let mut previous = [0; Vault::LEN];
++    write_created_seeded_header::<Vault>(&mut previous).unwrap();
++    assert!(Vault::validate_header(&previous).is_ok());
++    assert!(V::validate_header(&previous).is_err());
++    assert!(Vault::validate_header(&data).is_err());
++}
++
++#[test]
++fn single_field_checks_use_the_wire_format() {
++    for tag in 0..=u8::MAX {
++        assert_eq!(Tagged::check_disc(&[tag]).is_ok(), tag & 7 == 1);
++        assert_eq!(Tagged::check_version(&[tag]).is_ok(), (tag >> 3) & 7 == 1);
++        assert_eq!(Ledger::check_version(&[41, tag]).is_ok(), tag & 63 == 1);
++        assert_eq!(old::Ledger::check_version(&[41, tag]).is_ok(), tag == 1);
++    }
++    assert!(Tagged::check_disc(&[]).is_err());
++    assert!(Tagged::check_version(&[]).is_err());
++    assert!(Ledger::check_version(&[41]).is_err());
+ }
+ 
+ #[test]
+--- a/tools/hopper-cli/src/main.rs
++++ b/tools/hopper-cli/src/main.rs
+@@ -3787,7 +3787,8 @@
+     println!();
+     println!("Fixed headers keep the discriminator and version. They have no flags.");
+     println!("  tag9      [0] discriminator (3 bits), version (3), epoch (2), low to high");
+-    println!("            layout_id [1..9]  body [9..]. No stored seed block.");
++    println!("            with stored seeds [0] is exactly 0x5d (version 1, epoch 1)");
++    println!("            layout_id [1..9]  body [9..]");
+     println!("  fixed_header  versions 0-63 use [1] for version (low 6 bits) and epoch (high 2)");
+     println!("                layout_id [2..10]  body [10..]. Versions 64-255 use header11.");
+     println!("  header11  epoch [2]     layout_id [3..11]  body [11..]");

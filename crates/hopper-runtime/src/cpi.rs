@@ -2087,13 +2087,13 @@ pub fn forward_indexed_in<'a>(
     let pda_signs = signer_authority_supplied(signers_seeds);
 
     for ((role, meta), record) in roles
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .zip(metas.iter_mut())
         .zip(records.iter_mut())
     {
-        let [index, flags] = role else {
-            return Err(ProgramError::InvalidArgument);
-        };
+        let [index, flags] = role;
         let account = accounts
             .get(usize::from(*index))
             .ok_or(ProgramError::NotEnoughAccountKeys)?;
@@ -2162,10 +2162,8 @@ pub fn forward_indexed_compact_in<'a>(
     let pda_signs = signer_authority_supplied(signers_seeds);
     let mut seen = [0u64; 4];
     let mut info_count = 0;
-    for (role, meta) in roles.chunks_exact(2).zip(metas.iter_mut()) {
-        let [index, flags] = role else {
-            return Err(ProgramError::InvalidArgument);
-        };
+    for (role, meta) in roles.as_chunks::<2>().0.iter().zip(metas.iter_mut()) {
+        let [index, flags] = role;
         let index = usize::from(*index);
         let account = accounts
             .get(index)
@@ -2224,7 +2222,7 @@ fn forward_indexed_emulate(
         return Some(Err(ProgramError::InvalidArgument));
     }
     let mut refs = [const { MaybeUninit::<&AccountView<'_>>::uninit() }; MAX_CPI_ACCOUNTS];
-    for (role, slot) in roles.chunks_exact(2).zip(refs.iter_mut()) {
+    for (role, slot) in roles.as_chunks::<2>().0.iter().zip(refs.iter_mut()) {
         let Some(account) = accounts.get(usize::from(role[0])) else {
             return Some(Err(ProgramError::NotEnoughAccountKeys));
         };
@@ -2282,10 +2280,8 @@ impl<'p, 'a> PreparedIndexedCpi<'p, 'a> {
         // projection position is 0..254; 255 denotes an unseen slot.
         let mut positions = [u8::MAX; 256];
         let mut info_count = 0usize;
-        for (role, meta) in roles.chunks_exact(2).zip(metas.iter_mut()) {
-            let [index, flags] = role else {
-                return Err(ProgramError::InvalidArgument);
-            };
+        for (role, meta) in roles.as_chunks::<2>().0.iter().zip(metas.iter_mut()) {
+            let [index, flags] = role;
             if *flags & !(FORWARD_WRITABLE | FORWARD_SIGNER) != 0 {
                 return Err(ProgramError::InvalidArgument);
             }

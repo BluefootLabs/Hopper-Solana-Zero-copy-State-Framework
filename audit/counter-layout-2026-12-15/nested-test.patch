@@ -1,0 +1,14 @@
+--- a/crates/hopper-native/src/raw_input.rs
++++ b/crates/hopper-native/src/raw_input.rs
+@@ -1514,6 +1514,11 @@
+                         let tabled = account_pair::<true>(input, ix);
+                         assert!(walked == expected && tabled == expected);
+                         for (a, b) in [(&walked, &tabled), (&tabled, &walked)] {
++                            let shared = a[0].try_borrow().unwrap();
++                            let nested = b[0].try_borrow().unwrap();
++                            drop(shared);
++                            assert!(b[0].check_borrow_mut().is_err());
++                            drop(nested);
+                             let held = a[0].try_borrow_mut().unwrap();
+                             assert!(b[0].check_borrow().is_err());
+                             assert_eq!(b[1].check_borrow().is_ok(), second_len.is_some());

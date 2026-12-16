@@ -675,14 +675,12 @@ impl<'a, const N: usize> DecodeInstructionArg<'a> for BoundedStr<'a, N> {
 /// load and one test.
 #[inline(always)]
 fn all_zero(bytes: &[u8]) -> bool {
-    let mut words = bytes.chunks_exact(8);
+    let (words, tail) = bytes.as_chunks::<8>();
     let mut seen = 0u64;
-    for word in &mut words {
-        let mut value = [0u8; 8];
-        value.copy_from_slice(word);
-        seen |= u64::from_ne_bytes(value);
+    for &word in words {
+        seen |= u64::from_ne_bytes(word);
     }
-    for byte in words.remainder() {
+    for byte in tail {
         seen |= u64::from(*byte);
     }
     seen == 0

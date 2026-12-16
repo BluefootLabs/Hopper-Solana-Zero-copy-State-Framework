@@ -16,8 +16,8 @@
 //!   account is one this program created.
 //! - `StateMut` holds the counter from bind until the handler returns, so
 //!   `increment` adds to the field in place and the layout is checked once.
-//! - The account carries Hopper's 16-byte header (discriminator, version,
-//!   layout fingerprint), so it is 25 bytes: header, bump, count.
+//! - The account carries Hopper's 9-byte header (discriminator, version,
+//!   epoch and layout fingerprint), so it is 18 bytes: header, bump, count.
 //!
 //! Instruction data: `[0, bump]` initializes, `[1]` increments. Both
 //! handlers log one line, the same observable work the reference programs
@@ -31,7 +31,7 @@ hopper::nostd_runtime!();
 
 pub const SEED: &[u8] = b"counter";
 
-#[account(discriminator = 1)]
+#[account(tag9, discriminator = 1)]
 pub struct Counter {
     #[bump]
     pub bump: u8,

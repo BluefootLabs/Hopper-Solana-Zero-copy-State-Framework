@@ -12,7 +12,10 @@ running on-chain.
   default `narrate` feature).
 - **Reader** - segment-aware partial account readers that fetch only the
   fields you need from an account snapshot, with `LAYOUT_ID` fingerprint
-  verification.
+  verification. The manifest locates the full fingerprint at byte 1
+  for `tag9`, byte 2 for the 10-byte `fixed_header`, byte 3 for `header11` (also used for
+  versions above 63) and byte 4 for the 12- and 16-byte formats.
+  Seeded `tag9` accounts require the exact byte `0x5d` before the layout ID.
 - **Fingerprint** - runtime layout-id verification helpers symmetric with
   Hopper's compile-time pinning.
 - **Diff** - snapshot-to-snapshot field-level diff matching the on-chain

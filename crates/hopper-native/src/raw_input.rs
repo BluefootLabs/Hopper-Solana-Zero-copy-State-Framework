@@ -230,6 +230,50 @@ unsafe fn take_record<'info>(
     }
 }
 
+/// Read two views without exposing a scratch array to the duplicate resolver.
+///
+/// # Safety
+///
+/// The loader input must contain exactly two accounts, with the same
+/// lifetime and serialization as in `deserialize_leading_accounts`. When
+/// `TABLE` is true, `data` must be the complete instruction in that frame
+/// and the SIMD-0449 pointer table must be present.
+#[doc(hidden)]
+#[inline(always)]
+pub unsafe fn account_pair<'info, const TABLE: bool>(
+    input: *mut u8,
+    data: &'info [u8],
+) -> [AccountView<'info>; 2] {
+    // SAFETY: the first record starts after the count. It has no earlier
+    // slot to duplicate. Host fixtures still check its marker.
+    let start = unsafe { input.add(8) };
+    if !FIRST_RECORD_IS_CANONICAL {
+        // SAFETY: slot zero has a readable marker even in a malformed fixture.
+        let marker = unsafe { *start };
+        if marker != NON_DUP_MARKER {
+            malformed_duplicate_marker(marker, 0);
+        }
+    }
+    // SAFETY: slot zero is a canonical record in the supplied frame.
+    let first = unsafe { AccountView::new_unchecked(start.cast()) };
+    let second = if TABLE {
+        // SAFETY: the caller guarantees two canonical table pointers,
+        // including a repeated pointer when slot one duplicates slot zero.
+        (unsafe { deserialize_accounts_0449(input, data) })[1].clone()
+    } else {
+        // SAFETY: a second record follows the first and has a marker byte.
+        let next = unsafe { next_record(start, first.data_len()) };
+        // SAFETY: the count guarantees slot one is present.
+        match unsafe { *next } {
+            // SAFETY: the marker identifies a complete, distinct record.
+            NON_DUP_MARKER => unsafe { AccountView::new_unchecked(next.cast()) },
+            0 => first.clone(),
+            marker => malformed_duplicate_marker(marker, 1),
+        }
+    };
+    [first, second]
+}
+
 /// The one materializing walk behind every scanning entrypoint.
 ///
 /// Writes views for the leading records until `stop` of them are done or
@@ -793,9 +837,8 @@ pub unsafe fn deserialize_accounts_0449<'info>(
     // unchanged by SIMD-0449.
     let num_accounts = unsafe { core::ptr::read_unaligned(input as *const u64) as usize };
     // Table start: first 8-aligned byte after `[ix_data][program_id]`.
-    let tail_end = instruction_data.as_ptr() as usize + instruction_data.len() + 32;
-    let table = ((tail_end + (BPF_ALIGN_OF_U128 - 1)) & !(BPF_ALIGN_OF_U128 - 1))
-        as *const AccountView<'info>;
+    // SAFETY: the instruction and the table belong to this loader frame.
+    let table = unsafe { account_table(instruction_data) };
     // SAFETY: with the SIMD active, the runtime serialized exactly
     // `num_accounts` pre-deduplicated canonical record pointers at
     // `table`; the layout const-assert above proves `AccountView` is
@@ -812,8 +855,12 @@ pub unsafe fn deserialize_accounts_0449<'info>(
 /// this invocation, and the runtime must have serialized the table.
 #[inline(always)]
 pub unsafe fn account_table<'info>(instruction_data: &'info [u8]) -> *const AccountView<'info> {
-    let tail_end = instruction_data.as_ptr() as usize + instruction_data.len() + 32;
-    ((tail_end + (BPF_ALIGN_OF_U128 - 1)) & !(BPF_ALIGN_OF_U128 - 1)) as *const AccountView<'info>
+    // Keep the frame pointer's provenance while rounding its address.
+    let end = instruction_data
+        .as_ptr()
+        .wrapping_add(instruction_data.len() + 32);
+    end.map_addr(|addr| (addr + BPF_ALIGN_OF_U128 - 1) & !(BPF_ALIGN_OF_U128 - 1))
+        .cast()
 }
 
 /// Locate the SIMD-0449 table relative to the aligned instruction start.
@@ -1437,6 +1484,73 @@ mod fused_walk_tests {
     }
 
     const PID: [u8; 32] = [0xC4; 32];
+
+    #[test]
+    fn account_pair_matches_walk_and_table() {
+        let mut checked = 0;
+        for len in 0..=8 {
+            for first in 0..=8 {
+                for second_len in (0..=8).map(Some).chain(core::iter::once(None)) {
+                    let second = match second_len {
+                        Some(n) => fresh(n, 7),
+                        None => Slot::Dup(0),
+                    };
+                    let slots = [fresh(first, 3), second];
+                    let mut frame = build_frame(&slots, &[0x77; 8][..len], PID);
+                    let end = frame.words.len();
+                    frame.words.extend([0, 0]);
+                    let input = frame.as_mut_ptr();
+                    let mut views = uninit_views::<2>();
+                    // SAFETY: the fixture contains two records followed by the
+                    // instruction. The last two words hold the canonical pointers.
+                    unsafe {
+                        let count = deserialize_leading_accounts(input, &mut views, 2);
+                        assert_eq!(count, 2);
+                        let expected = views.map(|v| v.assume_init());
+                        let table = input.add(end * 8).cast::<[AccountView<'_>; 2]>();
+                        table.write(expected.clone());
+                        let (_, _, ix) = deserialize_accounts::<2>(input, &mut uninit_views());
+                        let walked = account_pair::<false>(input, ix);
+                        let tabled = account_pair::<true>(input, ix);
+                        assert!(walked == expected && tabled == expected);
+                        for (a, b) in [(&walked, &tabled), (&tabled, &walked)] {
+                            let shared = a[0].try_borrow().unwrap();
+                            let nested = b[0].try_borrow().unwrap();
+                            drop(shared);
+                            assert!(b[0].check_borrow_mut().is_err());
+                            drop(nested);
+                            let held = a[0].try_borrow_mut().unwrap();
+                            assert!(b[0].check_borrow().is_err());
+                            assert_eq!(b[1].check_borrow().is_ok(), second_len.is_some());
+                            assert_eq!(b[1].check_borrow_mut().is_ok(), second_len.is_some());
+                            drop(held);
+                            assert!(b[0].check_borrow_mut().is_ok());
+                            assert!(b[1].check_borrow_mut().is_ok());
+                        }
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 810);
+    }
+
+    #[test]
+    #[should_panic(expected = "malformed duplicate marker")]
+    fn account_pair_rejects_forward_reference() {
+        let mut frame = build_frame(&[fresh(3, 1), Slot::Dup(1)], &[], PID);
+        // SAFETY: the second slot is an eight-byte duplicate record.
+        // Its self-reference must trap before another header is read.
+        unsafe { account_pair::<false>(frame.as_mut_ptr(), &[]) };
+    }
+
+    #[test]
+    #[should_panic(expected = "malformed duplicate marker")]
+    fn account_pair_rejects_duplicate_first_slot() {
+        let mut frame = build_frame(&[Slot::Dup(0), Slot::Dup(0)], &[], PID);
+        // SAFETY: both slots have readable markers. The first must trap.
+        unsafe { account_pair::<false>(frame.as_mut_ptr(), &[]) };
+    }
 
     #[test]
     fn zero_accounts_finds_ix_data_and_program_id() {
@@ -2248,6 +2362,54 @@ mod kani_proofs {
     }
 
     mod differential_two_accounts_symbolic_markers;
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn account_pair_keeps_canonical_pointers() {
+        let first: usize = kani::any();
+        kani::assume(first <= MAX_DL);
+        let marker = if kani::any::<bool>() {
+            0
+        } else {
+            NON_DUP_MARKER
+        };
+        let mut frame = AlignedBuf([0u8; frame_len(2)]);
+        frame.0[0] = 2;
+        frame.0[8] = NON_DUP_MARKER;
+        frame.0[8 + 80] = first as u8;
+        // A zero-length body has no padding. Lengths one through eight
+        // all put the next marker one word further along.
+        let second = if first == 0 {
+            frame.0[8 + RECORD_MAX - 8] = marker;
+            8 + RECORD_MAX - 8
+        } else {
+            frame.0[8 + RECORD_MAX] = marker;
+            8 + RECORD_MAX
+        };
+        let input = frame.0.as_mut_ptr();
+        // SAFETY: the buffer contains two records with a legal
+        // second marker. The walk requires no trailing table.
+        let [a, b] = unsafe { account_pair::<false>(input, &[]) };
+        let first_ptr = input.wrapping_add(8).cast();
+        let next = input.wrapping_add(second).cast();
+        assert_eq!(a.raw_ptr(), first_ptr);
+        assert_eq!(b.raw_ptr(), if marker == 0 { first_ptr } else { next });
+    }
+
+    #[kani::proof]
+    #[kani::should_panic]
+    fn account_pair_rejects_bad_second_marker() {
+        let marker: u8 = kani::any();
+        kani::assume(marker > 0 && marker < NON_DUP_MARKER);
+        let mut frame = AlignedBuf([0u8; 8 + RECORD_MAX + 8]);
+        frame.0[8] = NON_DUP_MARKER;
+        frame.0[8 + 80] = MAX_DL as u8;
+        frame.0[8 + RECORD_MAX] = marker;
+        frame.0[0] = 2;
+        // SAFETY: the second marker is in bounds. A forward reference must
+        // trap without attempting to read a second canonical record.
+        unsafe { account_pair::<false>(frame.0.as_mut_ptr(), &[]) };
+    }
 
     mod differential_three_accounts_symbolic_markers;
 

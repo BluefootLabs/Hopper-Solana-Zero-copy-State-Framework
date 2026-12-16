@@ -261,10 +261,10 @@ mod tests {
         let token_account = Pubkey::new_unique();
 
         // pre: payer with 1_000_000 lamports; a token account holding 5.
-        let mut pre_token = Account::new(2_000_000, 165, &TOKEN_PROGRAM_ID);
+        let mut pre_token = Account::new_with_data(2_000_000, vec![0; 165], &TOKEN_PROGRAM_ID);
         pre_token.data[64..72].copy_from_slice(&5u64.to_le_bytes());
         let pre = alloc::vec![
-            (payer, Account::new(1_000_000, 0, &Pubkey::default())),
+            (payer, Account::empty(1_000_000, &Pubkey::default())),
             (token_account, pre_token.clone()),
         ];
 
@@ -272,7 +272,7 @@ mod tests {
         let mut post_token = pre_token.clone();
         post_token.data[64..72].copy_from_slice(&12u64.to_le_bytes());
         let post = alloc::vec![
-            (payer, Account::new(999_000, 0, &Pubkey::default())),
+            (payer, Account::empty(999_000, &Pubkey::default())),
             (token_account, post_token),
         ];
 
@@ -305,8 +305,8 @@ mod tests {
     fn failed_instruction_records_error_and_no_token_for_plain_accounts() {
         let program = Pubkey::new_unique();
         let acct = Pubkey::new_unique();
-        let pre = alloc::vec![(acct, Account::new(10, 8, &program))];
-        let post = alloc::vec![(acct, Account::new(10, 8, &program))];
+        let pre = alloc::vec![(acct, Account::new_with_data(10, vec![0; 8], &program))];
+        let post = alloc::vec![(acct, Account::new_with_data(10, vec![0; 8], &program))];
 
         let trace = Trace::build(
             program,

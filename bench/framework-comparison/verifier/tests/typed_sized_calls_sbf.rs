@@ -57,7 +57,7 @@ impl Harness {
                 ],
             ),
             &[
-                (book, Account::new(1, 0, &Pubkey::new_from_array([0; 32]))),
+                (book, Account::empty(1, &Pubkey::new_from_array([0; 32]))),
                 (JOURNAL, self.program.clone()),
             ],
         )

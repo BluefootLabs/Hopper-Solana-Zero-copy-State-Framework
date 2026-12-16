@@ -1,0 +1,26 @@
+{
+  "links": {
+    "hopper_entry_gate_fixture.so": {
+      "compiler": "370637a5f2ef05bbe1cde4739cc162b2bde52df78132216616f060191a46130c",
+      "link": "82606a8c0ee4f5ecb0d9247b75dd0628fc68df2c277a5670f413c1e5ddb4895a",
+      "folded": "1879a449b6e0dabbf650205fa53d69db93a4390ac4bb851c3a855d489c374f5c",
+      "packed": "52761c154e2a4b3e3d446ee2cb7ebccd8b42ec652817bca53136931831744fe2"
+    },
+    "hopper_runtime_gate_fixture.so": {
+      "compiler": "51168599b15f49d9ba10e814cb23b6e43a6f3eba7b11dc4899ff3f9a2ffa6694",
+      "link": "51fc7bf1bcd1cff61f1d4664b600837931184748601fb90a0a45b62738e2dd14",
+      "folded": "4283257c20f7062e062c59017fdd48fc494350ca166e6110b5648909b9d7f582",
+      "packed": "4fa6dc36b58a9a1de5f7d4d953751bd9e077f921c6cf1b2e105d904fdd41fe13"
+    }
+  },
+  "refusals": {
+    "misaligned site": "hopper pack: address outside text or not slot aligned",
+    "unknown relocation": "hopper pack: unsupported gate text relocation",
+    "wrong callback address": "hopper pack: unrecognized address-taken function",
+    "wrong direct target": "hopper pack: call and relocation disagree",
+    "unknown checker symbol": "hopper pack: unrecognized address-taken function",
+    "wrong checker slot": "hopper pack: unresolved indirect call at slot 3522",
+    "missing callback relocation": "hopper pack: missing checker relocation",
+    "no sections": "hopper pack: Invalid ELF section header offset/size/alignment"
+  }
+}

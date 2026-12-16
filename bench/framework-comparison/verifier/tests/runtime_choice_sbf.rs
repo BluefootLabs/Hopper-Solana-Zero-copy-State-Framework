@@ -32,12 +32,15 @@ impl Fixture {
         }
         let executable = Account {
             executable: true,
-            ..Account::new(1_000_000, 0, &LOADER_V3)
+            ..Account::empty(1_000_000, &LOADER_V3)
         };
         let mut accounts = vec![
-            (merchant, Account::new(10_000_000, 0, &Pubkey::default())),
+            (merchant, Account::empty(10_000_000, &Pubkey::default())),
             (producer, executable),
-            (feed, Account::new(1_000_000, 8, &producer)),
+            (
+                feed,
+                Account::new_with_data(1_000_000, vec![0; 8], &producer),
+            ),
         ];
         // IDs 0 and 1 route to pages 0 and 1 under the declared four-lane wire layout.
         for number in [0u64, 1] {
@@ -50,10 +53,16 @@ impl Fixture {
                 ],
                 &caller,
             );
-            let mut account = Account::new(2_000_000, state::StockPage::LEN, &caller);
+            let mut account =
+                Account::new_with_data(2_000_000, vec![0; state::StockPage::LEN], &caller);
             state::StockPage::write_init_header(&mut account.data).unwrap();
             // Distinct sentinels let the test detect writes to a neighboring cell or page.
-            for (i, cell) in account.data[16..].chunks_exact_mut(8).enumerate() {
+            for (i, cell) in account.data[16..]
+                .as_chunks_mut::<8>()
+                .0
+                .iter_mut()
+                .enumerate()
+            {
                 cell.copy_from_slice(&(100 * number + i as u64).to_le_bytes());
             }
             accounts.push((page, account));

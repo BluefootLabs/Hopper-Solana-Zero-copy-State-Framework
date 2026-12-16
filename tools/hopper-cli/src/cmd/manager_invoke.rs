@@ -2083,7 +2083,7 @@ fn decode_hex(s: &str) -> Result<Vec<u8>, String> {
     }
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(s.len() / 2);
-    for c in bytes.chunks_exact(2) {
+    for c in bytes.as_chunks::<2>().0 {
         let hi = from_hex(c[0])?;
         let lo = from_hex(c[1])?;
         out.push((hi << 4) | lo);

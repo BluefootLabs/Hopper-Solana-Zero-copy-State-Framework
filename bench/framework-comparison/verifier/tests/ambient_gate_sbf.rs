@@ -180,7 +180,7 @@ fn system_transfer_effect_preserves_data_permissions_in_sbf() {
     let mut svm = Mollusk::default();
     svm.add_program_with_loader_and_elf(&program_id, &LOADER_V3, &elf);
     let initial = vec![
-        (source, Account::new(10_000_000, 0, &system.0)),
+        (source, Account::empty(10_000_000, &system.0)),
         (
             destination,
             Account {
@@ -257,8 +257,8 @@ fn a_gate_installed_by_hand_governs_a_later_bind_in_sbf() {
     svm.add_program_with_loader_and_elf(&program_id, &LOADER_V3, &elf);
 
     let empty = vec![
-        (payer, Account::new(1_000_000_000, 0, &system.0)),
-        (tally, Account::new(0, 0, &system.0)),
+        (payer, Account::empty(1_000_000_000, &system.0)),
+        (tally, Account::empty(0, &system.0)),
         system.clone(),
     ];
     let open = |case: u8| {

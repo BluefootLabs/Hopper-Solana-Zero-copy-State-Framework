@@ -156,8 +156,7 @@ impl<'a, T: Pod + FixedLayout + HopperLayout> FromAccount<'a> for Account<'a, T>
     ) -> Result<Self, ProgramError> {
         check::check_owner(account, program_id)?;
         let data = account.try_borrow()?;
-        crate::account::check_header(&data, T::DISC, T::VERSION, &T::LAYOUT_ID)?;
-        check::check_size(&data, T::LEN_WITH_HEADER)?;
+        check_wire_header::<T>(&data)?;
         let length = data.len().saturating_sub(T::OVERLAY_OFFSET);
         let verified = VerifiedAccount::from_ref(data.slice(T::OVERLAY_OFFSET, length)?)?;
         Ok(Self {
@@ -177,8 +176,7 @@ impl<'a, T: Pod + FixedLayout + HopperLayout> FromAccount<'a> for AccountMut<'a,
         check::check_owner(account, program_id)?;
         check::check_writable(account)?;
         let data = account.try_borrow_mut()?;
-        crate::account::check_header(&data, T::DISC, T::VERSION, &T::LAYOUT_ID)?;
-        check::check_size(&data, T::LEN_WITH_HEADER)?;
+        check_wire_header::<T>(&data)?;
         let length = data.len().saturating_sub(T::OVERLAY_OFFSET);
         let verified = VerifiedAccountMut::from_ref_mut(data.slice(T::OVERLAY_OFFSET, length)?)?;
         Ok(Self {
@@ -258,6 +256,77 @@ pub trait HopperLayout: Pod + FixedLayout {
     const LEN_WITH_HEADER: usize;
     /// Offset of the Rust overlay within the complete account bytes.
     /// Declarative `hopper_layout!` structs include their header (offset 0).
-    /// Proc-macro state structs contain only the body (offset `HEADER_LEN`).
+    /// Proc-macro state structs contain only the body, after their header.
     const OVERLAY_OFFSET: usize = 0;
+
+    /// Fixed nine-byte header with a packed tag.
+    const HEADER9: bool = false;
+
+    /// Alternate fingerprint for a 16-byte seed pair.
+    const WIDE_PAIR_ID: Option<[u8; 8]> = None;
+
+    /// Fixed 10-byte header with version and epoch in the same byte.
+    const HEADER10: bool = false;
+
+    /// Fixed 11-byte header for initial-epoch layouts.
+    const HEADER11: bool = false;
+
+    /// Fixed 12-byte header for initial-epoch layouts.
+    const HEADER12: bool = false;
+}
+
+#[inline]
+pub(crate) fn check_wire_header<T: HopperLayout>(data: &[u8]) -> Result<(), ProgramError> {
+    if T::HEADER9 {
+        check::check_size(data, T::LEN_WITH_HEADER)?;
+        let id = match T::WIDE_PAIR_ID {
+            Some(wide) if data.len() != T::LEN_WITH_HEADER => {
+                if data.len().wrapping_sub(T::LEN_WITH_HEADER)
+                    != hopper_runtime::layout::SeedPair::WIDE
+                        - hopper_runtime::layout::SeedPair::SHORT
+                {
+                    return Err(ProgramError::AccountDataTooSmall);
+                }
+                wide
+            }
+            _ => T::LAYOUT_ID,
+        };
+        hopper_runtime::layout::check_tag9(
+            data,
+            T::DISC,
+            T::VERSION,
+            &id,
+            hopper_runtime::layout::DEFAULT_SCHEMA_EPOCH,
+        )
+    } else if T::HEADER10 {
+        check::check_size(data, T::LEN_WITH_HEADER)?;
+        hopper_runtime::layout::check_packed_header(
+            data,
+            T::DISC,
+            T::VERSION,
+            &T::LAYOUT_ID,
+            hopper_runtime::layout::DEFAULT_SCHEMA_EPOCH,
+        )
+    } else if T::HEADER11 {
+        check::check_size(data, T::LEN_WITH_HEADER)?;
+        hopper_runtime::layout::check_header11(
+            data,
+            T::DISC,
+            T::VERSION,
+            &T::LAYOUT_ID,
+            hopper_runtime::layout::DEFAULT_SCHEMA_EPOCH,
+        )
+    } else if T::HEADER12 {
+        check::check_size(data, T::LEN_WITH_HEADER)?;
+        hopper_runtime::layout::check_header12(
+            data,
+            T::DISC,
+            T::VERSION,
+            &T::LAYOUT_ID,
+            hopper_runtime::layout::DEFAULT_SCHEMA_EPOCH,
+        )
+    } else {
+        crate::account::check_header(data, T::DISC, T::VERSION, &T::LAYOUT_ID)?;
+        check::check_size(data, T::LEN_WITH_HEADER)
+    }
 }

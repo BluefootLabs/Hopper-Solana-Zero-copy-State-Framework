@@ -21,27 +21,28 @@ pub fn find_project_root(start: &Path) -> Result<PathBuf, String> {
 }
 
 pub fn find_workspace_root(start: &Path) -> Result<PathBuf, String> {
-    let mut workspace = None;
     for dir in start.ancestors() {
         let cargo_toml = dir.join("Cargo.toml");
         if !cargo_toml.exists() {
             continue;
         }
 
-        let content = fs::read_to_string(&cargo_toml).unwrap_or_default();
-        if content.contains("[workspace]") {
-            workspace = Some(dir.to_path_buf());
+        let manifest = fs::read_to_string(&cargo_toml)
+            .map_err(|err| format!("Failed to read {}: {err}", cargo_toml.display()))?;
+        let manifest: Value = manifest
+            .parse()
+            .map_err(|err| format!("Failed to parse {}: {err}", cargo_toml.display()))?;
+        if manifest.get("workspace").is_some_and(Value::is_table) {
+            return Ok(dir.to_path_buf());
         }
     }
 
-    workspace
-        .or_else(|| find_project_root(start).ok())
-        .ok_or_else(|| {
-            format!(
-                "No Cargo workspace root found while searching upward from {}",
-                start.display()
-            )
-        })
+    find_project_root(start).map_err(|_| {
+        format!(
+            "No Cargo workspace root found while searching upward from {}",
+            start.display()
+        )
+    })
 }
 
 pub fn run_status(program: &str, args: &[String], cwd: &Path) -> Result<ExitStatus, String> {
@@ -230,4 +231,33 @@ pub fn write_text_file(path: &Path, contents: &str, force: bool) -> Result<(), S
     }
 
     fs::write(path, contents).map_err(|err| format!("Failed to write {}: {err}", path.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nested_build_uses_the_nearest_workspace() {
+        let outer = env::temp_dir().join(format!("hopper-root-{}", std::process::id()));
+        let inner = outer.join("app");
+        let member = inner.join("program");
+        fs::create_dir_all(&member).unwrap();
+        fs::write(outer.join("Cargo.toml"), "[workspace]\n").unwrap();
+        fs::write(
+            inner.join("Cargo.toml"),
+            "[workspace]\nmembers = ['program']\n",
+        )
+        .unwrap();
+        fs::write(
+            member.join("Cargo.toml"),
+            "[package]\nname = 'program'\n# [workspace]\n",
+        )
+        .unwrap();
+        assert_eq!(find_workspace_root(&member).unwrap(), inner);
+        for dir in [&member, &inner, &outer] {
+            fs::remove_file(dir.join("Cargo.toml")).unwrap();
+            fs::remove_dir(dir).unwrap();
+        }
+    }
 }

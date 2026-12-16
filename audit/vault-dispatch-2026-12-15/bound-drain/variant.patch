@@ -1,0 +1,80 @@
+--- a/crates/hopper-runtime/src/lamports.rs
++++ b/crates/hopper-runtime/src/lamports.rs
+@@ -79,11 +79,42 @@
+     crate::write_policy::check_lamport_pair(from.address(), to.address())?;
+     from.require_writable()?;
+     to.require_writable()?;
+-
++    apply_transfer(from, to, Some(amount))
++}
++
++/// Hold the data exclusively and move all lamports to a distinct recipient.
++/// The caller checks ownership before closing the account.
++#[doc(hidden)]
++#[inline(always)]
++pub fn drain_for_close<'a>(
++    from: &'a AccountView<'_>,
++    to: &AccountView<'_>,
++) -> Result<crate::RefMut<'a, [u8]>, ProgramError> {
++    if from.is_same_account(to) {
++        return Err(ProgramError::InvalidArgument);
++    }
++    // Privileges are fixed for this invocation. Keep the borrow and
++    // balance-policy errors ahead of any writability error.
++    let writable = from.require_writable().and_then(|()| to.require_writable());
++    let data = from.try_borrow_mut()?;
++    crate::write_policy::check_lamport_pair(from.address(), to.address())?;
++    writable?;
++    apply_transfer(from, to, None)?;
++    Ok(data)
++}
++
++#[inline(always)]
++fn apply_transfer(
++    from: &AccountView<'_>,
++    to: &AccountView<'_>,
++    amount: Option<u64>,
++) -> ProgramResult {
+     // Insufficient funds is asked first, and of a self-transfer too. Check
+     // order matches the substrate helper: insufficient funds before credit
+     // overflow.
+-    let Some(debited) = from.lamports().checked_sub_lean(amount) else {
++    let balance = from.lamports();
++    let amount = amount.unwrap_or(balance);
++    let Some(debited) = balance.checked_sub_lean(amount) else {
+         return Err(ProgramError::InsufficientFunds);
+     };
+     // Self-transfer (the same underlying account): net zero. Handled
+--- a/crates/hopper-core/src/account/lifecycle.rs
++++ b/crates/hopper-core/src/account/lifecycle.rs
+@@ -31,11 +31,6 @@
+     }
+ }
+ 
+-#[inline]
+-fn move_all_lamports(account: &AccountView<'_>, destination: &AccountView<'_>) -> ProgramResult {
+-    hopper_runtime::transfer_lamports(account, destination, account.lamports())
+-}
+-
+ /// Safely close a program-owned account by draining all lamports to `destination`.
+ ///
+ /// This is the advanced no-sentinel primitive: it zeroes account data but does
+@@ -83,17 +78,7 @@
+     destination: &AccountView<'_>,
+     sentinel: bool,
+ ) -> ProgramResult {
+-    // A destination aliasing the closed account would credit the lamports to
+-    // an account that is drained in the same call: the balance is silently
+-    // destroyed inside program scope, and the transaction only fails later at
+-    // the runtime's global lamport-sum check (competitor bug class: Quasar
+-    // #240). Refuse up front, before any mutation.
+-    if account.is_same_account(destination) {
+-        return Err(ProgramError::InvalidArgument);
+-    }
+-
+-    let mut data = account.try_borrow_mut()?;
+-    move_all_lamports(account, destination)?;
++    let mut data = hopper_runtime::lamports::drain_for_close(account, destination)?;
+ 
+     // Zero account data even when the source has no lamports; closing is a data
+     // lifecycle transition, not only a balance transfer.

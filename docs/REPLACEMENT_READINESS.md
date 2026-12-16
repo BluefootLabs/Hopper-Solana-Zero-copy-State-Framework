@@ -32,15 +32,20 @@ ELF sizes, signers and peer verifier inputs.
 
 ## Remaining instruction gaps
 
-The [December 13 compiler comparison](../audit/call-records-2026-12-13/scorecard.md) includes Pinocchio's r2 entrypoint. Hopper leads or ties on 16 of 17 operations. Counter and vault creation lead at 1,448 and 1,356 CU. Treasury deposit ties Quasar's release branch at 1,217 CU, since a call's account record stopped writing the four fields the loader does not read. [What changed](../audit/call-records-2026-12-13/README.md) Default counter updates take 328 CU against Quasar master's 330 CU, and guardian pause ties Quasar master at 64 CU. A hold the entrypoint takes now lasts the instruction, and a creation refuses a target that already signs, which together removed most of the code that never runs on an accepted call. [What changed and what was dropped](../audit/scoped-holds-2026-12-13/README.md)
+On [Agave 4.5.0](../audit/member-storage-2026-12-15/scorecard.md), Hopper leads or ties on 16 of 17
+instructions. The macro hello checks its selector, account count and signer
+in 112 CU. The matching Pinocchio r2 program takes 120 CU. Its log-only
+entrypoint takes 105 CU, the same as Hopper's raw hello.
 
-| Instruction | Hopper | Best pinned peer | Difference |
-| --- | ---: | ---: | ---: |
-| Macro hello vs log only | 112 CU | Pinocchio r2 105 | 7 CU |
-
-The checked hello uses 112 CU and 736 bytes against 120 CU and 1,008 bytes for Pinocchio r2 with the same checks. Hopper's treasury is 18,392 bytes against 20,008 for Pinocchio r2. Pinocchio r2's log-only hello, counter and vault remain smaller than Hopper's, by 144, 160 and 360 bytes. The [typed creation frame](../audit/framework-bump-2026-12-12/README.md) saved 40 bytes across the comparison programs without changing account layouts.
-
-Default counter state uses 25 bytes and 1,064,880 rent-exempt lamports in the VM. Storing seeds lowers increment to 167 CU and uses 57 bytes and 1,287,600 lamports. The five default layouts each require 104,400 more lamports than the smallest peer.
+The [default counter](../audit/layout-identity-2026-12-15/README.md)
+uses 18 bytes and 375,950 rent-exempt lamports. Storing the authority
+lowers the update from 325 to 165 CU, with 50 bytes and 458,350 lamports.
+With the same [permission packing](../audit/member-storage-2026-12-15/README.md)
+in both treasuries, each Hopper account costs 20,600 lamports more than
+the smallest measured peer. Members use 91 bytes, tied with Anchor 1.2.2.
+Counter ties Pinocchio r2 at 3,200 bytes. Vault is 32 bytes smaller.
+Treasury is 2,040 bytes smaller than the packed r2 build. The [size history](../audit/binary-size-2026-12-15/sizes.md)
+keeps the peer set explicit.
 
 ## Earlier comparisons
 

@@ -1,0 +1,3992 @@
+[
+  {
+    "case": "hello",
+    "peer": "hopper",
+    "group": "grid",
+    "source": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e",
+    "indirect": false,
+    "control": {
+      "bytes": 392,
+      "sha256": "d1e072402ac0ae786420cc2948be1eea29ff543135c6f8b0846d710127b77bc9",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 112,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 384,
+      "sha256": "b95e3def3ddfadbfda5722eecd54a5632ca05b7a7e8e03b5b210e8ae14681663",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 112,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "pinocchio",
+    "group": "grid",
+    "source": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+    "indirect": false,
+    "control": {
+      "bytes": 2176,
+      "sha256": "ebcfce3c2ccc6339826d4ab7db17db6024a2589e273e28855e933b6e134ded0e",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 111,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2168,
+      "sha256": "a54b21d9cc185ce4990c7b7b07acc5bff998520a243721f0a32a50bc1a5dbb2c",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 111,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "pina",
+    "group": "grid",
+    "source": "77cfc81d7865cfb756455b8f059e00fc93687c491095545aebd9beb98a36466d",
+    "indirect": false,
+    "control": {
+      "bytes": 568,
+      "sha256": "c20227bcb9e53a0a276059c791eeed25c7acbcf431b759103bc1881c2bcacc0b",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 130,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 560,
+      "sha256": "b0b6789fa92bf507959e9af19a923afe3085cefa681a784e3e09ed8d3afbb0e8",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 130,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "pina-alt",
+    "group": "grid",
+    "source": "b119596c324cb511b7e4bf287742bd3f22bab113a4fc45056d643f728644fe95",
+    "indirect": false,
+    "control": {
+      "bytes": 360,
+      "sha256": "cb5c10f6068886831c4927469b0311ed9321d69ff785a1745aa2d0ede30fc99f",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 112,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 352,
+      "sha256": "200de331725d581a280eddd7edd1e7353ea53cc7a19a05adff13f68905f68e68",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 112,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "quasar",
+    "group": "grid",
+    "source": "6ff2e7ab1ed470ae97ddedd2b98097efc175aa99394f373b93ca62409961ae4a",
+    "indirect": false,
+    "control": {
+      "bytes": 904,
+      "sha256": "594bcff55797376f5b328449d009085fbade5573ef1387f058226e56da555e88",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 119,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 896,
+      "sha256": "69a1dcc66412f46d7947e40092fc9cd22b100b3961af22af59b7b2d61a3a9005",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 119,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "anchor_v1",
+    "group": "grid",
+    "source": "ad4125c6365b0387f102aaacaf9e593a02a00940811dbed8858a089109d8eaa9",
+    "indirect": true,
+    "control": {
+      "bytes": 63192,
+      "sha256": "b81d8fc6d7688a19f1650ac69baff12192835402e1c695177247d937615121dd",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 360,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 63192,
+      "sha256": "b81d8fc6d7688a19f1650ac69baff12192835402e1c695177247d937615121dd",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 360,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "anchor_v2",
+    "group": "grid",
+    "source": "5f8922bc8eb57fb19329c0474a23e322c292c6837034d75d18fc7c654565a358",
+    "indirect": false,
+    "control": {
+      "bytes": 2072,
+      "sha256": "ad62a3618a1c991a23fe8371989514096904d9a84e3779279763ac3aebe2428d",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 157,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2056,
+      "sha256": "21cd8d30e35c302a59be78204db4a7d022372019a9febb37c5303c102f5023fd",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 157,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "hopper",
+    "group": "grid",
+    "source": "8033981c8b6bdb132994b9a4cfa92391506abbdbaa3dff53564229af05869283",
+    "indirect": false,
+    "control": {
+      "bytes": 2856,
+      "sha256": "9a08cc0c44a0c95b5613cb5cc0db14ae0171b3cbbb5247e000c18fb1fd8a74ab",
+      "layouts": {
+        "counter": {
+          "bytes": 18,
+          "minimumLamports": 375950
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1446,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 324,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2800,
+      "sha256": "9d0ca6b2c55da755a725effaaca078a9659fee74119d277f063584e3d3ca0353",
+      "layouts": {
+        "counter": {
+          "bytes": 18,
+          "minimumLamports": 375950
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1446,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 324,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "pinocchio",
+    "group": "grid",
+    "source": "df64173bca301141018e6eea3e95f091c704c719f7203f4b96d1e662e81ca30e",
+    "indirect": false,
+    "control": {
+      "bytes": 4992,
+      "sha256": "6a925c9901c14919b6529b1ee8d7d47563b5f10b1a93c9b03a4b66bdc08d8f5e",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1489,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1719,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 4904,
+      "sha256": "478e95a0010aef6f3348659be03d008d500d272101dfd7f272ea02f9ef52039c",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1489,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1719,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "pina",
+    "group": "grid",
+    "source": "61c10f14edc02981b489f4aafbbc001262b730d1f9dd6a07b4ae2cf2b41a9a74",
+    "indirect": false,
+    "control": {
+      "bytes": 3912,
+      "sha256": "851d331990280c0be0a01dab3dfc82cb36b42be0919457a9d40b464e01c0c60a",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1483,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 341,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 3832,
+      "sha256": "99e2b31634a46bf599c73af5dece5c5695b6c09743a6e43b443b42cab7c0b35d",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1483,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 341,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "pina-alt",
+    "group": "grid",
+    "source": "9169359e8d030a92324b5bb3c1dd18a94a5dad05d1ac8f759c1aa910b74f27d0",
+    "indirect": false,
+    "control": {
+      "bytes": 3552,
+      "sha256": "13bde9715906adf2d3da7568ee9c987acee57dfe199a16cc8e2013bc06d694cd",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1493,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 341,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 3472,
+      "sha256": "02659818fd4ddecf3d9d7b5ef684ef0c586f6c242dff193b430a2ac946a039ba",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1493,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 341,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "quasar",
+    "group": "grid",
+    "source": "16b85e6e0800b5e3409346bf3147a8dfea298542f06124978bb12c0d41ba2658",
+    "indirect": false,
+    "control": {
+      "bytes": 10224,
+      "sha256": "30f38c98b7fd4123b9495d08becd9965a57532fdd272f6e75bc104791f75b6b6",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3446,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 337,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 10072,
+      "sha256": "603d0416ed2bb15a46f71c7fc946a83134081c9d1aeba2fb72016778af01eaaa",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3446,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 337,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "anchor_v1",
+    "group": "grid",
+    "source": "cc38934631875906bf3a74c1ff2d9a4d0f077ab84ca0bd3730688d96b7cb7937",
+    "indirect": true,
+    "control": {
+      "bytes": 138848,
+      "sha256": "0d5e798349f2af1385b3404c34f0066a2bf0902df6be5d6a620280d67b501116",
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 373375
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 12600,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 2809,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 138848,
+      "sha256": "0d5e798349f2af1385b3404c34f0066a2bf0902df6be5d6a620280d67b501116",
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 373375
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 12600,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 2809,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "anchor_v2",
+    "group": "grid",
+    "source": "7a9a08c3db03399ea7db373e1582cc166b858316ff326bbb8d691636214ef39a",
+    "indirect": false,
+    "control": {
+      "bytes": 7872,
+      "sha256": "cf40d94f79a5c66ad54a943fd644a7b7e5f722e1ec00c602e5c688eda21f4cb8",
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 391400
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3553,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 637,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 7760,
+      "sha256": "7526efe281990b6d6657dfe64eda640cbef27c115e5626640c4bea45aa79444e",
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 391400
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3553,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 637,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "hopper",
+    "group": "grid",
+    "source": "766a071f3314e81781f0baa0b7f8fff55d692584581d121eec9f2ce744c72fe9",
+    "indirect": true,
+    "control": {
+      "bytes": 5616,
+      "sha256": "03c8fbc76299446616d5abebc989bee1aaa7f9b7a0079c2d1dbee1b9c0ff243b",
+      "layouts": {
+        "vault": {
+          "bytes": 58,
+          "minimumLamports": 478950
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1353,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1231,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 84,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 105,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 5616,
+      "sha256": "03c8fbc76299446616d5abebc989bee1aaa7f9b7a0079c2d1dbee1b9c0ff243b",
+      "layouts": {
+        "vault": {
+          "bytes": 58,
+          "minimumLamports": 478950
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1353,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1231,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 84,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 105,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "pinocchio",
+    "group": "grid",
+    "source": "6fcd95775a84f995d958a0e054c888dd5d918e028728e26b9619a0c35809c106",
+    "indirect": false,
+    "control": {
+      "bytes": 7752,
+      "sha256": "f128bc42e5cfdb0b57b0ec10e0ecf1522cd379567cb5a0801c6d41f9d2b6f834",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1392,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2835,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 1654,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 1673,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 7640,
+      "sha256": "0dc1cc8c8cb7340831f2766542e953865da2bf13cd72b4b1e1133770d659d245",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1392,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2835,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 1654,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 1673,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "pina",
+    "group": "grid",
+    "source": "80a330912acb463c9a7a237a578bd699c67118cd05849a2ac1cab2ae9aa467aa",
+    "indirect": false,
+    "control": {
+      "bytes": 7080,
+      "sha256": "b7feaa9a6eec4e1e06b192778b4568ddbde32e6de1dcde47f41459c07742ac3b",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1398,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1474,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 283,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 299,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 7016,
+      "sha256": "ac576c5d29596ddcd147474869f552ac73a1c5338b1f7b677ccb0ad4d92fe4af",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1398,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1474,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 283,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 299,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "pina-alt",
+    "group": "grid",
+    "source": "6a582416b29a80c56a66525ed2be2ec7f25547b5164faf13d38df5bf5521a3a3",
+    "indirect": false,
+    "control": {
+      "bytes": 7160,
+      "sha256": "608cf8333e3493e247271b71d10a437ebd2cdf4626c6af3a39169befc1005264",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1407,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1467,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 283,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 299,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 7088,
+      "sha256": "3484b80acaef714db9cf2c6df7b968ba526dcf372b78559c5c6523706763fdc6",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1407,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1467,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 283,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 299,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "quasar",
+    "group": "grid",
+    "source": "2e52c353359c3c88b99508877579de151699602029ef32766f7a794caa9503b2",
+    "indirect": false,
+    "control": {
+      "bytes": 13896,
+      "sha256": "1eca60709a2410585a406e7491b27d45c680ca50f92d2b7f680c4941fcff2c74",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 2103,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1442,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 284,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 253,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 13704,
+      "sha256": "c99e155896ce33ff11df5f8ba9fbd00ad525f8a6ed132130ce13f266765398b9",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 2103,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1442,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 284,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 253,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "anchor_v1",
+    "group": "grid",
+    "source": "68f074bf0d89de6a63d1480d964c5cc4163f785454730df39e803506fa4d2138",
+    "indirect": true,
+    "control": {
+      "bytes": 155640,
+      "sha256": "5eaf1fe4bee00efbeb6a75c5dcbc400ad778231adb9cee1ffae0ea6e58519245",
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 476375
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 6681,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 4563,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 2984,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 2793,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 155640,
+      "sha256": "5eaf1fe4bee00efbeb6a75c5dcbc400ad778231adb9cee1ffae0ea6e58519245",
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 476375
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 6681,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 4563,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 2984,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 2793,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "anchor_v2",
+    "group": "grid",
+    "source": "626eafc49d9169e8610171c348a3bf3ae0f49e56a47c7b258810773ca060c185",
+    "indirect": true,
+    "control": {
+      "bytes": 36400,
+      "sha256": "6af2c69bba074d6fc8b35e4780259e93d0061840bdfa7831eed3e82af24c94dd",
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 494400
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 2176,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2338,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 584,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 574,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 36400,
+      "sha256": "6af2c69bba074d6fc8b35e4780259e93d0061840bdfa7831eed3e82af24c94dd",
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 494400
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 2176,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2338,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 584,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 574,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "hopper",
+    "group": "grid",
+    "source": "1d656ce7b04843e600e7800f3b9cb8590ecf0371788aa1a30a75d0f067a4a190",
+    "indirect": true,
+    "control": {
+      "bytes": 17344,
+      "sha256": "c571afb5cfdde82ac924fff9cfd0a9172f13ed55b23c8aade02df6bd7eadf583",
+      "layouts": {
+        "treasury": {
+          "bytes": 93,
+          "minimumLamports": 569075
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 563925
+        },
+        "proposal": {
+          "bytes": 156,
+          "minimumLamports": 731300
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1387,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 71,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 61,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1213,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1451,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 119,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1529,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 164,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 211,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 173,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 17344,
+      "sha256": "c571afb5cfdde82ac924fff9cfd0a9172f13ed55b23c8aade02df6bd7eadf583",
+      "layouts": {
+        "treasury": {
+          "bytes": 93,
+          "minimumLamports": 569075
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 563925
+        },
+        "proposal": {
+          "bytes": 156,
+          "minimumLamports": 731300
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1387,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 71,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 61,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1213,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1451,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 119,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1529,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 164,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 211,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 173,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "pinocchio",
+    "group": "grid",
+    "source": "ed6b3f9426b9edb66fe6cc3ccdd582e8d63487816200b9a7424d7a20057df692",
+    "indirect": false,
+    "control": {
+      "bytes": 21288,
+      "sha256": "a7de21bc821fc44553390ebd454c63beb9d1e67acdcc75a55d5505b19b810ddb",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1437,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1676,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 87,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1259,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3089,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3347,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3149,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3376,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3438,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3351,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 20840,
+      "sha256": "ca8b43337a03fda7675bdff0c1ccbd56ddfd6174043484bc15e5885dbb324a08",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1437,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1676,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 87,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1259,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3089,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3347,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3149,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3376,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3438,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3351,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "pina",
+    "group": "grid",
+    "source": "63a2fe32db7074f25011a3edc578b4c7e709ecf88ff4f52dbf29edb14e2690f3",
+    "indirect": false,
+    "control": {
+      "bytes": 22080,
+      "sha256": "b8e8aedbb95885eaecead7e4a9f1c165de530297046ea1dd72946bbff5306188",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1418,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 268,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 81,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1273,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1664,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 525,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1760,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 594,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 652,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 604,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 21968,
+      "sha256": "03ca718c480ae2256ec8d29d1ede56e9c29fb99d20f960faccb2bbc19f43c389",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1418,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 268,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 81,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1273,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1664,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 525,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1760,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 594,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 652,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 604,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "pina-alt",
+    "group": "grid",
+    "source": "ea403bab8020feaae5d522b24528a246cfadb4e40d6bd951c3a5519a15e1d6fa",
+    "indirect": false,
+    "control": {
+      "bytes": 21480,
+      "sha256": "199421330a2c6bde7878b2e39b798d875bfb2213c51f2f00182641ac6a207a81",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1428,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 270,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 83,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1267,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1674,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 527,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1772,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 596,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 654,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 605,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 21360,
+      "sha256": "ba3988a5c7b8e5d6a88ec11cfe86cf3515a1099c7113f8a1361d5de1c0dea54a",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1428,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 270,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 83,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1267,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1674,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 527,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1772,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 596,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 654,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 605,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "quasar",
+    "group": "grid",
+    "source": "1553d3825984ade12936f9f7543d22cfbbcbda6745a7c1cdbf164595f6ee8eb1",
+    "indirect": true,
+    "control": {
+      "bytes": 33192,
+      "sha256": "c65cb77aa237fce70e83abb0bccb65e19072bf97ce21367cf0a092931e747f8b",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1835,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 262,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 64,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1216,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 2825,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 536,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 2578,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 620,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 683,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 584,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 33192,
+      "sha256": "c65cb77aa237fce70e83abb0bccb65e19072bf97ce21367cf0a092931e747f8b",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1835,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 262,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 64,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1216,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 2825,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 536,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 2578,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 620,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 683,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 584,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "anchor_v1",
+    "group": "grid",
+    "source": "2d12a72f26bf13cb912257c81c166095c08d9f118313e9927d0d7b9c447e47bb",
+    "indirect": true,
+    "control": {
+      "bytes": 229104,
+      "sha256": "ff0ebab314630a6afd26a3275353976f050d12129ac333471acf7131369cd4c6",
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 566500
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 563925
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 728725
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 5516,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 3164,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 1562,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 3171,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 11543,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 5088,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 10582,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 5577,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 7402,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 5801,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 229104,
+      "sha256": "ff0ebab314630a6afd26a3275353976f050d12129ac333471acf7131369cd4c6",
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 566500
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 563925
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 728725
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 5516,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 3164,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 1562,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 3171,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 11543,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 5088,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 10582,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 5577,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 7402,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 5801,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "anchor_v2",
+    "group": "grid",
+    "source": "9b8cdf40cf8d3501218d5d785f6d7d1ee4db2d48256cb91f7de1e2d4de2c595b",
+    "indirect": true,
+    "control": {
+      "bytes": 65360,
+      "sha256": "03baede2a7da76a0215fde26a79f21852a91d615eb21ef477154aa6bd09585b2",
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 576800
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 576800
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 741600
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1931,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 609,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 145,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1909,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3197,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 1185,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3000,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 1303,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 1371,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 1222,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 65360,
+      "sha256": "03baede2a7da76a0215fde26a79f21852a91d615eb21ef477154aa6bd09585b2",
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 576800
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 576800
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 741600
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1931,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 609,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 145,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1909,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3197,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 1185,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3000,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 1303,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 1371,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 1222,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "pinocchio-r2",
+    "group": "optional",
+    "source": "2887e21fe63260d4f5d87af29d97adfddb06e54ffb379418f2156c0edec32984",
+    "indirect": false,
+    "control": {
+      "bytes": 19664,
+      "sha256": "631a60833272df242318a06451cf8856567781cec67b109b5f9348a446f9f405",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1405,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1660,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 71,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1229,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3044,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3308,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3107,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3357,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3406,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3331,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 19216,
+      "sha256": "8211ccf871602ed1e72e4e6398102ede56e01cf78113968880143bc9c264fe7e",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1405,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1660,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 71,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1229,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3044,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3308,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3107,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3357,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3406,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3331,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "pinocchio-r2",
+    "group": "optional",
+    "source": "4790b31758107419894b8250a700ff18220037ee2fbf7e90adf8777dedc64d35",
+    "indirect": false,
+    "control": {
+      "bytes": 5648,
+      "sha256": "c0a2b05b96c698dbb3e189ed1ac90b38ed4796c730575dfdce361cd60c528537",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1363,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2806,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 1639,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 1658,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 5536,
+      "sha256": "3af20c2dc4e745934b6a50150d9407d3169a3e7e7588f9469298e82c4cb829d9",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1363,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2806,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 1639,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 1658,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "pinocchio-r2",
+    "group": "optional",
+    "source": "8e79f19dcca3603bf235974c70d04e0412a11550b0f2b1c099d5b275fda93e5c",
+    "indirect": false,
+    "control": {
+      "bytes": 2856,
+      "sha256": "935147a2f9ceaf740de16965881f25bb6c7f2556816d21c7ab28408c22d83d1c",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1459,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1703,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2768,
+      "sha256": "f94b3447023e9644f323950a39278e6c41a5f50625059fdcafcae8549d0b7a40",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1459,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1703,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "checked-hello",
+    "peer": "pinocchio-r2",
+    "group": "optional",
+    "source": "7fee5176544c927eb87775f013132839e7395b60f1be8efdcf6a29c2a08b0c46",
+    "indirect": false,
+    "control": {
+      "bytes": 664,
+      "sha256": "c2c019a1b57aa0aac46d8b15d21fb178081f43c1d441a28e6d89690ae207b319",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 119,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 648,
+      "sha256": "2ef60565b1f8bbe27a7010a4bdcbf4c170e883823debb89f79627d50aa9ab1f1",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 119,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "pinocchio-r2",
+    "group": "optional",
+    "source": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+    "indirect": false,
+    "control": {
+      "bytes": 248,
+      "sha256": "5220819ef56b7002394ff005f3dfa787d69358ff7c6b6e022c2d144e71c2dea3",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 105,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 240,
+      "sha256": "139ebe2d475523307a5386552ebd6a9e705e736e9e58c504fe8de2352fa7381a",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 105,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "Typhoon v0.3.0",
+    "group": "optional",
+    "source": "1eba8b97f25ea061c06bba20f70577a3f1f4786b955004d4e399db6fdcbf523c",
+    "indirect": false,
+    "control": {
+      "bytes": 2720,
+      "sha256": "fcbfc2fefda68ece26056de4a8edcf36648eb13383c19ae6f9358773b2a94b83",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 137,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2704,
+      "sha256": "a5451f3dbf12e0ab8cd5260a47adce188212691eda33f3a5a80a0b71627de4c0",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 137,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "Typhoon main",
+    "group": "optional",
+    "source": "c851b4460d762a310c83fba7473dfd68ed3b4bf3d75d170433d3be5b33039984",
+    "indirect": false,
+    "control": {
+      "bytes": 2520,
+      "sha256": "557ae980ddde122c2e33951ca75a3d553221dd790213c850db6b1617f7c9a777",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 131,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2504,
+      "sha256": "b4ccb1ed683017129b53190366b402bcc6e13d5d572be8428f6e4ebdaccf2752",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 131,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "Anchor v2 anchor-next",
+    "group": "optional",
+    "source": "d0b93b821d001f4940d996fc28d818205c5cf568771bd2223ab5318525879c2e",
+    "indirect": true,
+    "control": {
+      "bytes": 78672,
+      "sha256": "863de824c490d4e56b857e9d2ac3ff4114732d3c97bd73f9753528b2d926db60",
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 576800
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 576800
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 741600
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1929,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 609,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 145,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2652,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3197,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 1185,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 2998,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 1303,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 1371,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 1222,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 78672,
+      "sha256": "863de824c490d4e56b857e9d2ac3ff4114732d3c97bd73f9753528b2d926db60",
+      "layouts": {
+        "treasury": {
+          "bytes": 96,
+          "minimumLamports": 576800
+        },
+        "member": {
+          "bytes": 96,
+          "minimumLamports": 576800
+        },
+        "proposal": {
+          "bytes": 160,
+          "minimumLamports": 741600
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1929,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 609,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 145,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2652,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3197,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 1185,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 2998,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 1303,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 1371,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 1222,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "Anchor v2 anchor-next",
+    "group": "optional",
+    "source": "9233dfe0523dcbb4e9ce3c4bb9cf936419d0e62a1298077feca86bedc7cdf6e8",
+    "indirect": true,
+    "control": {
+      "bytes": 49736,
+      "sha256": "41fd031f4dfa93657bf53b4e63fb86a12c37ccadad454b3efac1c3d25f207121",
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 494400
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 2174,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 3081,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 584,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 574,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 49736,
+      "sha256": "41fd031f4dfa93657bf53b4e63fb86a12c37ccadad454b3efac1c3d25f207121",
+      "layouts": {
+        "vault": {
+          "bytes": 64,
+          "minimumLamports": 494400
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 2174,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 3081,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 584,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 574,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Anchor v2 anchor-next",
+    "group": "optional",
+    "source": "3eb6751586efe3fa1e92ac92d25ac5ad11cdbf4103a15ce74eee1b7883875555",
+    "indirect": false,
+    "control": {
+      "bytes": 8376,
+      "sha256": "89eba7955d7841b06863d2ddf06893b174561c67c054b7dc6bee4ab5b14bd1c4",
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 391400
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3551,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 637,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 8264,
+      "sha256": "5fe2945ccb2ba0c4041d75119298eb9aff4186e12e98bdab6a9d9831b1bed920",
+      "layouts": {
+        "counter": {
+          "bytes": 24,
+          "minimumLamports": 391400
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3551,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 637,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "Anchor v2 anchor-next",
+    "group": "optional",
+    "source": "c3f26afc8922a5f699c5a9af7c58b9dc32870bf56b099f9f38ba90776b23069e",
+    "indirect": false,
+    "control": {
+      "bytes": 2592,
+      "sha256": "9912cb55a2b5998a45a17b45904181fee3384ae64188cf53e80e8505e53f8d25",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 157,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2576,
+      "sha256": "d462a4b40697c91e2ba812d8408b1226be470f56bca6f329edaa89d769b36f22",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 157,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "Quasar master",
+    "group": "optional",
+    "source": "a4a2d2d108e43d04c3a89c18e0a77d060e6e6733c40689adaacf0bbab31c11b9",
+    "indirect": false,
+    "control": {
+      "bytes": 32056,
+      "sha256": "9f9a7fc140c4a502b04a7103e20b4c9da74c1847fb1063ab2e660f14b0524a0c",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1818,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 255,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 64,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1238,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 2849,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 505,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 2646,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 569,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 687,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 552,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 31664,
+      "sha256": "a4b187474070644f0f14ac8ab844e47e9bc2d99f72b1a62c9a9f603fb8d976e6",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1818,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 255,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 64,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1238,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 2849,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 505,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 2646,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 569,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 687,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 552,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "Quasar master",
+    "group": "optional",
+    "source": "c58009754b9d082c9b666682ba5ed5ec113c29d8decc4fc910b4c5d501abe25a",
+    "indirect": false,
+    "control": {
+      "bytes": 10424,
+      "sha256": "d8d5790824eb123618f1c94c2ea9697840159a50a19aa44ece656f8161cf4bf0",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 2109,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1449,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 271,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 272,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 10288,
+      "sha256": "ecb86e8cfc685815e3d3a64a864cc890f4fe42aa921f0d83d170188a5a357daa",
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 2109,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1449,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 271,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 272,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Quasar master",
+    "group": "optional",
+    "source": "e4e34c5f2b59042e557811152c8b82ab824a92978274a56e46da84ead7e87e5e",
+    "indirect": false,
+    "control": {
+      "bytes": 6872,
+      "sha256": "43c5b514c4399ae0bb4fe209b4253d0cab1c4f28d47802361b8b7f5706818e09",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3514,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 329,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 6752,
+      "sha256": "059cc0ca473f73be0c4bb2b8c9659c5960e3c008896f293d251a3f0348b14da0",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3514,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 329,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "Quasar master",
+    "group": "optional",
+    "source": "ceef4a3e50107789c2cb933263e54b8781527e99d1892eb200cb4faa8d31a398",
+    "indirect": false,
+    "control": {
+      "bytes": 1520,
+      "sha256": "34942b9e45786397eb125267f4225d015c0b246a3771408584839e6bc69df3c3",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 114,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 1504,
+      "sha256": "f6460e26ed61644e2e0dc4a81303ecd63addabd35ac8dad264422068b9c5682e",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 114,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "anchor_v1",
+    "group": "optional",
+    "source": "8475a8bd268f06f49fe1d1388ec21d1e79f2318f10c1b6304a80da9140a1fb6d",
+    "indirect": true,
+    "control": {
+      "bytes": 219272,
+      "sha256": "b965ded5be86be553065e340723146c4472c1832886dfb296e908f8c95bc601c",
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 566500
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 563925
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 728725
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 5516,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 2596,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 989,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2598,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 10947,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 4526,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 9986,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 5009,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 5940,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 4783,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 219272,
+      "sha256": "b965ded5be86be553065e340723146c4472c1832886dfb296e908f8c95bc601c",
+      "layouts": {
+        "treasury": {
+          "bytes": 92,
+          "minimumLamports": 566500
+        },
+        "member": {
+          "bytes": 91,
+          "minimumLamports": 563925
+        },
+        "proposal": {
+          "bytes": 155,
+          "minimumLamports": 728725
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 5516,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 2596,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 989,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2598,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 10947,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 4526,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 9986,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 5009,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 5940,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 4783,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "vault",
+    "peer": "anchor_v1",
+    "group": "optional",
+    "source": "3d396962801e1ee3d48a98e3e80ac5742fbc81145841e970be7c00aee1c6eb4f",
+    "indirect": true,
+    "control": {
+      "bytes": 147048,
+      "sha256": "83f315a8004c425c8305b2528254a4183ac620fe43ce977e19ceb9d4fcd06229",
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 476375
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 6681,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 3994,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 2415,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 2225,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 147048,
+      "sha256": "83f315a8004c425c8305b2528254a4183ac620fe43ce977e19ceb9d4fcd06229",
+      "layouts": {
+        "vault": {
+          "bytes": 57,
+          "minimumLamports": 476375
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 6681,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 3994,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 2415,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 2225,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "anchor_v1",
+    "group": "optional",
+    "source": "19a658d193238aaa592fcd636f02073387b142a60761cb01388c0c1c8426a468",
+    "indirect": true,
+    "control": {
+      "bytes": 130904,
+      "sha256": "042f39b6854a916cedb1f9ba5bac701298bb269f059f31ba03587094e69f4f47",
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 373375
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 12600,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 2273,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 130904,
+      "sha256": "042f39b6854a916cedb1f9ba5bac701298bb269f059f31ba03587094e69f4f47",
+      "layouts": {
+        "counter": {
+          "bytes": 17,
+          "minimumLamports": 373375
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 12600,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 2273,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "anchor_v1",
+    "group": "optional",
+    "source": "69d5f576b35fe69671fd96dacb4042f384831a2d80c61a0a11d033dc44a48b1e",
+    "indirect": true,
+    "control": {
+      "bytes": 63384,
+      "sha256": "6d08ae46ed9de69463c9c5642883facf0aeba917833e0198f80a25f8c8fe8e56",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 360,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 63384,
+      "sha256": "6d08ae46ed9de69463c9c5642883facf0aeba917833e0198f80a25f8c8fe8e56",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 360,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "treasury",
+    "peer": "pinocchio-r2",
+    "group": "optional",
+    "source": "2a572a69cb52711a285dc99fd571133454dd481566214717ea45142b4a0b19b0",
+    "indirect": false,
+    "control": {
+      "bytes": 19384,
+      "sha256": "5287ecea7823f03bc3edc8b8db48051b119693ec71c06c361534ed7bf669703f",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 83,
+          "minimumLamports": 543325
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1405,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1660,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 71,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1229,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3042,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3297,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3107,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3355,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3404,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3331,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 18952,
+      "sha256": "4daa78b7cb03d32530f0a128cad4b37dab54ff072df155edffaeef82ef4d1815",
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 83,
+          "minimumLamports": 543325
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1405,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1660,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 71,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1229,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3042,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3297,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3107,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3355,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3404,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3331,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "Hopper (substrate, sBPFv3)",
+    "group": "local",
+    "source": "ca5eb7d1dfc81b79cbdb107e384a5219e25b79b9a13efa26bbefccdff950181a",
+    "indirect": false,
+    "control": {
+      "bytes": 248,
+      "sha256": "5220819ef56b7002394ff005f3dfa787d69358ff7c6b6e022c2d144e71c2dea3",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 105,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 240,
+      "sha256": "139ebe2d475523307a5386552ebd6a9e705e736e9e58c504fe8de2352fa7381a",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 105,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "Hopper (macro, sBPFv3)",
+    "group": "local",
+    "source": "898aca083d9b070d39c5f4b5857746eab2c5f470326b0d49f066ae50f4bacc9e",
+    "indirect": false,
+    "control": {
+      "bytes": 392,
+      "sha256": "d1e072402ac0ae786420cc2948be1eea29ff543135c6f8b0846d710127b77bc9",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 112,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 384,
+      "sha256": "b95e3def3ddfadbfda5722eecd54a5632ca05b7a7e8e03b5b210e8ae14681663",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 112,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "hello",
+    "peer": "Pinocchio (pina reference, rebuilt here)",
+    "group": "local",
+    "source": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+    "indirect": false,
+    "control": {
+      "bytes": 2176,
+      "sha256": "ebcfce3c2ccc6339826d4ab7db17db6024a2589e273e28855e933b6e134ded0e",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 111,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2168,
+      "sha256": "a54b21d9cc185ce4990c7b7b07acc5bff998520a243721f0a32a50bc1a5dbb2c",
+      "layouts": {},
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 111,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Hopper (substrate, sBPFv3)",
+    "group": "local",
+    "source": "52f8f07ccc05b8f30561021914d964260f5cb9a7bcde21d31c238ae1d0634355",
+    "indirect": true,
+    "control": {
+      "bytes": 4336,
+      "sha256": "3aa6460ec16fc1f963833b333185459815a60f51f6733629b394bfbe861ec3df",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1469,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 336,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 4336,
+      "sha256": "3aa6460ec16fc1f963833b333185459815a60f51f6733629b394bfbe861ec3df",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1469,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 336,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Hopper (macro, sBPFv3)",
+    "group": "local",
+    "source": "8033981c8b6bdb132994b9a4cfa92391506abbdbaa3dff53564229af05869283",
+    "indirect": false,
+    "control": {
+      "bytes": 2856,
+      "sha256": "9a08cc0c44a0c95b5613cb5cc0db14ae0171b3cbbb5247e000c18fb1fd8a74ab",
+      "layouts": {
+        "counter": {
+          "bytes": 18,
+          "minimumLamports": 375950
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1446,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 324,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2800,
+      "sha256": "9d0ca6b2c55da755a725effaaca078a9659fee74119d277f063584e3d3ca0353",
+      "layouts": {
+        "counter": {
+          "bytes": 18,
+          "minimumLamports": 375950
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1446,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 324,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Hopper (macro, sBPFv3, account walk)",
+    "group": "local",
+    "source": "c876a67acfc227b6b073ad209bddca6db6c78cbeceb1a2826796a73645c2bfad",
+    "indirect": false,
+    "control": {
+      "bytes": 3560,
+      "sha256": "c00a92457a842f3b6dc0180764f452d2f1ae642fc3e2fbd9b26f1e1fd4e5dc58",
+      "layouts": {
+        "counter": {
+          "bytes": 18,
+          "minimumLamports": 375950
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1471,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 332,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 3496,
+      "sha256": "8a503bf4439a04d3b1be3254f84180c5c28865e1b6732e49485c25b8b63e3438",
+      "layouts": {
+        "counter": {
+          "bytes": 18,
+          "minimumLamports": 375950
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1471,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 332,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Hopper (macro, stored seeds, sBPFv3)",
+    "group": "local",
+    "source": "a0b2f74158254a06018f8d1e09d7c83827d2ab64be5269ea3eb8187be0d6d10b",
+    "indirect": false,
+    "control": {
+      "bytes": 3080,
+      "sha256": "fcbe46d1208f9ad55b7f67aa23479b8e48139e1097bbf52a9cdc8b0f3e57871c",
+      "layouts": {
+        "counter": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3038,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 164,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 3032,
+      "sha256": "de52aa39b3868f08f17541798735e5d1e5903b0e4906c28bd125dcb697b39cba",
+      "layouts": {
+        "counter": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 3038,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 164,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Hopper (macro, stored seeds, any bump, sBPFv3)",
+    "group": "local",
+    "source": "1205609d6b30a6f67ad36e827cb63218f4b12e807bdc6444663d8db60b68a68c",
+    "indirect": false,
+    "control": {
+      "bytes": 2664,
+      "sha256": "7276a6894aefb79935718c719bf6f3568d811e76c7b5f0af0874411ea09d9b1a",
+      "layouts": {
+        "counter": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1455,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 164,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2624,
+      "sha256": "2e5543e6071a47470b484adc71d31d87181277f8e78e48875d4e3a762949676b",
+      "layouts": {
+        "counter": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1455,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 164,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Hopper (macro, stored seeds, any bump, quoted rent, sBPFv3)",
+    "group": "local",
+    "source": "6f3dedfeeb83e7b45c29aa7ba74e0577982a6382f4c77a1ffc360ec94a87b9d6",
+    "indirect": false,
+    "control": {
+      "bytes": 2432,
+      "sha256": "5d547587ea913b8f2966bbd070efc4bf7b454501f4032296df15ee60ed63d621",
+      "layouts": {
+        "counter": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1333,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 164,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 2400,
+      "sha256": "a9b08c5fbb25e1e092df9d5f7923596bb2ff054b44fe91266aa598dc896f0cd2",
+      "layouts": {
+        "counter": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1333,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 164,
+          "ok": true
+        }
+      ]
+    }
+  },
+  {
+    "case": "counter",
+    "peer": "Pinocchio (pina reference, rebuilt here)",
+    "group": "local",
+    "source": "df64173bca301141018e6eea3e95f091c704c719f7203f4b96d1e662e81ca30e",
+    "indirect": false,
+    "control": {
+      "bytes": 4992,
+      "sha256": "6a925c9901c14919b6529b1ee8d7d47563b5f10b1a93c9b03a4b66bdc08d8f5e",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1489,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1719,
+          "ok": true
+        }
+      ]
+    },
+    "candidate": {
+      "bytes": 4904,
+      "sha256": "478e95a0010aef6f3348659be03d008d500d272101dfd7f272ea02f9ef52039c",
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1489,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1719,
+          "ok": true
+        }
+      ]
+    }
+  }
+]

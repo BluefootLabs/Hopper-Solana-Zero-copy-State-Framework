@@ -42,6 +42,12 @@ struct StateOptions {
     /// no 16-byte universal header. Emits a [`CompactLayout`] impl and the
     /// compact load helpers instead of the headered `LayoutContract` path.
     compact: bool,
+    /// Fixed 12-byte header, with the epoch at offset two.
+    epoch16: bool,
+    epoch8: bool,
+    fixed_header: bool,
+    tag9: bool,
+    seed_pair: Option<syn::Ident>,
     /// Compact layouts only: opt into a program-managed dynamic tail
     /// (`[disc][fixed_head][tail]`) with no length prefix, typically overlaid
     /// with a zero-copy collection (TailVec/TailRing/TailSlab) via the
@@ -89,6 +95,22 @@ impl syn::parse::Parse for SeedDecl {
 /// agree.
 const SEEDED_DISC: u8 = 0x5D;
 
+impl StateOptions {
+    fn header_len(&self) -> TokenStream {
+        if self.tag9 {
+            quote!(::hopper::__runtime::layout::TAG9_HEADER_LEN)
+        } else if self.fixed_header {
+            quote!(::hopper::__runtime::layout::PACKED_HEADER_LEN)
+        } else if self.epoch8 {
+            quote!(::hopper::__runtime::layout::EPOCH8_HEADER_LEN)
+        } else if self.epoch16 {
+            quote!(::hopper::__runtime::layout::EPOCH16_HEADER_LEN)
+        } else {
+            quote!(::hopper::hopper_core::account::HEADER_LEN)
+        }
+    }
+}
+
 impl Default for StateOptions {
     fn default() -> Self {
         Self {
@@ -99,6 +121,11 @@ impl Default for StateOptions {
             dynamic_tail: None,
             dynamic_tail_schema: None,
             raw_tail: false,
+            epoch16: false,
+            epoch8: false,
+            fixed_header: false,
+            tag9: false,
+            seed_pair: None,
             compact: false,
             dynamic: false,
             accessors: false,
@@ -142,7 +169,53 @@ struct FieldMeta {
 }
 
 pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
-    let options = parse_state_options(attr)?;
+    let mut options = parse_state_options(attr)?;
+    if let Some(value) = &options.seed_pair {
+        if !options.tag9
+            || options.raw_tail
+            || options.dynamic_tail.is_some()
+            || !matches!(options.seeds.as_ref().and_then(|s|s.last()),Some(SeedDecl::Stored{ty:Type::Path(p),..}) if p.path.is_ident("u64"))
+        {
+            return Err(syn::Error::new(
+                value.span(),
+                "seed_pair requires tag9, a final u64 seed and no other tail",
+            ));
+        }
+    }
+    if options.tag9 {
+        let disc = options.disc.unwrap_or(0);
+        if options.seeds.is_some() {
+            if options.disc.is_some()
+                || options.version != 1
+                || options.fixed_header
+                || options.epoch8
+                || options.epoch16
+            {
+                return Err(syn::Error::new(proc_macro2::Span::call_site(),
+                    "tag9 with stored seeds requires version 1, no discriminator and no other header option"));
+            }
+        } else if options.fixed_header
+            || options.epoch8
+            || options.epoch16
+            || !(1..=7).contains(&disc)
+            || options.version >= 8
+            || (disc | options.version << 3 | 0x40) == SEEDED_DISC
+        {
+            return Err(syn::Error::new(proc_macro2::Span::call_site(),
+                "tag9 needs an explicit discriminator 1..=7, version 0..=7, no stored seeds and no other header option. Discriminator 5 with version 3 is reserved for stored seeds"));
+        }
+    }
+    if options.fixed_header && (options.epoch8 || options.epoch16) {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "choose only one of fixed_header, header11 and header12",
+        ));
+    }
+    // Keep larger version numbers intact in the one-byte epoch format.
+    if options.fixed_header && options.version >= 64 {
+        options.fixed_header = false;
+        options.epoch8 = true;
+    }
     let item = authored_layout(item)?;
     if options.raw_tail && options.dynamic_tail.is_some() {
         return Err(syn::Error::new(
@@ -169,10 +242,36 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
              bump that is not the canonical one",
         ));
     }
+    if options.epoch8 && options.epoch16 {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "choose only one of header11 and header12",
+        ));
+    }
+    if (options.tag9 || options.fixed_header || options.epoch8 || options.epoch16)
+        && (options.compact
+            || options.dynamic_tail.is_some()
+            || options.raw_tail
+            || (options.index.is_some() && (!options.fixed_header || options.seeds.is_some()))
+            || options.schema_epoch != 1)
+    {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            if options.tag9 {
+                "tag9 requires a fixed, non-indexed layout at schema_epoch 1"
+            } else if options.fixed_header {
+                "fixed_header requires a fixed layout at schema_epoch 1. Indexed pages cannot also declare stored seeds"
+            } else if options.epoch8 {
+                "header11 requires a fixed, non-indexed layout at schema_epoch 1"
+            } else {
+                "header12 requires a fixed, non-indexed layout at schema_epoch 1"
+            },
+        ));
+    }
     if options.compact && options.seeds.is_some() {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
-            "`seeds = [..]` needs the 16-byte header: the layout fingerprint is what shows an \
+            "`seeds = [..]` needs a fingerprinted header: the layout fingerprint is what shows an \
              account was created by this program's `init`, which is what lets a stored seed \
              stand in for the hash. Drop `compact` or drop `seeds`",
         ));
@@ -185,6 +284,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         // already enforced above and applies here too.
         return expand_compact(options, item);
     }
+    let header_len = options.header_len();
     let dynamic_tail = options.dynamic_tail.clone();
     let mut input: ItemStruct = parse2(item)?;
     let name = input.ident.clone();
@@ -259,6 +359,15 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         _ => unreachable!("checked above"),
     };
 
+    if (options.tag9 || options.fixed_header || options.epoch8 || options.epoch16)
+        && fields.is_empty()
+    {
+        return Err(syn::Error::new(
+            name.span(),
+            "a short header needs at least one field",
+        ));
+    }
+
     for (field, meta) in fields.iter().zip(field_metas.iter()) {
         let field_name = field.ident.as_ref().unwrap();
         let field_name_str = crate::names::plain(field_name);
@@ -330,7 +439,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         module_items.push(quote! {
             #vis const #const_name: u32 = #current_offset;
             #vis const #const_abs_name: u32 =
-                ::hopper::hopper_core::account::HEADER_LEN as u32 + #current_offset;
+                #header_len as u32 + #current_offset;
             #vis const #const_size_name: u32 = core::mem::size_of::<#field_ty>() as u32;
             #vis type #const_type_name = #field_ty;
         });
@@ -338,7 +447,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         inherent_items.push(quote! {
             #vis const #assoc_offset_name: u32 = #current_offset;
             #vis const #assoc_abs_offset_name: u32 =
-                ::hopper::hopper_core::account::HEADER_LEN as u32 + #current_offset;
+                #header_len as u32 + #current_offset;
             #vis const #assoc_size_name: u32 = core::mem::size_of::<#field_ty>() as u32;
         });
 
@@ -398,7 +507,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             /// `bump = stored` then verifies the PDA with one hash. A byte
             /// written by anything else is not proven canonical.
             #vis const CANONICAL_BUMP_ABS_OFFSET: u32 =
-                ::hopper::hopper_core::account::HEADER_LEN as u32 + #bump_offset;
+                #header_len as u32 + #bump_offset;
         });
         module_items.push(quote! {
             impl ::hopper::__runtime::layout::StoredBump for #name {
@@ -448,7 +557,13 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         layout_id.copy_from_slice(&Sha256::digest(&input)[..8]);
     }
     if let Some(index) = &options.index {
-        inherent_items.push(index.generate(&name, fields, false, &mut layout_id)?);
+        inherent_items.push(index.generate(
+            &name,
+            fields,
+            false,
+            options.fixed_header,
+            &mut layout_id,
+        )?);
     }
     // Default discriminator: first byte of the layout_id fingerprint.
     // If that byte is zero (1-in-256 chance given SHA-256 uniformity)
@@ -481,6 +596,27 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             1u8
         })
     };
+    if options.fixed_header && options.index.is_some() {
+        layout_id = hopper_core::placement::packed_page_fingerprint(layout_id);
+    } else if options.tag9 || options.fixed_header || options.epoch8 || options.epoch16 {
+        // Same fields with a different body offset must have distinct identities.
+        let mut hash = Sha256::new();
+        if options.tag9 && seeded_layout {
+            hash.update(b"hopper:tag9:seeds:");
+            hash.update([SEEDED_DISC, version]);
+            hash.update(schema_epoch.to_le_bytes());
+        } else if options.tag9 {
+            hash.update(b"hopper:tag9:");
+        } else if options.fixed_header {
+            hash.update(b"hopper:packed-epoch:");
+        } else if options.epoch8 {
+            hash.update(b"hopper:epoch8:");
+        } else {
+            hash.update(b"hopper:epoch16:");
+        }
+        hash.update(layout_id);
+        layout_id.copy_from_slice(&hash.finalize()[..8]);
+    }
     let layout_id_literal = byte_array_literal(&layout_id);
     let layout_id_tokens = if seeded_layout {
         quote! {
@@ -494,6 +630,60 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     };
     // A layout that declares its seeds gets its header from `init` and
     // nowhere else, so it has no public header writer to call by hand.
+    let (write_header, wire_contract, descriptor_format) = if options.tag9 {
+        (
+            quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
+            quote! {
+               const TAG9: bool = true;
+               const TYPE_OFFSET: usize = #header_len;
+            },
+            quote!(.with_tag9()),
+        )
+    } else if options.fixed_header {
+        (
+            quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
+            quote! {
+               const PACKED_EPOCH: bool = true;
+               const TYPE_OFFSET: usize = #header_len;
+            },
+            quote!(.with_packed_epoch()),
+        )
+    } else if options.epoch8 {
+        (
+            quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
+            quote! {
+               const EPOCH8: bool = true;
+               const TYPE_OFFSET: usize = #header_len;
+            },
+            quote!(.with_epoch8()),
+        )
+    } else if options.epoch16 {
+        (
+            quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
+            quote! {
+               const EPOCH16: bool = true;
+               const TYPE_OFFSET: usize = #header_len;
+            },
+            quote!(.with_epoch16()),
+        )
+    } else {
+        (
+            quote! {
+                    ::hopper::hopper_core::account::write_header(
+                        data,
+                        Self::DISC,
+                        Self::VERSION,
+                        &Self::LAYOUT_ID,
+                    )
+            },
+            TokenStream::new(),
+            TokenStream::new(),
+        )
+    };
+    let header9 = options.tag9;
+    let header10 = options.fixed_header;
+    let header11 = options.epoch8;
+    let header12 = options.epoch16;
     let header_writer = if seeded_layout {
         quote! {
             #[doc(hidden)]
@@ -519,12 +709,14 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     };
     // The account is the header, the fields, and for a layout that declares
     // seeds the block that stores them.
-    let len_tokens = if seeded_layout {
+    let len_tokens = if options.seed_pair.is_some() {
+        quote! { #header_len + Self::BODY_SIZE + Self::SEEDS_LEN + ::hopper::__runtime::layout::SeedPair::SHORT }
+    } else if seeded_layout {
         quote! {
-            ::hopper::hopper_core::account::HEADER_LEN + Self::BODY_SIZE + Self::SEEDS_LEN
+            #header_len + Self::BODY_SIZE + Self::SEEDS_LEN
         }
     } else {
-        quote! { ::hopper::hopper_core::account::HEADER_LEN + Self::BODY_SIZE }
+        quote! { #header_len + Self::BODY_SIZE }
     };
     let field_count = field_name_literals.len();
     // What clients are told the account holds: the fields, then the stored
@@ -533,6 +725,32 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     let mut manifest_types = field_type_literals.clone();
     let mut manifest_size_types = field_types.clone();
     let mut manifest_intents = field_intent_tokens.clone();
+    if let Some(value) = &options.seed_pair {
+        let Some(SeedDecl::Stored { name: key, .. }) =
+            options.seeds.as_ref().and_then(|s| s.last())
+        else {
+            return Err(syn::Error::new(value.span(), "missing final seed"));
+        };
+        for (label, ty, intent) in [
+            (
+                key,
+                "u16",
+                quote!(::hopper::hopper_schema::FieldIntent::PDASeed),
+            ),
+            (
+                value,
+                "u32",
+                quote!(::hopper::hopper_schema::FieldIntent::Custom),
+            ),
+        ] {
+            manifest_names.push(LitStr::new(&crate::names::plain(label), label.span()));
+            let scalar = syn::parse_str(ty)?;
+            let wire = native_wire_type(&scalar).unwrap_or(scalar);
+            manifest_types.push(LitStr::new(&manifest_type_name(&wire), label.span()));
+            manifest_size_types.push(wire);
+            manifest_intents.push(intent);
+        }
+    }
     if let Some(seeds) = &seeds {
         manifest_names.extend(seeds.manifest_names.iter().cloned());
         manifest_types.extend(seeds.manifest_types.iter().cloned());
@@ -546,15 +764,16 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     // A layout with no tail is one size for every account, so `init` can
     // allocate it without being told. One that ends in a tail has no such
     // size and leaves `FixedSpace` unimplemented.
-    let fixed_space_impl = if options.dynamic_tail.is_some() || options.raw_tail {
-        quote! {}
-    } else {
-        quote! {
-            impl ::hopper::hopper_runtime::layout::FixedSpace for #name {
-                const SPACE: usize = #name::LEN;
+    let fixed_space_impl =
+        if options.dynamic_tail.is_some() || options.raw_tail || options.seed_pair.is_some() {
+            quote! {}
+        } else {
+            quote! {
+                impl ::hopper::hopper_runtime::layout::FixedSpace for #name {
+                    const SPACE: usize = #name::LEN;
+                }
             }
-        }
-    };
+        };
     let dynamic_tail_descriptor = if options.dynamic_tail.is_some() || options.raw_tail {
         quote! { .with_dynamic_tail() }
     } else {
@@ -724,8 +943,64 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
 
     let (named_fields, named_methods) = named_field_model(&input, fields)?;
 
+    let wide_descriptor = options.seed_pair.as_ref().map(|_| {
+        let wide = format_ident!("{}Wide", name);
+        quote! {
+            /// Full-width wire description for clients. On chain, both
+            /// widths bind to the same account type.
+            #vis struct #wide;
+            impl #wide {
+                /// Physical account size with two u64 words.
+                pub const LEN: usize = #name::LEN + ::hopper::__runtime::layout::SeedPair::WIDE
+                    - ::hopper::__runtime::layout::SeedPair::SHORT;
+                /// Full-width identity derived from the seeded layout.
+                pub const LAYOUT_ID: [u8; 8] = <#name as ::hopper::__runtime::LayoutContract>::WIDE_PAIR_ID;
+                /// Exact wire fields, including the final seed and value.
+                pub const LAYOUT_MANIFEST: ::hopper::hopper_schema::LayoutManifest = {
+                    const SHORT: ::hopper::hopper_schema::LayoutManifest = #name::LAYOUT_MANIFEST;
+                    const FIELDS: [::hopper::hopper_schema::FieldDescriptor; #manifest_count] = {
+                        let mut fields = [SHORT.fields[0]; #manifest_count];
+                        let mut i = 0;
+                        while i < #manifest_count {
+                            fields[i] = SHORT.fields[i];
+                            if i == #field_count || i == #field_count + 1 {
+                                fields[i].canonical_type = "WireU64";
+                                fields[i].size = 8;
+                                fields[i].kind = ::hopper::hopper_schema::FieldKindOf::<::hopper::prelude::WireU64>::KIND;
+                                if i == #field_count + 1 {
+                                    fields[i].offset = fields[i - 1].offset + 8;
+                                }
+                            } else if i > #field_count + 1 {
+                                fields[i].offset += 10;
+                            }
+                            i += 1;
+                        }
+                        fields
+                    };
+                    ::hopper::hopper_schema::LayoutManifest {
+                        name: stringify!(#wide),
+                        layout_id: Self::LAYOUT_ID,
+                        total_size: Self::LEN,
+                        fields: &FIELDS,
+                        ..SHORT
+                    }
+                };
+            }
+            impl ::hopper::manifest::LayoutDescriptor for #wide {
+                const DESCRIPTOR: ::hopper::manifest::AccountDescriptor =
+                    ::hopper::manifest::AccountDescriptor::headered(
+                        stringify!(#wide), #name::DISC, #name::VERSION as u16,
+                        (#wide::LEN - #header_len) as u32, #wide::LAYOUT_ID,
+                    ).with_tag9();
+            }
+        }
+    });
+    let modifier_pair = options.seed_pair.as_ref().map(|_| quote!{
+        const WIDE_PAIR_ID: ::core::option::Option<[u8; 8]> = ::core::option::Option::Some(<Self as ::hopper::__runtime::LayoutContract>::WIDE_PAIR_ID);
+    });
     let expanded = quote! {
         #input
+        #wide_descriptor
 
         #named_fields
 
@@ -778,12 +1053,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             #header_writer(
                 data: &mut [u8],
             ) -> ::core::result::Result<(), ::hopper::__runtime::ProgramError> {
-                ::hopper::hopper_core::account::write_header(
-                    data,
-                    Self::DISC,
-                    Self::VERSION,
-                    &Self::LAYOUT_ID,
-                )
+                #write_header
             }
 
             #[inline(always)]
@@ -893,7 +1163,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                         intent: ::hopper::hopper_schema::FieldIntent::Custom,
                         kind: ::hopper::hopper_schema::ArgKind::Undeclared,
                     }; FIELD_COUNT];
-                    let mut offset = ::hopper::hopper_core::account::HEADER_LEN as u16;
+                    let mut offset = #header_len as u16;
                     let mut index = 0;
                     while index < FIELD_COUNT {
                         result[index] = ::hopper::hopper_schema::FieldDescriptor {
@@ -1036,7 +1306,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                 const SIZES: [usize; FIELD_COUNT] = [#(core::mem::size_of::<#field_types>()),*];
                 const FIELDS: [::hopper::hopper_core::field_map::FieldInfo; FIELD_COUNT] = {
                     let mut result = [::hopper::hopper_core::field_map::FieldInfo::new("", 0, 0); FIELD_COUNT];
-                    let mut offset = ::hopper::hopper_core::account::HEADER_LEN;
+                    let mut offset = #header_len;
                     let mut index = 0;
                     while index < FIELD_COUNT {
                         result[index] = ::hopper::hopper_core::field_map::FieldInfo::new(
@@ -1061,6 +1331,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const SCHEMA_EPOCH: u32 = #schema_epoch;
             // The header check is the default one, never overridden here.
             const HEADER_IDENTITY: bool = true;
+            #wire_contract
             #seed_parts_const
         }
 
@@ -1071,7 +1342,12 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const VERSION: u8 = #name::VERSION;
             const LAYOUT_ID: [u8; 8] = #name::LAYOUT_ID;
             const LEN_WITH_HEADER: usize = #name::LEN;
-            const OVERLAY_OFFSET: usize = ::hopper::hopper_core::account::HEADER_LEN;
+            const OVERLAY_OFFSET: usize = #header_len;
+            const HEADER9: bool = #header9;
+            #modifier_pair
+            const HEADER10: bool = #header10;
+            const HEADER11: bool = #header11;
+            const HEADER12: bool = #header12;
         }
 
         impl ::hopper::hopper_schema::SchemaExport for #name {
@@ -1088,16 +1364,16 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         // produces the same `AccountDescriptor` shape a compact one does,
         // so a program registers, diffs, and validates every account type
         // through a single model regardless of wire shape. The descriptor
-        // is `const` and folds in the 16-byte header.
+        // is `const` and folds in the header.
         impl ::hopper::manifest::LayoutDescriptor for #name {
             const DESCRIPTOR: ::hopper::manifest::AccountDescriptor =
                 ::hopper::manifest::AccountDescriptor::headered(
                     stringify!(#name),
                     #name::DISC,
                     #name::VERSION as u16,
-                    (#name::LEN - ::hopper::hopper_core::account::HEADER_LEN) as u32,
+                    (#name::LEN - #header_len) as u32,
                     #name::LAYOUT_ID,
-                )#dynamic_tail_descriptor;
+                )#descriptor_format #dynamic_tail_descriptor;
         }
     };
 
@@ -1318,7 +1594,7 @@ fn expand_compact(options: StateOptions, item: TokenStream) -> Result<TokenStrea
     let mut layout_id =
         layout_id_bytes(&name, version, fields, dynamic_tail_fingerprint.as_deref());
     if let Some(index) = &options.index {
-        inherent_items.push(index.generate(&name, fields, true, &mut layout_id)?);
+        inherent_items.push(index.generate(&name, fields, true, false, &mut layout_id)?);
     }
     let disc = options.disc.unwrap_or_else(|| {
         for byte in layout_id.iter() {
@@ -2015,6 +2291,7 @@ fn declared_seeds(
     field_names: &[syn::Ident],
     bump_field: Option<&syn::Ident>,
 ) -> Result<Option<DeclaredSeeds>> {
+    let header_len = options.header_len();
     let Some(seeds) = &options.seeds else {
         return Ok(None);
     };
@@ -2058,7 +2335,7 @@ fn declared_seeds(
     let mut fingerprint = String::from("|seeds");
     let mut stored_names: Vec<&syn::Ident> = Vec::new();
     let mut stored_types: Vec<Type> = Vec::new();
-    for seed in seeds {
+    for (i, seed) in seeds.iter().enumerate() {
         match seed {
             SeedDecl::Stored {
                 name: seed_name,
@@ -2091,6 +2368,19 @@ fn declared_seeds(
                 // Where this seed sits in the block: after the ones before it.
                 let before = stored_types.clone();
                 fingerprint.push_str(&format!(":stored={seed_name}:{}", canonical_wire_stem(ty)));
+                if let Some(value) = &options.seed_pair {
+                    if value == seed_name || value == "bump" || field_names.contains(value) {
+                        return Err(syn::Error::new(
+                            value.span(),
+                            "seed_pair needs a distinct name outside the mutable fields and seeds",
+                        ));
+                    }
+                    if i + 1 == seeds.len() {
+                        fingerprint.push_str(&format!("|before-seeds:pair16x32={value}:u64"));
+                        parts.push(quote!(::hopper::__runtime::layout::SeedPart::Paired));
+                        continue;
+                    }
+                }
                 parts.push(quote! {
                     ::hopper::__runtime::layout::SeedPart::Stored {
                         offset: #name::SEEDS_OFFSET
@@ -2110,7 +2400,7 @@ fn declared_seeds(
             }
         }
     }
-    if stored_names.is_empty() {
+    if stored_names.is_empty() && options.seed_pair.is_none() {
         return Err(syn::Error::new(
             name.span(),
             "`seeds = [..]` stores no seed, so every account of this layout would have the \
@@ -2191,9 +2481,9 @@ fn declared_seeds(
         unsafe impl ::hopper::__runtime::__sealed::HopperZeroCopySealed for #seeds_name {}
 
         // SAFETY: the block type has alignment 1 and no padding (asserted
-        // above) and ends in `bump: u8`; it starts where the layout's
-        // fields end, which is where the typed projection stops, and `LEN`
-        // is that offset plus its size; every stored part is one of its
+        // above) and ends in `bump: u8`. It follows the layout's
+        // fields end, which is where the typed projection stops. The fixed
+        // block ends at or before LEN. Every Stored part is one of its
         // fields before the bump, at the offset the fields before it add
         // up to.
         unsafe impl ::hopper::__runtime::layout::StoredSeeds for #name {
@@ -2203,18 +2493,22 @@ fn declared_seeds(
             const CANONICAL_BUMP: bool = #canonical_bump;
         }
     };
+    let pair_bytes = options
+        .seed_pair
+        .as_ref()
+        .map(|_| quote!(+ ::hopper::__runtime::layout::SeedPair::SHORT));
     let inherent = quote! {
         /// How many seeds this layout's address derives from, without the
         /// bump.
         #vis const SEED_COUNT: usize = #count;
-        /// Account-absolute offset of the stored seeds, which follow the
-        /// fields.
+        /// Offset of the fixed seeds. For paired layouts this is the
+        /// short form. The wide form moves the block ten bytes later.
         #vis const SEEDS_OFFSET: usize =
-            ::hopper::hopper_core::account::HEADER_LEN + Self::BODY_SIZE;
+            #header_len + Self::BODY_SIZE #pair_bytes;
         /// Bytes the stored seeds and the bump take.
         #vis const SEEDS_LEN: usize = ::core::mem::size_of::<#seeds_name>();
         /// Account-absolute offset of the stored bump, the last byte of the
-        /// seed block and of the layout. `init` writes the bump it signed
+        /// fixed seed block. `init` writes the bump it signed
         /// the creation with there. It is never zero: a block that reads
         /// zero there was cut off or wiped, and its seeds are refused.
         #vis const CANONICAL_BUMP_ABS_OFFSET: u32 =
@@ -2378,16 +2672,18 @@ fn state_field_param_init(field: &Field) -> Result<(TokenStream, TokenStream, To
         .as_ref()
         .ok_or_else(|| syn::Error::new_spanned(field, "hopper_state requires named fields"))?;
     let field_ty = &field.ty;
-    let (param_ty, init_expr) = if let Some(native_ty) = native_wire_param_type(field_ty) {
-        (native_ty, quote! { <#field_ty>::new(#field_name) })
-    } else {
-        (quote! { #field_ty }, quote! { #field_name })
+    let Some(native_ty) = native_wire_param_type(field_ty) else {
+        return Ok((
+            quote! { #field_name: #field_ty },
+            quote! { #field_name },
+            quote! { self.#field_name = #field_name; },
+        ));
     };
-
+    let init = quote! { <#field_ty>::new(#field_name) };
     Ok((
-        quote! { #field_name: #param_ty },
-        quote! { #field_name: #init_expr },
-        quote! { self.#field_name = #init_expr; },
+        quote! { #field_name: #native_ty },
+        quote! { #field_name: #init },
+        quote! { self.#field_name = #init; },
     ))
 }
 
@@ -2820,6 +3116,29 @@ fn parse_state_options(attr: TokenStream) -> Result<StateOptions> {
             options.raw_tail = value.value;
             return Ok(());
         }
+        if meta.path.is_ident("seed_pair") {
+            if options.seed_pair.is_some() {
+                return Err(meta.error("duplicate seed_pair"));
+            }
+            options.seed_pair = Some(meta.value()?.parse()?);
+            return Ok(());
+        }
+        if meta.path.is_ident("tag9") {
+            options.tag9 = true;
+            return Ok(());
+        }
+        if meta.path.is_ident("fixed_header") {
+            options.fixed_header = true;
+            return Ok(());
+        }
+        if meta.path.is_ident("header11") {
+            options.epoch8 = true;
+            return Ok(());
+        }
+        if meta.path.is_ident("header12") {
+            options.epoch16 = true;
+            return Ok(());
+        }
         if meta.path.is_ident("compact") {
             // Accept both the bare flag `compact` and `compact = true`.
             options.compact = match meta.value() {
@@ -2880,7 +3199,7 @@ fn parse_state_options(attr: TokenStream) -> Result<StateOptions> {
             options.dynamic_tail_schema = Some(value.value());
             return Ok(());
         }
-        Err(meta.error("unsupported hopper_state option; expected `disc = N`, `discriminator = N`, `version = N`, `schema_epoch = N`, `compact`, `dynamic`, `accessors`, `seeds = [..]`, `any_bump`, `dynamic_tail = T`, `raw_tail = true`, or `dynamic_tail_schema = \"...\"`"))
+        Err(meta.error("unsupported hopper_state option; expected `disc = N`, `discriminator = N`, `version = N`, `schema_epoch = N`, `tag9`, `fixed_header`, `header11`, `header12`, `compact`, `dynamic`, `accessors`, `seeds = [..]`, `any_bump`, `dynamic_tail = T`, `raw_tail = true`, or `dynamic_tail_schema = \"...\"`"))
     });
 
     parser.parse2(attr)?;
@@ -3724,6 +4043,23 @@ mod declared_seeds_tests {
         }
     }
 
+    #[test]
+    fn pair_needs_a_distinct_value_and_exclusive_use_of_the_suffix() {
+        for attr in [
+            quote!(tag9, seed_pair = price),
+            quote!(seeds = [SEED, id: u64], seed_pair = price),
+            quote!(tag9, seeds = [SEED, id: u32], seed_pair = price),
+            quote!(tag9, seeds = [id: u64, SEED], seed_pair = price),
+            quote!(tag9, seeds = [SEED, id: u64], seed_pair = price, raw_tail = true),
+            quote!(tag9, seeds = [SEED, id: u64], seed_pair = count),
+            quote!(tag9, seeds = [SEED, id: u64], seed_pair = id),
+            quote!(tag9, seeds = [SEED, id: u64], seed_pair = bump),
+        ] {
+            let err = refused(attr.clone(), counter());
+            assert!(err.contains("seed_pair"), "{attr}: {err}");
+        }
+    }
+
     /// The stored seeds and the bump are a block of their own, after the
     /// layout's fields. The layout struct does not contain them, so a
     /// mutable borrow of it cannot reach them.
@@ -3940,6 +4276,17 @@ mod declared_seeds_tests {
     }
 
     #[test]
+    fn only_init_writes_a_seeded_tag() {
+        let s = expanded(
+            quote! { tag9, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(!s.contains("fn write_init_header"));
+        assert!(s.contains("pub fn __hopper_write_seeded_header"));
+        assert!(s.contains("const TAG9 : bool = true"));
+    }
+
+    #[test]
     fn a_layout_without_seeds_keeps_the_fingerprint_it_had() {
         // The framework counter's layout id, as its deployed accounts carry
         // it. Declaring no seeds must leave it where it was.
@@ -4042,6 +4389,62 @@ mod declared_seeds_tests {
     }
 
     #[test]
+    fn packed_tags_cannot_truncate_or_claim_the_stored_seed_tag() {
+        for options in [
+            quote! { tag9 },
+            quote! { tag9, discriminator = 0 },
+            quote! { tag9, discriminator = 8 },
+            quote! { tag9, discriminator=1,version=8 },
+            quote! { tag9, discriminator=5, version=3 },
+            quote! { tag9, discriminator=1, seeds=[SEED, authority: Address] },
+            quote! { tag9, version=2, seeds=[SEED, authority: Address] },
+            quote! { tag9, schema_epoch=2, seeds=[SEED, authority: Address] },
+            quote! { tag9, fixed_header, seeds=[SEED, authority: Address] },
+            quote! { tag9, header11, seeds=[SEED, authority: Address] },
+            quote! { tag9, discriminator=1, fixed_header },
+            quote! { tag9, discriminator=1, header11 },
+            quote! { tag9, discriminator=1, compact },
+            quote! { tag9, discriminator=1, schema_epoch=2 },
+            quote! { tag9, discriminator=1, raw_tail=true },
+        ] {
+            let error = refused(options, counter());
+            assert!(error.contains("tag9"), "{error}");
+        }
+    }
+
+    #[test]
+    fn short_headers_require_fixed_layouts_at_the_initial_epoch() {
+        for options in [
+            quote! { header12, compact },
+            quote! { header12, schema_epoch = 2 },
+            quote! { header12, raw_tail = true },
+        ] {
+            let error = refused(options, counter());
+            assert!(error.contains("header12 requires"), "{error}");
+        }
+        for options in [
+            quote! { header11, compact },
+            quote! { header11, schema_epoch = 2 },
+            quote! { header11, raw_tail = true },
+        ] {
+            let error = refused(options, counter());
+            assert!(error.contains("header11 requires"), "{error}");
+        }
+        for options in [
+            quote! { fixed_header, compact },
+            quote! { fixed_header, schema_epoch = 2 },
+            quote! { fixed_header, raw_tail = true },
+            quote! { fixed_header, header11 },
+            quote! { fixed_header, version = 255, header12 },
+        ] {
+            let error = refused(options, counter());
+            assert!(error.contains("fixed_header"), "{error}");
+        }
+        let error = refused(quote! { header11, header12 }, counter());
+        assert!(error.contains("choose only one"), "{error}");
+    }
+
+    #[test]
     fn declared_seeds_keep_the_bump_need_a_header_and_store_something() {
         // The bump is in the block, where a handler cannot overwrite it.
         let own_bump = refused(
@@ -4065,7 +4468,10 @@ mod declared_seeds_tests {
             quote! { compact, disc = 1, seeds = [SEED, authority: Address] },
             counter(),
         );
-        assert!(compact.contains("needs the 16-byte header"), "{compact}");
+        assert!(
+            compact.contains("needs a fingerprinted header"),
+            "{compact}"
+        );
 
         let constant_only = refused(quote! { version = 1, seeds = [SEED] }, counter());
         assert!(constant_only.contains("stores no seed"), "{constant_only}");

@@ -1,0 +1,156 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "host": {
+    "rustc": "1.99.1 (58cf8f9c3)",
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "clippy": "cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings",
+    "rustfmtPackages": 123,
+    "driverTests": 6,
+    "guideTables": "python scripts/bench-framework-comparison.py --check-docs",
+    "workspace": {
+      "passed": 3603,
+      "failed": 0,
+      "ignored": 145
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "clippyExit": 0,
+    "workspaceCases": [
+      "compile_fail_cases",
+      "tiny_profile_emits_the_count_exact_entrypoint",
+      "account_pair_matches_walk_and_table",
+      "account_pair_rejects_duplicate_first_slot",
+      "account_pair_rejects_forward_reference"
+    ]
+  },
+  "programs": {
+    "gridSha256": "a0ce50502c669c38a1bb38915867b7eb3106290b1da3795e6e4e95bbe6e1c65a",
+    "extensionSha256": "82b10f3557b7ccf80cc3515f631e18f5b39cf5ede694caea1b226408caf94c9d",
+    "scopedRun": "2026-12-15 16:47 UTC",
+    "strictRebuild": "2026-12-15 17:08 UTC",
+    "fullGrid": 28,
+    "additionalBuilds": 19,
+    "additionalBuildsReusedFrom": "../binary-size-2026-12-15/extensions.json",
+    "localVariants": 10,
+    "compiledChecks": {
+      "passed": 25,
+      "failed": 0,
+      "ignored": 0
+    },
+    "differentialSuites": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "replays": {
+      "table": 60,
+      "walk": 60,
+      "vault": 32,
+      "storedAuthority": 32
+    },
+    "gateInvocationsPerRun": 37,
+    "gateTests": {
+      "passed": 3,
+      "failed": 0,
+      "filtered": 1
+    },
+    "beforeBorrowFix": "2026-12-15 16:52 UTC"
+  },
+  "miri": {
+    "script": "scripts/miri-core.sh",
+    "toolchain": "miri 0.1.0 (995a63205e 2026-12-14)",
+    "supplementalFilters": [
+      "error::tag_encoding_tests",
+      "single_rent_read_matches_every_threshold_boundary",
+      "only_adjacent_limits_share_count_errors",
+      "prefunding_preserves_every_lamport_above_the_target",
+      "sbf_balance_pair_checks_both_roles_in_order_under_nested_policies"
+    ],
+    "core": {
+      "passed": 71,
+      "failed": 0,
+      "ignored": 0
+    },
+    "supplemental": {
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0
+    },
+    "native": {
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0,
+      "filters": [
+        "account_pair_",
+        "project::tests"
+      ],
+      "pairFrames": 810
+    },
+    "nativeFlags": "-Zmiri-tree-borrows -Zmiri-strict-provenance"
+  },
+  "kani": {
+    "version": "0.67.0",
+    "runtime": 15,
+    "spl": 74,
+    "native": {
+      "scope": "targeted",
+      "verified": 18,
+      "harnesses": [
+        "raw_input::kani_proofs::trap_slot_zero_marker_0xfe_max_forward_reference",
+        "raw_input::kani_proofs::trap_slot_zero_marker_0x01_forward_reference",
+        "raw_input::kani_proofs::trap_slot_zero_marker_0x00_self_reference",
+        "raw_input::kani_proofs::trap_fires_on_any_duplicate_marker_at_slot_zero",
+        "raw_input::kani_proofs::trap_fires_in_scan_frame_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_in_scan_frame_dl0",
+        "raw_input::kani_proofs::trap_fires_in_fast_walk_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_in_fast_walk_dl0",
+        "raw_input::kani_proofs::trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_on_malformed_marker_in_materialize_range_dl0",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_slot_zero",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_dl_nonzero",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_dl0",
+        "raw_input::kani_proofs::account_pair_rejects_bad_second_marker",
+        "raw_input::kani_proofs::account_pair_keeps_canonical_pointers",
+        "raw_input::kani_proofs::stride_lemma_matches_checked_align_offset_formula",
+        "raw_input::kani_proofs::differential_two_accounts_symbolic_markers::first_0::duplicate::ix_1",
+        "raw_input::kani_proofs::differential_two_accounts_symbolic_markers::first_8::canonical_1::ix_8"
+      ]
+    }
+  },
+  "fuzz": {
+    "cargoFuzz": "0.13.2",
+    "rust": "nightly-2026-08-01 (ad3d0bc14)",
+    "args": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": 1482981,
+      "fuzz_decode_header": 28486792,
+      "fuzz_decode_segments": 17479534,
+      "fuzz_instruction_frame": 17402445,
+      "fuzz_pod_overlay": 29238737
+    }
+  },
+  "cycleFilesSha256NormalizedLf": {
+    "audit/framework-baseline-2026-12-11/measure.py": "715afb5feeb8ebc0309c2aba3fb57b18926f49fcb2ceb3123c9bd03b71212c80",
+    "bench/framework-comparison/programs/counter/hopper/src/lib.rs": "9158066e95d999d95daf3d604d7b89440ad63940b53de6bde95041d57b586111",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "0d0bb5a792503416aa60989ea7e9b2b73a07edc51325eb5f187b8eee9edf6fab",
+    "crates/hopper-macros-proc/src/program.rs": "0739882f6280adc57162c30629a481b733d2a932e41617b23b4115afa196f8e0",
+    "crates/hopper-native/src/account_view.rs": "1846b1c49fa0d5388ebdbdee5dea9e79daf7228c010251fe49b0883deabab78a",
+    "crates/hopper-native/src/raw_input.rs": "719dbce9025367dbf2dfb35f811d701e9228d779460d45479db510b595195114",
+    "crates/hopper-runtime/src/lib.rs": "2e260914f1efd660083cf6fbb85d299aa4834e521c2245993dde148c55689e81",
+    "scripts/bench-framework-comparison.py": "40501848904f4018a61a44c8a57073ef8ae188a12b3359db50f236ef0806b83a",
+    "scripts/miri-core.ps1": "47244a4977a3296fa629a3b891a902c34536ff54c8067248016c82ff209999b4",
+    "scripts/miri-core.sh": "0216454a0b4b3f78a755caf8e3ffd1dc28c73a3bbc96fe3f3625a058f6efbbd4"
+  },
+  "safetyMap": {
+    "sites": 1095,
+    "sha256NormalizedLf": "27c6b728616ffe130228b165bde2cb676f0062cab5f47ab26008d4b9ac80c76e",
+    "safetyContractFiles": 402
+  }
+}

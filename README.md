@@ -11,25 +11,58 @@ hands it the state in place.
 cargo add hopper-lang@0.6.0 --rename hopper --features proc-macros
 ```
 
-| PDA counter, sBPF v3 | Program size | Create | Update |
-|---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 2,928 B | 1,336 CU | 167 CU |
-| Hopper, seeds on the account, any bump | 3,160 B | 1,458 CU | 167 CU |
-| Hopper, seeds on the account, canonical bump | 3,560 B | 3,041 CU | 167 CU |
-| Hopper, address hashed | 3,360 B | 1,448 CU | 328 CU |
-| Hopper raw | 4,680 B | 1,469 CU | 336 CU |
-| Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
-| Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
-| Quasar, published | 12,040 B | 3,471 CU | 338 CU |
-| Anchor v2 rc.4, published | 9,408 B | 3,557 CU | 640 CU |
-| Pinocchio 0.12.0 by hand, published | 6,504 B | 1,489 CU | 1,719 CU |
+| PDA counter, sBPF v3 | Program bytes | Create CU | Update CU | Account bytes | Rent (lamports) |
+|---|---:|---:|---:|---:|---:|
+| Hopper (substrate) | 4,680 | 1,469 | 336 | 10 | 355,350 |
+| Hopper (macro) | 3,200 | 1,447 | 325 | 18 | 375,950 |
+| Hopper (macro, account walk) | 3,904 | 1,472 | 333 | 18 | 375,950 |
+| Hopper (macro, stored seeds) | 3,424 | 3,040 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump) | 3,008 | 1,457 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump, quoted rent) | 2,776 | 1,335 | 165 | 50 | 458,350 |
+| Pinocchio (pina reference, rebuilt here) | 5,336 | 1,489 | 1,719 | 10 | 355,350 |
 
-The second row is [the counter on this page](#the-whole-program): 3,160 bytes,
-and 167 compute units to update, against 1,719 for the same counter written by
-hand with Pinocchio. Hopper rows were measured in this repository on December
-13, 2026. Published rows are pina's own measurements of each framework at the
-versions named. [Every row explained](#the-counter-row-by-row) ·
-[Four programs and 17 instructions against every framework](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/scorecard.md)
+Both macro counters use a nine-byte header with all eight fingerprint bytes.
+The 18-byte counter costs 325 CU to update and needs 375,950 lamports.
+Storing the authority brings updates to 165 CU at 50 bytes and 458,350
+lamports. The [0.6.0 example below](#the-whole-program) keeps the original
+16-byte header. [Storage comparison](audit/seeded-tag-2026-12-15/README.md)
+
+The default Hopper counter and Pinocchio r2 both compile to **3,200 bytes**.
+An update takes 325 CU in Hopper and 1,703 CU in Pinocchio r2.
+A [deployment copy](audit/account-tail-2026-12-15/packed.md) of that same
+counter uses **2,752 bytes and 322 CU** with
+`hopper pack --compact-headers --fold-returns --short-loads --share-tails` from this checkout.
+Pinocchio r2 packs to 2,760 bytes. Both keep their original account sizes.
+
+The SOL vault now uses **5,960 bytes** and closes in **107 CU**.
+It is 32 bytes smaller than Pinocchio r2. With the [write checker
+relocations](audit/gate-calls-2026-12-15/README.md), the vault deploys
+in **5,400 bytes** against 5,520 for packed r2 and closes in 105 CU.
+[Vault measurements and safety checks](audit/vault-dispatch-2026-12-15/README.md)
+
+The [treasury example](audit/member-storage-2026-12-15/README.md) uses
+`PermissionByte` to store a role and its enabled flag in one byte.
+Member accounts now use 91 bytes and 563,925 rent-exempt lamports.
+Existing two-byte fields require an explicit migration.
+
+The [proposal account](audit/account-tail-2026-12-15/README.md) now uses
+**146 bytes and 705,550 lamports** when its number fits in 16 bits and its
+amount in 32 bits. Larger values use 156 bytes. Both forms preserve the full
+PDA seed and eight-byte fingerprint. The bump stays in the last byte, so
+[zero-filled regrowth](audit/seed-boundary-2026-12-16/README.md) fails validation.
+The standard Pinocchio r2 proposal
+uses 148 bytes. Giving r2 the same packing brings it to 138 bytes.
+[How to use `seed_pair`](docs/WRITING_HOPPER_PROGRAMS.md#pair-a-number-with-an-immutable-value)
+
+The [0.6.0 counter](audit/counter-size-2026-12-15/history.md) that used
+167 CU in a 3,160-byte ELF stores the authority and accepts any valid
+nonzero bump. The same variant in this checkout uses **165 CU in 3,008
+bytes**. Its account shrank from 57 to 50 bytes. Existing accounts keep
+their original layout until migrated.
+
+The December 15–16 runs used Agave 4.5.0, Mollusk 0.18.1, `cargo-build-sbf` 4.6.0
+and platform-tools v1.57. [Counter details](#the-counter-row-by-row) ·
+[All peer measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/account-tail-2026-12-15/scorecard.md)
 
 [Build your first program](docs/FIRST_FIVE_MINUTES.md) ·
 [Coming from Anchor](docs/PROGRAM_MIGRATION.md) ·
@@ -39,9 +72,11 @@ versions named. [Every row explained](#the-counter-row-by-row) ·
 
 ## The whole program
 
-This is a whole program, and it is the second row of the table above
-([source](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs)).
-It builds against Hopper 0.6.0.
+This is the 0.6.0 version of the stored-seeds, any-bump counter
+([0.6.0 source](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/v0.6.0/bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs)).
+It builds against Hopper 0.6.0. For a new account using this checkout,
+add `fixed_header,` before `seeds` on the struct to reproduce the measured row.
+Deployed accounts keep their original layout.
 
 ```rust
 #![cfg_attr(target_os = "solana", no_std)]
@@ -120,47 +155,20 @@ one, so each authority has one counter.
 
 ## The counter, row by row
 
-The Hopper rows in the table at the top are the December 13 build.
-[December 7 canonical counter and Go devnet evidence](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/canonical-counter-go-2026-12-07/README.md)
+The raw counter uses ten bytes. The measured macro counter uses a 9-byte header,
+a bump and a count. Its update verifies the address with one hash.
+[Storing the authority](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
+lets the program compare the signed key with the one recorded at creation.
+Both macro layouts check owner, header, fingerprint, signer, borrow
+and write permissions.
 
-The Hopper framework rows are one counter. Every Hopper row takes its
-accounts from the table the loader writes, which is the default build. The
-published rows are pina's own measurements of each framework at the
-versions named, built as sBPF v3 with its toolchain.
+The canonical variant verifies the canonical bump during creation. The
+any-bump variants accept a supplied valid nonzero bump. Quoting the rent balance
+adds eight instruction bytes and avoids reading Rent. The program refuses
+a zero quote and the runtime rejects a new account below rent exemption.
+Account walk uses consecutive records in place of the loader's pointer table.
 
-The update is the instruction a counter runs for the rest of its life, and
-it is the column [seeds stored on the account](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 167 compute units, where the next lowest row is 328. Every check
-is still made. The owner, the 16-byte header with its layout fingerprint,
-the borrow and the write gate are tested on that path, and the address is
-proven by comparing the signer with the authority the account has stored
-since creation, where the other rows hash. That account is 57 bytes where
-Hopper's hashed one is 25.
-
-Creation is where the rows promise different things. Quasar and Anchor find
-the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,041 compute units here, against
-3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
-the five bumps above it are each hashed and tested against the curve. An
-authority whose canonical bump is 255, which is half of them, skips all of
-that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03/framework-fixtures) one created this counter for 1,508.
-
-Pina and the hand-written Pinocchio program take whichever bump they are
-given, and create for 1,496 and 1,489. The three Hopper rows that
-do the same, with the same instruction data, create for less: 1,469 raw,
-1,448 with the framework and a hashed address, and 1,458 with the seeds
-stored. The framework rows also write the 16-byte header and pass the
-write gate, and the last one writes the 32-byte seed the update then never
-hashes. All three use the System instruction that lamports sent to the
-address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,336
-and the program is 2,928 bytes. That row takes eight more bytes of
-instruction data than the others, so read its create next to the row below
-it.
-
-The default counter updates in **328 CU**, 2 CU below Quasar master, with a 25-byte account. That is 393,975 lamports of rent at the 2,575 a byte the clusters charged on December 14, 2026, and 1,064,880 in the test VM. Storing the bump and authority brings updates to **167 CU** with 57 bytes (476,375 lamports on the clusters, 1,287,600 in the VM). The default counter ELF is 3,360 bytes. Pina 0.26.0 builds to 4,256 bytes by default and 3,896 with SIMD-0312, and Pinocchio with its r2 entrypoint to 3,200. [All instruction and rent measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/framework-baseline-2026-12-11/README.md) · [Counter layouts and earlier devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/pda-search-2026-12-09/README.md)
-
-The December 13 build fits the ten-instruction multisig treasury in **18,392 bytes**, the smallest measured build of that program and 1,616 bytes below Pinocchio with its r2 entrypoint. Initialization takes **1,390 CU**, 15 below that build. Hopper leads eight of ten treasury instructions against every measured release and development branch, ties guardian pause at 64 CU with Quasar master and ties deposit at 1,217 CU with Quasar's release branch. The four-instruction SOL vault builds to **6,352 bytes** and uses the fewest CU on all four instructions. [Every row and peer](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/scorecard.md) · [What changed on December 13](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/call-records-2026-12-13/README.md) · [and earlier that day](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/scoped-holds-2026-12-13/README.md) · [Programs, compiler settings and verification](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/treasury-cu-2026-12-09/README.md)
+[Measured creation, update and rent](BENCHMARKS.md) · [Verification and build settings](audit/member-storage-2026-12-15/README.md)
 
 **Hopper 0.6.0 is the current release.** Upgrade the framework, runtime, and
 native crates together: every framework crate is 0.6.0, `grillo-manifest`,
@@ -555,6 +563,13 @@ pub fn settle(
 ```
 
 `source`, `recipient`, and `fees` are mutable references into account data. Hopper works out which page account holds each record and checks that page's address, owner, and layout. The generated TypeScript builder takes the three IDs and adds exactly those pages to the transaction. The placement is part of the layout and is chosen before deployment: `lanes = 4` here, or a table that `hopper-topology` compiles from a sample of your own transactions so that independent users stop sharing a write lock. The handler is the same under every placement. [Ledger program](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-record-ledger/README.md) · [Inventory program with devnet costs](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/examples/hopper-indexed-inventory/README.md)
+
+In the working tree, add `fixed_header` to the indexed `Book` declaration
+to store 16 balances in **138 bytes**. Each page requires 15,450 fewer
+lamports at the benchmark rent rate. The same issuer and record IDs lead
+to the same page PDAs. The wire fingerprint and field offsets change, so
+migrate existing pages and regenerate the client before switching.
+[Page measurements and compatibility tests](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/account-domain-2026-12-15/README.md)
 
 **An interface that follows the handler.** An interface file normally lists the accounts an instruction takes. Hopper's manifest also describes what the handler's source does with them: the token and system calls it makes and the accounts each one uses, the condition under which an optional account is needed, and a change the caller was promised (`#[outcome]`). In the escrow, the maker's refund account matters only when the vault holds more than the quote:
 

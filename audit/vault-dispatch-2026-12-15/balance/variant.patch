@@ -1,0 +1,59 @@
+--- a/crates/hopper-runtime/src/lamports.rs
++++ b/crates/hopper-runtime/src/lamports.rs
+@@ -70,6 +70,22 @@
+     to: &AccountView<'_>,
+     amount: u64,
+ ) -> ProgramResult {
++    transfer(from, to, Some(amount))
++}
++
++/// Move the full balance after checking both accounts' lamport permissions.
++/// A transfer to the same record still checks permissions and writability.
++#[inline]
++pub fn transfer_all_lamports(from: &AccountView<'_>, to: &AccountView<'_>) -> ProgramResult {
++    transfer(from, to, None)
++}
++
++#[inline(always)]
++fn transfer(
++    from: &AccountView<'_>,
++    to: &AccountView<'_>,
++    amount: Option<u64>,
++) -> ProgramResult {
+     // Pre-validate both sides against the lamport gate before
+     // any balance mutation. Relying on the per-account `try_set_lamports`
+     // funnel alone would debit `from` and then have `to` refused at the
+@@ -83,7 +99,9 @@
+     // Insufficient funds is asked first, and of a self-transfer too. Check
+     // order matches the substrate helper: insufficient funds before credit
+     // overflow.
+-    let Some(debited) = from.lamports().checked_sub_lean(amount) else {
++    let balance = from.lamports();
++    let amount = amount.unwrap_or(balance);
++    let Some(debited) = balance.checked_sub_lean(amount) else {
+         return Err(ProgramError::InsufficientFunds);
+     };
+     // Self-transfer (the same underlying account): net zero. Handled
+--- a/crates/hopper-core/src/account/lifecycle.rs
++++ b/crates/hopper-core/src/account/lifecycle.rs
+@@ -31,11 +31,6 @@
+     }
+ }
+ 
+-#[inline]
+-fn move_all_lamports(account: &AccountView<'_>, destination: &AccountView<'_>) -> ProgramResult {
+-    hopper_runtime::transfer_lamports(account, destination, account.lamports())
+-}
+-
+ /// Safely close a program-owned account by draining all lamports to `destination`.
+ ///
+ /// This is the advanced no-sentinel primitive: it zeroes account data but does
+@@ -93,7 +88,7 @@
+     }
+ 
+     let mut data = account.try_borrow_mut()?;
+-    move_all_lamports(account, destination)?;
++    hopper_runtime::lamports::transfer_all_lamports(account, destination)?;
+ 
+     // Zero account data even when the source has no lamports; closing is a data
+     // lifecycle transition, not only a balance transfer.

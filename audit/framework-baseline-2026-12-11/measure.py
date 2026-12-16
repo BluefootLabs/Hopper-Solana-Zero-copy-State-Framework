@@ -24,7 +24,7 @@ def selector(name):
     return hashlib.sha256(name.encode()).hexdigest()[:16]
 
 
-def arguments(case, peer):
+def arguments(case, peer, hopper_header_bytes=16):
     anchor = peer.startswith("anchor_")
     def tag(name, index):
         return selector("global:" + name) if anchor else f"{index:02x}"
@@ -40,7 +40,9 @@ def arguments(case, peer):
             size = 17 if peer == "anchor_v1" else 24
             discriminator, bump, count = selector("account:CounterState"), 16, 8
         if peer == "hopper":
-            size, bump, count = 25, 16, 17
+            if hopper_header_bytes == 9:
+                discriminator = "49"
+            size, bump, count = hopper_header_bytes + 9, hopper_header_bytes, hopper_header_bytes + 1
         args += ["--initialize-data", tag("initialize", 0), "--increment-data", tag("increment", 1),
                  "--account-size", str(size), "--account-discriminator", discriminator,
                  "--bump-offset", str(bump), "--count-offset", str(count)]
@@ -86,13 +88,14 @@ def main():
     parser.add_argument("grid", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--baseline", type=Path, help="reject increases in CU, ELF size or account cost")
+    parser.add_argument("--hopper-header-bytes", type=int, choices=(9, 10, 11, 12, 16), default=16)
     opts = parser.parse_args()
     rows = []
     for case in IDS:
         for peer in ("hopper", "pinocchio", "pina", "pina-alt", "quasar", "anchor_v1", "anchor_v2"):
             directory = opts.grid / case / peer
             [elf] = directory.glob("*.so")
-            args = arguments(case, peer)
+            args = arguments(case, peer, opts.hopper_header_bytes)
             run = subprocess.run([opts.verifier, "--so", elf, *args], text=True, capture_output=True)
             if run.returncode:
                 raise RuntimeError(f"{case}/{peer}: {run.stderr}")

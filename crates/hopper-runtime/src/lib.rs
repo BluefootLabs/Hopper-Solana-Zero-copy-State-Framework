@@ -1101,7 +1101,7 @@ macro_rules! __hopper_split_entrypoint {
 /// equals its bound, the usual case, pays one compare for both limits.
 #[macro_export]
 macro_rules! hopper_exact_entrypoint {
-    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal $(, $from_frame:expr)? )? ) ),* $(,)? ) => {
+    ( $( ( $disc:literal $( if $guard:expr )?, $floor:expr, $bound:expr, $helper:path $(, $width:expr, $line:literal $(, $from_frame:expr)? )? $(; $owner_words:expr)? ) ),* $(,)? ) => {
         $(
             // The walk materializes at most `MAX_TX_ACCOUNTS` views, so a
             // floor past that could never be met.
@@ -1178,9 +1178,10 @@ macro_rules! hopper_exact_entrypoint {
             // An arm whose guard is a false constant is not in the dispatch,
             // so its bound does not count: a program whose live instructions
             // take one account keeps the one-account path below.
-            const WIDEST: usize = $crate::max_account_bound(&[
+            const BOUNDS: &[usize] = &[
                 $( $crate::__hopper_live_bound!($bound $(, $guard)?) ),*
-            ]);
+            ];
+            const WIDEST: usize = $crate::max_account_bound(BOUNDS);
             const UNINIT: core::mem::MaybeUninit<
                 $crate::__hopper_native::AccountView<'static>,
             > = core::mem::MaybeUninit::uninit();
@@ -1208,7 +1209,8 @@ macro_rules! hopper_exact_entrypoint {
                         if DEFER_EMPTY && ix_len == 0 {
                             return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
                         }
-                        return $crate::entry_count_refusal(total > BOUND);
+                        const SPLIT: usize = $crate::refusal_split(BOUND, BOUNDS);
+                        return $crate::entry_count_refusal(total > SPLIT);
                     }
                     $(
                         if let ::core::option::Option::Some(payload) = $width {
@@ -1271,6 +1273,21 @@ macro_rules! hopper_exact_entrypoint {
                     if DEFER_EMPTY && ix_len == 0 {
                         return $crate::__hopper_entry_unknown!(INLINE_REFUSAL);
                     }
+                    $(
+                        if $owner_words && $floor == 2 && BOUND == 2 {
+                            // Keep both views local while the owner words feed the PDA hash.
+                            // SAFETY: this arm checked an exact count of two. The feature
+                            // selects the loader format, and the runtime view transparently
+                            // wraps the native view. Both live until the helper returns.
+                            unsafe {
+                                let pair = $crate::__hopper_native::raw_input::account_pair::<{
+                                    $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED
+                                }>(input, instruction_data);
+                                let accounts = core::slice::from_raw_parts(pair.as_ptr().cast(), 2);
+                                return $helper(program_id, accounts, instruction_data);
+                            }
+                        }
+                    )?
                     let mut views;
                     let accounts: &[$crate::AccountView<'_>] = if
                         $crate::__hopper_native::raw_input::SIMD_0449_TABLE_ENABLED && WIDEST > 1
@@ -1373,6 +1390,49 @@ macro_rules! __hopper_entry_unknown {
     };
 }
 
+/// Pick a common error branch for adjacent account limits. This split
+/// applies only after the count failed the original range check. Equality
+/// with the upper bound is then impossible, so an odd bound can share the
+/// previous even arm's comparison without changing either error.
+#[doc(hidden)]
+pub const fn refusal_split(bound: usize, bounds: &[usize]) -> usize {
+    // A zero limit cannot be short. It has no two-way branch to share.
+    if bound > 1 && bound & 1 != 0 {
+        let mut i = 0;
+        while i < bounds.len() {
+            if bounds[i] == bound - 1 {
+                return bound - 1;
+            }
+            i += 1;
+        }
+    }
+    bound
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn rejected_count_keeps_the_direction_of_the_error() {
+    let total: usize = kani::any();
+    let floor: usize = kani::any();
+    let bound: usize = kani::any();
+    let neighbor: usize = kani::any();
+    kani::assume(floor <= bound && (total < floor || total > bound));
+    let split = refusal_split(bound, &[bound, neighbor]);
+    assert_eq!(total > split, total > bound);
+}
+
+#[cfg(test)]
+#[test]
+fn only_adjacent_limits_share_count_errors() {
+    let bounds = &[1, 2, 3, 6, 7, 9];
+    assert_eq!(
+        bounds.map(|limit| refusal_split(limit, bounds)),
+        [1, 2, 2, 6, 6, 9]
+    );
+    assert_eq!(refusal_split(0, &[]), 0);
+    assert_eq!(refusal_split(1, &[0, 1]), 1);
+}
+
 /// The entrypoint's return code for an account count outside the matched
 /// instruction's range. Inlining lets a fixed account bound fold the
 /// two constant error codes into its existing refusal path.
@@ -1427,7 +1487,17 @@ pub unsafe fn assume_entry_checked(accounts: &[AccountView<'_>], floor: usize, d
 #[cold]
 #[inline(never)]
 pub fn entry_refusal(error: crate::ProgramError) -> u64 {
-    error.into()
+    use crate::error::CUSTOM_ZERO;
+    // Share the final subtraction. Negating in u32 puts nonzero custom
+    // codes below 2^32 and leaves Custom(0) at 2^32. Builtins wrap in u64.
+    let distance = match error {
+        crate::ProgramError::Custom(code) => {
+            crate::utils::hint::cold_path();
+            u64::from(code.wrapping_neg())
+        }
+        builtin => CUSTOM_ZERO.wrapping_sub(u64::from(builtin)),
+    };
+    CUSTOM_ZERO.wrapping_sub(distance)
 }
 
 /// The cold error conversion for a single-instruction, one-account dispatch.

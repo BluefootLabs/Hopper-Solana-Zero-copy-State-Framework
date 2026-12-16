@@ -48,7 +48,7 @@ The example defaults to four lanes. For one lane, pass `--features linear` to **
 
 Include `feePayers` in the workload when the fee strategy is known. It takes the same shape as `windows`, with one base58 fee-payer address per transaction. With the two finalized restocks, separate payers favor four lanes at a two-page budget. Giving both restocks the same payer makes one lane the cheaper choice at the same conflict count. The planner counts a pair sharing both payer and page once. Other accounts still need a message-level check.
 
-An indexed field is a fixed array with a literal power-of-two length from 1 to 256. The lane count is a power of two up to that length and defaults to one. For a logical ID `i`, `slot = i % slots` and `page = (i / slots) ^ (slot % lanes)`. The slot and page uniquely recover the ID. The PDA seeds are `b"hopper-index-v1"`, the eight layout ID bytes, the namespace address and the eight little-endian page-number bytes. Changing the indexed field or geometry changes the layout ID and its addresses. Moving a populated collection needs an application migration.
+An indexed field is a fixed array with a literal power-of-two length from 1 to 256. The lane count is a power of two up to that length and defaults to one. For a logical ID `i`, `slot = i % slots` and `page = (i / slots) ^ (slot % lanes)`. The slot and page uniquely recover the ID. The PDA seeds are `b"hopper-index-v1"`, the eight `INDEX_ADDRESS_ID` bytes (the layout ID for this build), the namespace address and the eight little-endian page-number bytes. Changing the indexed field or geometry changes the layout ID and its addresses. Moving a populated collection needs an application migration.
 
 ## Public devnet verification
 

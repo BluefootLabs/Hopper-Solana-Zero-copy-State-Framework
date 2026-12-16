@@ -1,0 +1,104 @@
+{
+  "control": {
+    "programs": {
+      "hopper_entry_gate_fixture": {
+        "sha256": "1a1e333e6fb2484c568f24f36f9390e95040ab5c29f630a384474f23955f60ac",
+        "bytes": 12464
+      },
+      "hopper_runtime_gate_fixture": {
+        "sha256": "51168599b15f49d9ba10e814cb23b6e43a6f3eba7b11dc4899ff3f9a2ffa6694",
+        "bytes": 36168
+      }
+    },
+    "cases": {
+      "00 open under a sealed gate": 529,
+      "01 open": 1360,
+      "02 post": 48,
+      "03 post under a sealed gate": 318,
+      "04 post under a granting gate": 339,
+      "05 case 0": 102,
+      "06 case 1": 398,
+      "07 case 2": 394,
+      "08 case 3": 373,
+      "09 case 4": 1057,
+      "10 case 5": 428,
+      "11 case 6": 417,
+      "12 case 7": 318,
+      "13 case 0": 102,
+      "14 case 8": 370,
+      "15 case 9": 332,
+      "16 case 16": 154,
+      "17 case 10": 603,
+      "18 case 11": 443,
+      "19 case 12": 436,
+      "20 case 13": 439,
+      "21 case 14": 490,
+      "22 case 15": 398,
+      "23 transfer effect case 17": 1740,
+      "24 transfer effect case 18": 541,
+      "25 transfer effect case 19": 596,
+      "26 transfer effect case 20": 518,
+      "27 transfer effect case 21": 1862,
+      "28 transfer effect case 22": 1880,
+      "29 transfer effect case 23": 727,
+      "30 transfer effect case 24": 710,
+      "31 transfer effect case 25": 597,
+      "32 transfer effect case 26": 5329,
+      "33 transfer effect case 27": 576,
+      "34 transfer effect case 28": 560,
+      "35 transfer effect case 29": 570,
+      "36 transfer effect case 30": 651
+    }
+  },
+  "retained": {
+    "programs": {
+      "hopper_entry_gate_fixture": {
+        "sha256": "1a1e333e6fb2484c568f24f36f9390e95040ab5c29f630a384474f23955f60ac",
+        "bytes": 12464
+      },
+      "hopper_runtime_gate_fixture": {
+        "sha256": "51168599b15f49d9ba10e814cb23b6e43a6f3eba7b11dc4899ff3f9a2ffa6694",
+        "bytes": 36168
+      }
+    },
+    "cases": {
+      "00 open under a sealed gate": 529,
+      "01 open": 1360,
+      "02 post": 48,
+      "03 post under a sealed gate": 318,
+      "04 post under a granting gate": 339,
+      "05 case 0": 102,
+      "06 case 1": 398,
+      "07 case 2": 394,
+      "08 case 3": 373,
+      "09 case 4": 1057,
+      "10 case 5": 428,
+      "11 case 6": 417,
+      "12 case 7": 318,
+      "13 case 0": 102,
+      "14 case 8": 370,
+      "15 case 9": 332,
+      "16 case 16": 154,
+      "17 case 10": 603,
+      "18 case 11": 443,
+      "19 case 12": 436,
+      "20 case 13": 439,
+      "21 case 14": 490,
+      "22 case 15": 398,
+      "23 transfer effect case 17": 1740,
+      "24 transfer effect case 18": 541,
+      "25 transfer effect case 19": 596,
+      "26 transfer effect case 20": 518,
+      "27 transfer effect case 21": 1862,
+      "28 transfer effect case 22": 1880,
+      "29 transfer effect case 23": 727,
+      "30 transfer effect case 24": 710,
+      "31 transfer effect case 25": 597,
+      "32 transfer effect case 26": 5329,
+      "33 transfer effect case 27": 576,
+      "34 transfer effect case 28": 560,
+      "35 transfer effect case 29": 570,
+      "36 transfer effect case 30": 651
+    }
+  }
+}

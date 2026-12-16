@@ -838,9 +838,24 @@ macro_rules! hopper_init {
             entry_ungated = false
         )
     }};
-    (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr $(, share_funded = $shared:expr)?) => {{
+    (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr $(, share_funded = $shared:expr)? $(, seed_pair = $value:expr)?) => {{
+        const __PAIRED: bool = <$layout as $crate::hopper_runtime::layout::LayoutContract>::PAIRED;
+        const _: () = ::core::assert!(
+            __PAIRED == !::core::stringify!($($value)?).is_empty(),
+            "seed_pair must be present on both the layout and its init"
+        );
+        let mut __space = $space;
+        let mut __pair = $crate::hopper_runtime::layout::SeedPair { seed: 0, value: 0 };
+        $(__pair.value = $value;)?
+        $(
+            if __PAIRED && $index + 1 == <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_PARTS.len() {
+                __pair.seed = u64::from_le_bytes(<[u8; 8]>::try_from($seed)
+                    .map_err(|_| $crate::hopper_runtime::ProgramError::InvalidSeeds)?);
+                __space += __pair.len_bytes() - $crate::hopper_runtime::layout::SeedPair::SHORT;
+            }
+        )*
         $crate::hopper_init!(
-            @create $payer, $account, $system, $program_id, $layout, $space,
+            @create $payer, $account, $system, $program_id, $layout, __space,
             signers = $signers, bump = $bump, rent = $rent,
             refuse_existing = false,
             entry_ungated = $entry_ungated, $(share_funded = $shared,)?
@@ -857,15 +872,24 @@ macro_rules! hopper_init {
                     "every seed the layout stores is written once, in the order it declares them"
                 );
                 $(
-                    $crate::hopper_runtime::layout::write_stored_seed::<$layout>(
-                        __hopper_data, $index, $seed,
-                    )?;
+                    if __PAIRED && $index + 1 == <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_PARTS.len() {
+                        let (block, fixed) = <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_BLOCK;
+                        let start = block.saturating_sub($crate::hopper_runtime::layout::SeedPair::SHORT);
+                        let end = __hopper_data.len().saturating_sub(fixed);
+                        __pair.encode(__hopper_data.get_mut(start..end).ok_or(
+                            $crate::hopper_runtime::ProgramError::AccountDataTooSmall,
+                        )?)?;
+                    } else {
+                        $crate::hopper_runtime::layout::write_stored_seed::<$layout>(
+                            __hopper_data, $index, $seed,
+                        )?;
+                    }
                 )*
                 $crate::hopper_runtime::layout::write_seed_bump::<$layout>(
                     __hopper_data,
                     __hopper_init_bump,
                 )?;
-                $crate::hopper_runtime::layout::write_created_header::<$layout>(__hopper_data)
+                $crate::hopper_runtime::layout::write_created_seeded_header::<$layout>(__hopper_data)
             }
         )
     }};
@@ -908,8 +932,15 @@ macro_rules! hopper_init {
         // payer, so the payer's balance is never touched and one CPI body
         // serves both shapes (the builder keeps the payer in the instruction
         // for exactly that reason).
-        let shortfall =
-            $crate::hopper_runtime::rent::funding_shortfall(lamports, account.lamports());
+        // Derived PDA sites have a fixed signer list. Keep the calculation
+        // beside their CPI unless the program shares its creation code.
+        let __hopper_shared_create = false $(|| $shared)?;
+        let balance = account.lamports();
+        let shortfall = if $refuse_existing || __hopper_shared_create || __hopper_init_signers.is_empty() {
+            $crate::hopper_runtime::rent::funding_shortfall(lamports, balance)
+        } else {
+            $crate::hopper_runtime::rent::pda_funding_shortfall(lamports, balance)
+        };
         // SAFETY: `__hopper_entry_ungated` is `true` only inside `#[derive(Accounts)]`
         // auto-creation at `BASE == 0` when `clean_gate` and `ctx.is_entry_ungated()`
         // both hold; public `hopper_init!` invocations pass `false`.
@@ -921,7 +952,7 @@ macro_rules! hopper_init {
                 space,
                 owner: program_id,
             }
-            .invoke_signed_planned_at(__hopper_init_signers, __hopper_entry_ungated, false $(|| $shared)?)?;
+            .invoke_signed_planned_at(__hopper_init_signers, __hopper_entry_ungated, __hopper_shared_create)?;
         }
 
         // The account's data was allocated by the System Program inside the

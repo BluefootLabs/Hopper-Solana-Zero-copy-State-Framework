@@ -1,0 +1,253 @@
+--- a/crates/hopper-macros/src/lib.rs
++++ b/crates/hopper-macros/src/lib.rs
+@@ -839,8 +839,19 @@
+         )
+     }};
+     (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr $(, share_funded = $shared:expr)?) => {{
++        let mut __space=$space;
++        $(
++          if <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_LIMBS
++           && $index+1==<$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_PARTS.len(){
++              let word = u64::from_le_bytes(<[u8;8]>::try_from($seed)
++                  .map_err(|_| $crate::hopper_runtime::ProgramError::InvalidSeeds)?);
++              if word != 0 {
++                  __space += if word > u32::MAX as u64 {8} else {4};
++              }
++          }
++        )*
+         $crate::hopper_init!(
+-            @create $payer, $account, $system, $program_id, $layout, $space,
++            @create $payer, $account, $system, $program_id, $layout, __space,
+             signers = $signers, bump = $bump, rent = $rent,
+             refuse_existing = false,
+             entry_ungated = $entry_ungated, $(share_funded = $shared,)?
+@@ -949,6 +960,9 @@
+         #[allow(unsafe_code)]
+         let data = unsafe { account.created_data_mut_at(__hopper_entry_ungated) }?;
+         // One length test for the header, the stored seeds and the bump.
++        if <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_LIMBS && data.len() != space as usize {
++            Err($crate::hopper_runtime::ProgramError::AccountDataTooSmall)?;
++        }
+         if data.len() < <$layout>::LEN {
+             Err($crate::hopper_runtime::ProgramError::AccountDataTooSmall)?;
+         }
+--- a/crates/hopper-runtime/src/layout.rs
++++ b/crates/hopper-runtime/src/layout.rs
+@@ -611,6 +611,24 @@
+     index: usize,
+     seed: &[u8],
+ ) -> ProgramResult {
++    if T::SEED_LIMBS && index + 1 == T::SEED_PARTS.len() {
++        let Ok(word) = <&[u8; 8]>::try_from(seed) else {
++            return Err(ProgramError::InvalidSeeds);
++        };
++        let value=u64::from_le_bytes(*word);
++        return match data.get_mut(T::SIZE..) {
++            Some([]) if value==0 => Ok(()),
++            Some(dst) if dst.len()==4 && value>0 && value<=u32::MAX as u64 => {
++                dst.copy_from_slice(&word[..4]);
++                Ok(())
++            }
++            Some(dst) if dst.len()==8 && value>u32::MAX as u64 => {
++                dst.copy_from_slice(word);
++                Ok(())
++            }
++            _=> ProgramError::err_data_too_small(),
++        };
++    }
+     match T::SEED_PARTS.get(index) {
+         Some(SeedPart::Stored { offset, len }) if seed.len() == *len => {
+             match data.get_mut(*offset..*offset + *len) {
+@@ -950,6 +968,7 @@
+     /// `#[hopper::state(seeds = [..])]` sets it to the layout's
+     /// [`StoredSeeds::PARTS`]. Code that is generic over the layout reads it
+     /// here to refuse a header write that would not store them.
++    const SEED_LIMBS: bool = false;
+     const SEED_PARTS: &'static [SeedPart] = &[];
+ 
+     /// Where the stored seeds and the bump sit: account-absolute offset and
+@@ -1010,6 +1029,19 @@
+     /// account what I think it is?" check.
+     #[inline(always)]
+     fn validate_header(data: &[u8]) -> ProgramResult {
++        if Self::SEED_LIMBS {
++            if !matches!(data.len().wrapping_sub(Self::SIZE),0|4|8) {
++                return ProgramError::err_data_too_small();
++            }
++            let id = u64::from_le_bytes(Self::LAYOUT_ID) ^ data.len() as u64;
++            return check_tag9(
++                data,
++                Self::DISC,
++                Self::VERSION,
++                &id.to_le_bytes(),
++                Self::SCHEMA_EPOCH,
++            );
++        }
+         if data.len() < Self::required_len() {
+             return ProgramError::err_data_too_small();
+         }
+@@ -1235,6 +1267,7 @@
+ 
+ #[inline(always)]
+ pub(crate) fn write_tag9<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
++    let width = if T::SEED_LIMBS { data.len() as u64 } else { 0 };
+     let Some(h) = data.first_chunk_mut::<TAG9_HEADER_LEN>() else {
+         return ProgramError::err_data_too_small();
+     };
+@@ -1253,7 +1286,8 @@
+         }
+         SEEDED_DISC
+     };
+-    h[1..].copy_from_slice(&T::LAYOUT_ID);
++    let id = u64::from_le_bytes(T::LAYOUT_ID) ^ width;
++    h[1..].copy_from_slice(&id.to_le_bytes());
+     Ok(())
+ }
+ 
+--- a/crates/hopper-macros-proc/src/state.rs
++++ b/crates/hopper-macros-proc/src/state.rs
+@@ -47,6 +47,7 @@
+     epoch8: bool,
+     fixed_header: bool,
+     tag9: bool,
++    seed_limbs: bool,
+     /// Compact layouts only: opt into a program-managed dynamic tail
+     /// (`[disc][fixed_head][tail]`) with no length prefix, typically overlaid
+     /// with a zero-copy collection (TailVec/TailRing/TailSlab) via the
+@@ -124,6 +125,7 @@
+             epoch8: false,
+             fixed_header: false,
+             tag9: false,
++            seed_limbs: false,
+             compact: false,
+             dynamic: false,
+             accessors: false,
+@@ -682,12 +684,14 @@
+             pub fn write_init_header
+         }
+     };
++    let seed_limbs = options.seed_limbs;
+     let seeds_any_bump = options.any_bump;
+     let seed_parts_const = if seeded_layout {
+         quote! {
+             const SEED_PARTS: &'static [::hopper::__runtime::layout::SeedPart] =
+                 <#name as ::hopper::__runtime::layout::StoredSeeds>::PARTS;
+             const SEED_BLOCK: (usize, usize) = (#name::SEEDS_OFFSET, #name::SEEDS_LEN);
++            const SEED_LIMBS: bool = #seed_limbs;
+             const SEEDS_ANY_BUMP: bool = #seeds_any_bump;
+         }
+     } else {
+@@ -2235,7 +2239,7 @@
+     let mut fingerprint = String::from("|seeds");
+     let mut stored_names: Vec<&syn::Ident> = Vec::new();
+     let mut stored_types: Vec<Type> = Vec::new();
+-    for seed in seeds {
++    for (at, seed) in seeds.iter().enumerate() {
+         match seed {
+             SeedDecl::Stored {
+                 name: seed_name,
+@@ -2268,6 +2272,19 @@
+                 // Where this seed sits in the block: after the ones before it.
+                 let before = stored_types.clone();
+                 fingerprint.push_str(&format!(":stored={seed_name}:{}", canonical_wire_stem(ty)));
++                let marker: Type = syn::parse_quote!([u8; 0]);
++                let ty = if options.seed_limbs && at + 1 == seeds.len() {
++                    if !matches!(declared_ty, Type::Path(p) if p.path.is_ident("u64")) {
++                        return Err(syn::Error::new(
++                            seed_name.span(),
++                            "expected a final u64 seed",
++                        ));
++                    }
++                    fingerprint.push_str("|seed-limbs");
++                    &marker
++                } else {
++                    ty
++                };
+                 parts.push(quote! {
+                     ::hopper::__runtime::layout::SeedPart::Stored {
+                         offset: #name::SEEDS_OFFSET
+@@ -2997,6 +3014,10 @@
+         if meta.path.is_ident("raw_tail") {
+             let value: syn::LitBool = meta.value()?.parse()?;
+             options.raw_tail = value.value;
++            return Ok(());
++        }
++        if meta.path.is_ident("seed_limbs") {
++            options.seed_limbs = true;
+             return Ok(());
+         }
+         if meta.path.is_ident("tag9") {
+--- a/crates/hopper-runtime/src/account_wrappers.rs
++++ b/crates/hopper-runtime/src/account_wrappers.rs
+@@ -923,6 +923,9 @@
+     /// or of the seeds it stores when that is later.
+     #[inline(always)]
+     fn tail_start() -> usize {
++        if T::SEED_LIMBS {
++            return usize::MAX;
++        }
+         let layout = T::required_len();
+         let seeds = T::SEED_BLOCK.0 + T::SEED_BLOCK.1;
+         if seeds > layout {
+--- a/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
+@@ -52,7 +52,7 @@
+     pub limit: u64,
+ }
+ 
+-#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], any_bump)]
++#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], seed_limbs, any_bump)]
+ pub struct Proposal {
+     pub executed: u8,
+     pub approvals: u8,
+--- a/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
+@@ -430,7 +430,7 @@
+     treasury = account(&result, &treasury_key);
+     let proposal = account(&result, &t.proposal.0);
+     assert_eq!(word(&treasury, HEADER + 35), 1);
+-    assert_eq!(proposal.data.len(), PROPOSAL_LEN);
++    assert_eq!(proposal.data.len(), PROPOSAL_LEN - 8);
+     assert_eq!(&proposal.data[HEADER..HEADER + 2], &[0, 0]);
+     assert_eq!(&proposal.data[HEADER + 2..HEADER + 34], MEMBER_ONE.as_ref());
+     assert_eq!(&proposal.data[HEADER + 34..HEADER + 66], RECIPIENT.as_ref());
+@@ -439,8 +439,7 @@
+         &proposal.data[HEADER + 106..HEADER + 138],
+         treasury_key.as_ref()
+     );
+-    assert_eq!(word(&proposal, HEADER + 138), 0);
+-    assert_eq!(proposal.data[HEADER + 146], t.proposal.1);
++    assert_eq!(proposal.data[HEADER + 138], t.proposal.1);
+ 
+     (
+         Flow {
+@@ -730,7 +729,9 @@
+     // The number is the `_` seed: a proposal of this treasury with any
+     // number stored is approved.
+     let mut renumbered = flow.proposal.clone();
+-    renumbered.data[PROPOSAL_LEN - 9..PROPOSAL_LEN - 1].copy_from_slice(&7u64.to_le_bytes());
++    renumbered.data.extend_from_slice(&7u64.to_le_bytes());
++    assert!(approve(renumbered.clone()).raw_result.is_err());
++    renumbered.data[1] ^= ((PROPOSAL_LEN-8)^PROPOSAL_LEN) as u8;
+     assert_eq!(approve(renumbered).raw_result, Ok(()));
+ }
+ 
+@@ -1331,9 +1332,15 @@
+             &stored.data[HEADER..HEADER + 138],
+             &base.proposal.data[HEADER..HEADER + 138]
+         );
+-        assert_eq!(len, PROPOSAL_LEN);
+-        assert_eq!(word(stored, HEADER + 138), id);
+-        assert_eq!(stored.data[HEADER + 146], bump);
++        let width = if id == 0 {0} else if id<=u32::MAX as u64 {4} else {8};
++        assert_eq!(len, PROPOSAL_LEN - 8 + width);
++        assert_eq!(stored.data[HEADER + 138], bump);
++        if id != 0 {
++            assert_eq!(&stored.data[HEADER+139..],&bytes[..width]);
++            let mut bad = clone(&flow);
++            bad.proposal.data.truncate(PROPOSAL_LEN - 8);
++            assert!(vote(&t, &bad, MEMBER_TWO).raw_result.is_err());
++        }
+ 
+         let approve = vote(&t, &flow, MEMBER_TWO);
+         assert_eq!(approve.raw_result, Ok(()));

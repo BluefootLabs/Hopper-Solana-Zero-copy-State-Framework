@@ -85,6 +85,10 @@ impl<'a, T: Pod + FixedLayout + HopperLayout> SegmentedAccount<'a, T> {
     ) -> Result<Self, ProgramError> {
         check::check_owner(account, program_id)?;
         let data = account.try_borrow()?;
+        // The segment registry starts after a 16-byte header.
+        if T::HEADER9 || T::HEADER10 || T::HEADER11 || T::HEADER12 {
+            return Err(ProgramError::InvalidAccountData);
+        }
         crate::account::check_header(&data, T::DISC, T::VERSION, &T::LAYOUT_ID)?;
         Ok(Self {
             view: account,

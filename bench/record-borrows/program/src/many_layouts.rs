@@ -38,12 +38,12 @@ macro_rules! many_layouts {
             let mut svm = Mollusk::default();
             svm.add_program_with_loader_and_elf(&program, &LOADER_V3,
                 &std::fs::read(std::env::var_os("HOPPER_RECORD_LIMIT_ELF").unwrap()).unwrap());
-            let mut accounts = vec![(issuer, Account::new(2_000_000, 0, &Pubkey::default()))];
+            let mut accounts = vec![(issuer, Account::empty(2_000_000, &Pubkey::default()))];
             let mut keys = vec![AccountMeta::new_readonly(issuer, true)];
             $(
                 let key = Pubkey::find_program_address(&[b"hopper-index-v1", &$layout::LAYOUT_ID,
                     issuer.as_ref(), &0u64.to_le_bytes()], &program).0;
-                let mut state = Account::new(2_000_000, $layout::LEN, &program);
+                let mut state = Account::new_with_data(2_000_000, vec![0; $layout::LEN], &program);
                 hopper::layout::write_header(&mut state.data, $layout::DISC, $layout::VERSION, &$layout::LAYOUT_ID).unwrap();
                 state.data[hopper::layout::HEADER_LEN] = $disc;
                 accounts.push((key,state));

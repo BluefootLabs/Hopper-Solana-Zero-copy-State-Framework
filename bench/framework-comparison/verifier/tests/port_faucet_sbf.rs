@@ -21,7 +21,7 @@ fn drift_selectors_reach_their_stubs_and_truncated_mint_data_is_refused() {
             .map(|i| {
                 (
                     Pubkey::new_from_array([i as u8 + 1; 32]),
-                    Account::new(1_000_000, 0, &Pubkey::default()),
+                    Account::empty(1_000_000, &Pubkey::default()),
                 )
             })
             .collect();

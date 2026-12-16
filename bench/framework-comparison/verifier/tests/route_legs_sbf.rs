@@ -30,13 +30,16 @@ fn route(legs: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
     let mut metas = vec![AccountMeta::new_readonly(CALLED, false)];
     let mut accounts = vec![
         (CALLED, program),
-        (AUTHORITY, Account::new(1_000_000, 0, &Pubkey::default())),
+        (AUTHORITY, Account::empty(1_000_000, &Pubkey::default())),
     ];
     let mut data = vec![legs];
     for leg in 0..legs {
         let tally = Pubkey::new_from_array([0x10 + leg; 32]);
         metas.push(AccountMeta::new(tally, false));
-        accounts.push((tally, Account::new(1_000_000, 8, &CALLED)));
+        accounts.push((
+            tally,
+            Account::new_with_data(1_000_000, vec![0; 8], &CALLED),
+        ));
         metas.push(AccountMeta::new_readonly(AUTHORITY, true));
         for slot in 2..width {
             let mut key = [0x40 + leg; 32];
@@ -47,7 +50,10 @@ fn route(legs: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
             } else {
                 AccountMeta::new_readonly(key, false)
             });
-            accounts.push((key, Account::new(1_000_000, 16, &Pubkey::default())));
+            accounts.push((
+                key,
+                Account::new_with_data(1_000_000, vec![0; 16], &Pubkey::default()),
+            ));
         }
         data.extend_from_slice(&[width, 8]);
         data.extend_from_slice(&u64::from(leg + 1).to_le_bytes());
@@ -180,7 +186,7 @@ fn flagged(flags: [u8; 4], bump: u8, must_sign: u8) -> (Instruction, Vec<(Pubkey
         executable: true,
         ..Account::default()
     };
-    let plain = || Account::new(1_000_000, 16, &Pubkey::default());
+    let plain = || Account::new_with_data(1_000_000, vec![0; 16], &Pubkey::default());
     let metas = vec![
         AccountMeta::new_readonly(CALLED, false),
         AccountMeta::new(tally, false),
@@ -190,7 +196,10 @@ fn flagged(flags: [u8; 4], bump: u8, must_sign: u8) -> (Instruction, Vec<(Pubkey
     ];
     let accounts = vec![
         (CALLED, program),
-        (tally, Account::new(1_000_000, 8, &CALLED)),
+        (
+            tally,
+            Account::new_with_data(1_000_000, vec![0; 8], &CALLED),
+        ),
         (address, plain()),
         (writable, plain()),
         (fixed, plain()),
@@ -306,7 +315,9 @@ fn direct_wide_forwarding_matches_checked_routes() {
     let called = read("HOPPER_WIDE_SCRATCH_CALLED_SBF");
     let load = |name| {
         let mut svm = Mollusk::default();
-        svm.compute_budget.compute_unit_limit = 1_400_000;
+        let mut budget = *svm.compute_budget();
+        budget.compute_unit_limit = 1_400_000;
+        svm.set_compute_budget(budget);
         let elf = read(name);
         svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &elf);
         svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
@@ -425,7 +436,9 @@ fn indexed_routes_match_contiguous_routes_and_report_wire_and_execution_cost() {
     let called = read("HOPPER_WIDE_SCRATCH_CALLED_SBF");
     let load = |name| {
         let mut svm = Mollusk::default();
-        svm.compute_budget.compute_unit_limit = 1_400_000;
+        let mut budget = *svm.compute_budget();
+        budget.compute_unit_limit = 1_400_000;
+        svm.set_compute_budget(budget);
         let elf = read(name);
         svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &elf);
         svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
@@ -578,7 +591,9 @@ fn compact_indexed_roles_match_full_records_with_intentional_aliases() {
     let load = |name| {
         let elf = read(name);
         let mut svm = Mollusk::default();
-        svm.compute_budget.compute_unit_limit = 1_400_000;
+        let mut budget = *svm.compute_budget();
+        budget.compute_unit_limit = 1_400_000;
+        svm.set_compute_budget(budget);
         svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &elf);
         svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
         println!("{name}: {} ELF bytes", elf.len());
@@ -653,7 +668,9 @@ fn prepared_indexed_routes_refresh_lengths_and_preserve_alias_effects() {
     let load = |name| {
         let elf = read(name);
         let mut svm = Mollusk::default();
-        svm.compute_budget.compute_unit_limit = 1_400_000;
+        let mut budget = *svm.compute_budget();
+        budget.compute_unit_limit = 1_400_000;
+        svm.set_compute_budget(budget);
         svm.add_program_with_loader_and_elf(&ROUTER, &LOADER_V3, &elf);
         svm.add_program_with_loader_and_elf(&CALLED, &LOADER_V3, &called);
         println!("{name}: {} ELF bytes", elf.len());

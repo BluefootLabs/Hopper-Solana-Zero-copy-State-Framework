@@ -21,7 +21,7 @@ struct Harness {
 impl Harness {
     fn new(env: &str) -> Self {
         let mut svm = Mollusk::default();
-        svm.sysvars.clock.unix_timestamp = 1000;
+        svm.sysvars_mut().clock.unix_timestamp = 1000;
         let program = Pubkey::new_unique();
         svm.add_program_with_loader_and_elf(
             &program,
@@ -93,11 +93,14 @@ impl Harness {
         let mut expected = self.accounts.clone();
         let rent = self
             .svm
-            .sysvars
-            .rent
+            .rent()
             .minimum_balance(treasury::TREASURY_ACCOUNT_SIZE);
         expected[0].1.lamports -= rent;
-        expected[1].1 = Account::new(rent, treasury::TREASURY_ACCOUNT_SIZE, &self.program);
+        expected[1].1 = Account::new_with_data(
+            rent,
+            vec![0; treasury::TREASURY_ACCOUNT_SIZE],
+            &self.program,
+        );
         let data = &mut expected[1].1.data;
         treasury::TreasuryCore::write_init_header(&mut data[..treasury::PERM_OFFSET]).unwrap();
         treasury::PermissionSegment::write_init_header(
@@ -141,7 +144,7 @@ impl Harness {
         put(
             &mut expected[1].1.data,
             treasury::BUDGET_OFFSET + 48,
-            self.svm.sysvars.clock.unix_timestamp as u64,
+            self.svm.sysvars().clock.unix_timestamp as u64,
         );
         self.accept(&ix, expected);
     }
@@ -176,11 +179,14 @@ impl Harness {
         let mut expected = self.accounts.clone();
         let rent = self
             .svm
-            .sysvars
-            .rent
+            .rent()
             .minimum_balance(multisig::Multisig::ALLOC_SPACE);
         expected[0].1.lamports -= rent;
-        expected[1].1 = Account::new(rent, multisig::Multisig::ALLOC_SPACE, &self.program);
+        expected[1].1 = Account::new_with_data(
+            rent,
+            vec![0; multisig::Multisig::ALLOC_SPACE],
+            &self.program,
+        );
         multisig::initialize_multisig_data(&mut expected[1].1.data, 2, "ops", &keys).unwrap();
         self.accept(&ix, expected);
     }
@@ -204,7 +210,11 @@ fn generated_port_requires_distinct_member_approvals_for_management() {
     let member = |index: usize| Address::new(h.accounts[index].0.to_bytes());
     let initial = [member(4), member(5)];
     let added = member(6);
-    let mut account = Account::new(10_000_000, port_starter::Multisig::ALLOC_SPACE, &h.program);
+    let mut account = Account::new_with_data(
+        10_000_000,
+        vec![0; port_starter::Multisig::ALLOC_SPACE],
+        &h.program,
+    );
     port_starter::initialize_multisig_data(&mut account.data, 2, "ops", &initial).unwrap();
     h.accounts[1].1 = account;
 
@@ -238,8 +248,8 @@ fn generated_port_requires_distinct_member_approvals_for_management() {
 #[ignore = "requires compiled bounded multisig ELF"]
 fn multisig_remove_member_cost() {
     let mut h = Harness::new("HOPPER_MULTISIG_SBF");
-    assert!(h.svm.feature_set.account_data_direct_mapping);
-    assert!(h.svm.feature_set.virtual_address_space_adjustments);
+    assert!(h.svm.feature_set().account_data_direct_mapping);
+    assert!(h.svm.feature_set().virtual_address_space_adjustments);
     h.multisig_init();
     for (case, target) in [("first", 4), ("middle", 5), ("last", 6), ("missing", 3)] {
         let ix = h.ix(
@@ -319,11 +329,11 @@ fn treasury_moves_sol_and_enforces_clock_budget_and_permissions() {
         &[(0, false, true), (1, true, false), (3, true, false)],
     );
     h.refuse(&withdraw);
-    h.svm.sysvars.clock.unix_timestamp = 1059;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1059;
     h.refuse(&withdraw);
-    h.svm.sysvars.clock.unix_timestamp = 1060;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1060;
     h.treasury_withdraw(3000);
-    h.svm.sysvars.clock.unix_timestamp = 1120;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1120;
     h.refuse(&withdraw); // exhausted budget
     let rotate = h.ix(4, &words(&[1]), &[(0, false, true), (1, true, false)]);
     let mut expected = h.accounts.clone();
@@ -353,12 +363,11 @@ fn treasury_moves_sol_and_enforces_clock_budget_and_permissions() {
     expected[1].1.data[treasury::PERM_OFFSET + 48] = 0;
     h.accept(&freeze, expected);
     h.treasury_withdraw(3000);
-    h.svm.sysvars.clock.unix_timestamp = 1180;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1180;
     h.treasury_withdraw(2000);
     let rent = h
         .svm
-        .sysvars
-        .rent
+        .rent()
         .minimum_balance(treasury::TREASURY_ACCOUNT_SIZE);
     assert_eq!(h.accounts[1].1.lamports, rent);
     let rotate = h.ix(4, &words(&[2]), &[(0, false, true), (1, true, false)]);
@@ -366,7 +375,7 @@ fn treasury_moves_sol_and_enforces_clock_budget_and_permissions() {
     put(&mut expected[1].1.data, treasury::BUDGET_OFFSET + 24, 0);
     put(&mut expected[1].1.data, treasury::BUDGET_OFFSET + 32, 2);
     h.accept(&rotate, expected);
-    h.svm.sysvars.clock.unix_timestamp = 1240;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1240;
     h.refuse(&withdraw); // cannot spend rent
 }
 
@@ -484,8 +493,7 @@ fn multisig_authenticates_members_and_moves_sol() {
     assert_eq!(
         h.accounts[1].1.lamports,
         h.svm
-            .sysvars
-            .rent
+            .rent()
             .minimum_balance(multisig::Multisig::ALLOC_SPACE)
     );
 }
@@ -545,13 +553,9 @@ fn multisig_payout_is_bounded_single_use_and_invalidated_by_policy_changes() {
     bad.data[17..25].copy_from_slice(&999u64.to_le_bytes());
     h.refuse(&bad);
     let mut expected = h.accounts.clone();
-    let rent = h
-        .svm
-        .sysvars
-        .rent
-        .minimum_balance(multisig::Payout::INIT_SPACE);
+    let rent = h.svm.rent().minimum_balance(multisig::Payout::INIT_SPACE);
     expected[0].1.lamports -= rent;
-    expected[2].1 = Account::new(rent, multisig::Payout::INIT_SPACE, &h.program);
+    expected[2].1 = Account::new_with_data(rent, vec![0; multisig::Payout::INIT_SPACE], &h.program);
     let data = &mut expected[2].1.data;
     hopper::systems::init_header::<multisig::Payout>(data).unwrap();
     data[16..48].copy_from_slice(h.accounts[1].0.as_ref());
@@ -567,11 +571,11 @@ fn multisig_payout_is_bounded_single_use_and_invalidated_by_policy_changes() {
         &[],
         &[(1, true, false), (2, true, false), (3, true, false)],
     );
-    h.svm.sysvars.clock.unix_timestamp = 999;
+    h.svm.sysvars_mut().clock.unix_timestamp = 999;
     h.refuse(&execute);
-    h.svm.sysvars.clock.unix_timestamp = 1061;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1061;
     h.refuse(&execute);
-    h.svm.sysvars.clock.unix_timestamp = 1000;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1000;
     let mut bad = execute.clone();
     bad.accounts[2].pubkey = h.accounts[6].0;
     h.refuse(&bad);
@@ -598,14 +602,14 @@ fn multisig_payout_is_bounded_single_use_and_invalidated_by_policy_changes() {
     h.accept(&execute, expected);
     h.refuse(&execute);
     h.accounts = ready.clone();
-    h.svm.sysvars.clock.unix_timestamp = 1060;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1060;
     let mut expected = h.accounts.clone();
     expected[1].1.lamports -= 4000;
     expected[3].1.lamports += 4000;
     expected[2].1.data[112] = 1;
     h.accept(&execute, expected);
     h.accounts = ready.clone();
-    h.svm.sysvars.clock.unix_timestamp = 1000;
+    h.svm.sysvars_mut().clock.unix_timestamp = 1000;
     let invalidate = h.ix(
         8,
         &[],

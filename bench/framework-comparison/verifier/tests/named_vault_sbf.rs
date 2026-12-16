@@ -30,8 +30,8 @@ impl VaultHarness {
             payer,
             vault,
             initial: vec![
-                (payer, Account::new(1_000_000_000, 0, &Pubkey::default())),
-                (vault, Account::new(prefund, 0, &Pubkey::default())),
+                (payer, Account::empty(1_000_000_000, &Pubkey::default())),
+                (vault, Account::empty(prefund, &Pubkey::default())),
                 mollusk_svm::program::keyed_account_for_system_program(),
             ],
         }
@@ -56,7 +56,7 @@ impl VaultHarness {
         let result = self.svm.process_instruction(&self.ix(0, 0), &self.initial);
         assert_eq!(result.raw_result, Ok(()));
         let mut expected = self.initial.clone();
-        let rent = self.svm.sysvars.rent.minimum_balance(state::Vault::LEN);
+        let rent = self.svm.rent().minimum_balance(state::Vault::LEN);
         let top_up = rent.saturating_sub(expected[1].1.lamports);
         expected[0].1.lamports -= top_up;
         expected[1].1.lamports += top_up;

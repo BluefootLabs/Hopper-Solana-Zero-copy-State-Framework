@@ -323,10 +323,28 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Roll)
         writeln!(f, "        if buf[0] != cls.DISC:")?;
         writeln!(f, "            raise ValueError(f\"compact account discriminator mismatch: expected {{cls.DISC}}, got {{buf[0]}}\")")?;
     } else {
-        writeln!(
-            f,
-            "        actual_id = bytes(buf[LAYOUT_ID_OFFSET:LAYOUT_ID_OFFSET + 8])"
-        )?;
+        if layout.has_tag9() {
+            writeln!(
+                f,
+                "        if not buf or (buf[0] & 0x{:02x}) != {}:",
+                layout.tag9_mask(),
+                layout.initial_tag() & layout.tag9_mask()
+            )?;
+            writeln!(f, "            raise ValueError(\"packed tag mismatch\")")?;
+        }
+        if layout.has_tag9() || layout.has_packed_epoch() || layout.has_epoch8() {
+            writeln!(
+                f,
+                "        actual_id = bytes(buf[{}:{}])",
+                layout.layout_id_offset(),
+                layout.header_prefix_len()
+            )?;
+        } else {
+            writeln!(
+                f,
+                "        actual_id = bytes(buf[LAYOUT_ID_OFFSET:LAYOUT_ID_OFFSET + 8])"
+            )?;
+        }
         writeln!(f, "        if actual_id != cls.LAYOUT_ID:")?;
         writeln!(f, "            raise ValueError(f\"layout_id mismatch: expected {{cls.LAYOUT_ID.hex()}}, got {{actual_id.hex()}}\")")?;
     }

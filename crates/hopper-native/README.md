@@ -1,5 +1,15 @@
 # hopper-native
 
+The two-account reader takes the first record after the count. It resolves
+the second through the loader table or reads the next record marker when
+walking. A duplicate points back to the first record. The pointer-table
+calculation keeps the provenance of the loader frame.
+Guards retain a raw pointer to the shared borrow byte. Checking an alias
+leaves the original guard able to release its borrow. Run
+`sh scripts/miri-core.sh` from the workspace root to test both readers
+with strict provenance and Tree Borrows.
+[Tests and measurements](../../audit/counter-layout-2026-12-15/README.md)
+
 Low-level runtime backend for Hopper programs on Solana. This crate owns raw
 loader parsing, syscall wrappers, entrypoint glue, the substrate `AccountView`,
 and duplicate-account resolution.

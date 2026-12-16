@@ -53,7 +53,7 @@ impl Drop for Scratch {
 }
 
 fn account(owner: &Pubkey, data: Vec<u8>) -> Account {
-    let mut account = Account::new(FUNDS, data.len(), owner);
+    let mut account = Account::new_with_data(FUNDS, vec![0; data.len()], owner);
     account.data = data;
     account
 }
@@ -121,7 +121,9 @@ fn mldsa_authorizes_exact_pda_transfer_and_rejects_replay() {
     svm.add_program_with_loader_and_elf(&PROGRAM, &LOADER_V3, &elf);
     // Raw ML-DSA verification has its own compute cost. Qualify the
     // complete authorization path against the transaction ceiling.
-    svm.compute_budget.compute_unit_limit = 1_400_000;
+    let mut budget = *svm.compute_budget();
+    budget.compute_unit_limit = 1_400_000;
+    svm.set_compute_budget(budget);
 
     let (authority, _) = Pubkey::find_program_address(&[b"authority"], &PROGRAM);
     let (funds, _) = Pubkey::find_program_address(&[b"funds"], &PROGRAM);
@@ -154,8 +156,8 @@ fn mldsa_authorizes_exact_pda_transfer_and_rejects_replay() {
     let initial = vec![
         (authority, account(&PROGRAM, policy(key))),
         (PROOF, account(&PROGRAM, envelope(&message, &signature))),
-        (funds, Account::new(FUNDS, 0, &SYSTEM)),
-        (RECIPIENT, Account::new(FUNDS, 0, &SYSTEM)),
+        (funds, Account::empty(FUNDS, &SYSTEM)),
+        (RECIPIENT, Account::empty(FUNDS, &SYSTEM)),
         keyed_account_for_system_program(),
     ];
     let mut data = Vec::new();

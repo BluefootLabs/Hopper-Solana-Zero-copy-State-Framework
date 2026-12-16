@@ -28,12 +28,12 @@ fn vault_creation_keeps_permission_precedence_and_state() {
     for bits in 0..32u8 {
         let flag = |bit: u8| bits & (1u8 << bit) != 0;
         let target = if flag(4) {
-            Account::new(1_000_000, 1, &SYSTEM)
+            Account::new_with_data(1_000_000, vec![0; 1], &SYSTEM)
         } else {
             Account::default()
         };
         let accounts = [
-            (AUTHORITY, Account::new(1_000_000_000, 0, &SYSTEM)),
+            (AUTHORITY, Account::empty(1_000_000_000, &SYSTEM)),
             (address, target),
             keyed_account_for_system_program(),
         ];

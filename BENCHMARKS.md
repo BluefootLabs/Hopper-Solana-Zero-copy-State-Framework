@@ -1,5 +1,203 @@
 # Hopper program measurements
 
+## Agave 4.5 baseline for sBPF v3
+
+Measured on December 15–16, 2026 with Agave 4.5.0, Mollusk 0.18.1 and
+`cargo-build-sbf` 4.6.0. All programs use sBPF v3 and platform-tools v1.57.
+Each CU figure is one accepted call. Rent is the balance required at creation
+under the [observed network rate](audit/network-2026-12-14/README.md) of
+2,575 lamports per byte, including 128 bytes of overhead.
+
+Hopper led or tied on **16 of 17 instructions** and **three of four ELF sizes**.
+Vault and treasury were the smallest. Counter tied Pinocchio r2. Pinocchio r2
+had the smallest hello binary. All five accounts retain a separate eight-byte layout fingerprint.
+Member now uses 91 bytes against 84 for the standard r2 fixture and
+83 when both programs pack permissions. The latter comparison leaves
+an eight-byte difference, or 20,600 lamports, on the member. The same
+difference applies to proposals when both programs pack the two words.
+
+| Workload | Hopper bytes | Smallest peer bytes | Hopper CU | Lowest peer CU |
+|---|---:|---:|---:|---:|
+| Hello | 736 | 592 | 112 | 105 (log only) |
+| Counter update | 3,200 | 3,200 | 325 | 330 |
+| Vault deposit | 5,960 | 5,992 | 1,233 | 1,443 |
+| Vault close | 5,960 | 5,992 | 107 | 254 |
+| Treasury deposit | 18,128 | 19,728 | 1,215 | 1,217 |
+| Member update | 18,128 | 19,728 | 121 | 505 |
+| Proposal creation | 18,128 | 19,728 | 1,552 | 1,760 |
+| Proposal approval | 18,128 | 19,728 | 174 | 569 |
+| Proposal execution | 18,128 | 19,728 | 252 | 653 |
+
+The smallest peer treasury uses a [local Pinocchio r2 variant](audit/member-storage-2026-12-15/README.md)
+with the same one-byte permission format. Unmodified r2 uses 20,008 bytes.
+With the same tag, account count and signer checks, Pinocchio r2 took
+120 CU and 1,008 bytes. Both log-only entrypoints used 105 CU and 592 bytes.
+[Full scorecard with account sizes and rent](audit/account-tail-2026-12-15/scorecard.md)
+
+### Indexed account size on Agave 4.5
+
+The [record ledger](audit/account-domain-2026-12-15/README.md) stores 16 full-width balances
+per page. Its opt-in `fixed_header` changes the page encoding. Both
+placements use the same handlers and all eight fingerprint bytes.
+
+| Ledger page | Data bytes | Minimum lamports | One-lane ELF | Four-lane ELF |
+|---|---:|---:|---:|---:|
+| Standard | 144 | 700,400 | 10,952 | 11,064 |
+| Fixed header | 138 | 684,950 | 10,904 | 11,016 |
+
+Each successful call saved 1–3 CU. All 176 calls matched on result and
+none cost more. This ledger has no matching peer fixture.
+
+### Proposal storage on Agave 4.5
+
+The number and amount never change after creation. A single choice of
+width covers both. Creation still signs with all eight little-endian
+number bytes. Approval and execution authenticate the selected form.
+Both forms end with the nonzero bump. [Cut and regrowth tests](audit/seed-boundary-2026-12-16/README.md)
+The [boundary replays](audit/account-tail-2026-12-15/amounts.json) include
+both sides of each cutoff, failed transfers and the exact payer debit.
+
+| Proposal | Bytes | Minimum lamports | Create CU | Approve CU | Execute CU | ELF bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Previous Hopper | 156 | 731,300 | 1,531 | 166 | 212 | 17,688 |
+| Hopper, number 0 and amount 250,000 | 146 | 705,550 | 1,552 | 174 | 252 | 18,128 |
+| Hopper, number 65,536 and amount 250,000 | 156 | 731,300 | 1,560 | 173 | 250 | 18,128 |
+| Pinocchio r2, standard | 148 | 710,700 | 3,108 | 3,359 | 3,408 | 20,008 |
+| Pinocchio r2, paired with packed permissions | 138 | 684,950 | 3,126 | 3,360 | 3,411 | 20,336 |
+
+The short row applies through number 65,535 and amount 4,294,967,295.
+The wide row keeps the full range. The proposal beats the published
+fixed-size fixture by two bytes on the measured flow. With [equivalent
+packing](audit/account-tail-2026-12-15/pinocchio-pair.patch) each of the
+five Hopper accounts still spends eight bytes on its fingerprint.
+[Prior single-word trials](audit/account-domain-2026-12-15/README.md)
+
+### Deployment copies on Agave 4.5
+
+Each deployment uses compact headers and folded returns. The previous
+comparison added short loads on direct-call programs. This run also shares
+identical return paths and relocates Hopper write checkers on links with
+verified relocation records. Thirteen images still use the folded copy.
+The [method and limits](audit/gate-calls-2026-12-15/README.md) explain which
+links qualify. The packing comparison uses the same source on both sides. The
+treasury row below compares the previous and current proposals, both packed.
+The three proposal operations now take 1,548, 172 and 251 CU.
+
+| Program | Previous bytes | New bytes | Lowest peer bytes | Previous CU | New CU |
+|---|---:|---:|---:|---|---|
+| Checked hello | 384 | 384 | 240 (log only) | 112 | 112 |
+| Counter | 2,768 | 2,752 | 2,760 | 1,444 / 322 | 1,444 / 322 |
+| Vault | 5,616 | 5,400 | 5,520 | 1,353 / 1,231 / 84 / 105 | 1,351 / 1,230 / 84 / 105 |
+| Treasury deposit | 17,000 | 17,432 | 18,920 | 1,212 | 1,212 |
+
+Hopper leads on three deployment sizes and 16 instructions. The checked r2
+hello takes 119 CU in 648 bytes. The default counter uses 18 data bytes
+and 375,950 lamports. Storing the authority with any valid nonzero bump
+and live rent gives a 2,576-byte program and 164 CU updates at 50 data
+bytes and 458,350 lamports. [All deployment rows](audit/account-tail-2026-12-15/packed.md)
+
+### Why the binary ranking changed
+
+Against the five default builds Hopper has the smallest ELF on all four
+workloads. Adding Pina options leaves three wins. Including Pinocchio r2
+leaves two wins and one tie. The [size history](audit/binary-size-2026-12-15/sizes.md) holds the
+Hopper builds fixed for that comparison. The full peer set determines
+the headline result.
+
+After the [previous binary reductions](audit/binary-size-2026-12-15/README.md),
+the signed rent calculation removed another 16 bytes from counter and
+vault. All 17 CU readings and five account sizes held steady. The [two-account reader](audit/counter-layout-2026-12-15/README.md)
+then removed another 24 bytes and three update CU from the counter while
+allowing its header to shrink by one byte. The [shared error conversion](audit/tag9-2026-12-15/README.md) saved
+eight bytes on counter, vault and treasury. The [dispatcher](audit/layout-identity-2026-12-15/README.md)
+saved another eight bytes on each. The [close and transfer changes](audit/vault-dispatch-2026-12-15/README.md)
+then saved 120 bytes each on vault and treasury. Vault now beats
+Pinocchio r2 by 32 bytes. Treasury member removal fell from 185 to 175 CU.
+[Replays and rejected changes](audit/counter-size-2026-12-15/README.md)
+
+### The 167 CU counter from 0.6.0
+
+The [release build and its Agave 4.5 replay](audit/counter-size-2026-12-15/history.md)
+have the same ELF hash. Both store the authority, accept any valid
+nonzero bump and read live rent. The 0.6.0 program measured 3,160 bytes,
+1,458 CU to create and 167 CU to update. The current program measures
+3,008 bytes, 1,457 CU to create and 165 CU to update. At the same rent
+rate the account fell from 57 bytes and 476,375 lamports to 50 bytes
+and 458,350 lamports. The default hashed counter has a smaller account.
+
+### Hello and counter variants
+
+| Hello, sBPF v3 | Program bytes | CU |
+|---|---:|---:|
+| Hopper (substrate) | 592 | 105 |
+| Hopper (macro) | 736 | 112 |
+| Pinocchio (pina reference, rebuilt here) | 2,520 | 111 |
+
+| PDA counter, sBPF v3 | Program bytes | Create CU | Update CU | Account bytes | Rent (lamports) |
+|---|---:|---:|---:|---:|---:|
+| Hopper (substrate) | 4,680 | 1,469 | 336 | 10 | 355,350 |
+| Hopper (macro) | 3,200 | 1,447 | 325 | 18 | 375,950 |
+| Hopper (macro, account walk) | 3,904 | 1,472 | 333 | 18 | 375,950 |
+| Hopper (macro, stored seeds) | 3,424 | 3,040 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump) | 3,008 | 1,457 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump, quoted rent) | 2,776 | 1,335 | 165 | 50 | 458,350 |
+| Pinocchio (pina reference, rebuilt here) | 5,336 | 1,489 | 1,719 | 10 | 355,350 |
+
+The hashed and stored-authority counters both use `tag9`.
+The stored-authority layout requires the exact seed tag `0x5d`. The released 0.6.0 layout keeps its 16-byte header. Changing
+the layout of an existing account requires a migration.
+The macro hello checks the instruction tag, account count and signature.
+The raw hello and Pinocchio reference log without those checks.
+The default macro counter checks the owner, layout fingerprint, signer,
+borrow and write permissions. The 32-byte authority saves one hash
+per update. A quoted balance takes eight extra instruction bytes.
+The runtime rejects an underfunded new account.
+
+[All 17 instructions and account sizes](audit/account-tail-2026-12-15/scorecard.md) · [Reproduce the comparison](audit/account-tail-2026-12-15/README.md#reproduction)
+
+### Fixed account header
+
+The [10-byte header](audit/fixed-header-2026-12-15/README.md) keeps the
+eight-byte fingerprint and packs the version and epoch into a single byte.
+The [nine-byte header](audit/tag9-2026-12-15/README.md) packs the counter's
+discriminator into that control byte. The full eight-byte fingerprint
+follows. Refusing a malformed tag costs 38 CU and a malformed fingerprint
+costs 41 CU. The [seeded format](audit/seeded-tag-2026-12-15/README.md) uses exactly
+`0x5d` for version one at epoch one and checks the full fingerprint at byte 1.
+Existing accounts keep their selected format until migrated.
+
+In a [same-address replay](audit/layout-identity-2026-12-15/README.md),
+two programs created accounts that differed only in their fingerprints.
+Each rejected the other's layout. Three 17-byte counter experiments cost
+more to reject some bad inputs. The table uses the retained nine-byte header.
+
+| Layout | Hopper bytes | Minimum lamports | Smallest peer bytes | Peer minimum lamports |
+|---|---:|---:|---:|---:|
+| Counter | 18 | 375,950 | 10 | 355,350 |
+| Vault | 58 | 478,950 | 50 | 458,350 |
+| Treasury | 93 | 569,075 | 85 | 548,475 |
+| Member | 91 | 563,925 | 83 | 543,325 |
+| Proposal, short | 146 | 705,550 | 138 | 684,950 |
+
+The last two peer cells include local r2 controls with matching packing.
+The unmodified r2 member and proposal use 84 and 148 bytes respectively.
+The [full-width form](audit/account-tail-2026-12-15/nonces.json) of the
+Hopper proposal uses 156 bytes and 731,300 lamports.
+
+[Packing the role and enabled flag](audit/member-storage-2026-12-15/README.md)
+saved one byte and 2,575 lamports per member. Treasury shrank by 32 bytes.
+Update, approve and execute each saved one CU. Migrating an existing
+member requires rewriting the body and changing its fingerprint.
+
+In the earlier seeded-header comparison, twelve instructions cost less than in the [prior run](audit/tag9-2026-12-15/README.md).
+Treasury deposit fell from 1,217 to 1,215 CU. The vault ELF shrank by
+24 bytes and treasury by 248. The later dispatcher change reduced the counter ELF by eight bytes.
+Hello kept its size and instruction cost. [Replays and checks](audit/seeded-tag-2026-12-15/README.md)
+
+## Historical results
+
+Earlier runs below keep their original compilers, runtimes and rent schedules.
+
 ## December 14: every checked call checks before it writes
 
 The body the round below gave to calls of six accounts or more now runs for every call, and the one call that measured worse in it, the token interface's `TransferChecked`, keeps the order it had under `cpi::invoke_signed_in_one_pass`. A `u64` through a generated typed call went from 1,578 CU to 1,515, two calls over a held account from 3,008 to 2,889, a transfer in the write gate suite from 668 to 541 and a token escrow `make` from 6,877 to 6,810. Across all 88 workspace programs 13 shrank, by 5,232 bytes between them, and none grew. In the compiled suites of the programs that changed, 84 compute unit figures fell, 169 are the same and 1 rose by 4, on a path that makes no call. The four comparison programs are byte for byte what they were, so every row below stands. [Every program and suite, the trials and the trace of the one dearer path](audit/narrow-calls-2026-12-14/README.md)
@@ -79,7 +277,7 @@ unmodified and rebuilt and measured by the same script,
 `scripts/bench-framework-comparison.py`. Every program logs one line per
 instruction.
 
-| Local Mollusk run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Archived local run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,376 B |
 | PDA counter, create | 1,490 CU | 1,469 CU | 1,448 CU |
@@ -131,9 +329,7 @@ account are the two compute units between the two Hopper update rows.
 
 ### sBPF v3, next to the published frameworks
 
-The same script builds every Hopper program as sBPF v3 as well, and the
-[full table](bench/framework-comparison/results/RESULTS.txt) prints those
-rows next to pina's published table at pina commit `d09c6f379fbf`.
+The [0.6.0 capture](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/v0.6.0/bench/framework-comparison/results/results.json) compared Hopper with Pina's published table at commit `d09c6f379fbf`. The current builds appear [above](#hello-and-counter-variants).
 
 | PDA counter, sBPF v3 | Program size | Create | Update |
 |---|---:|---:|---:|
@@ -450,7 +646,7 @@ pina's framework-comparison fixtures, rebuilt with the current toolchain
 Mollusk. The Pinocchio column is pina's own hand-written fixture, rebuilt and
 measured by the same script, `scripts/bench-framework-comparison.py`. A bound account validates the current layout each time it takes a new typed borrow. On this counter, rechecking the header cost 6 CU per update and 64 executable bytes on sBPF v0 relative to the October admission-only experiment.
 
-| Local Mollusk run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
+| Archived local run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
 |---|---:|---:|---:|
 | Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,376 B |
 | PDA counter, create | 1,490 CU | 1,469 CU | 1,448 CU |

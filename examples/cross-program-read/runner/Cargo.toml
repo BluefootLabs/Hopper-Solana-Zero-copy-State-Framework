@@ -9,13 +9,13 @@ description = "Devnet runner for the Hopper cross-program read proof."
 [dependencies]
 hopper = { path = "../../..", package = "hopper-lang", default-features = false }
 hopper-xp-program-a = { path = "../program-a" }
-solana-client = { version = "=4.2.1" }
+solana-client = { version = "=4.5.0" }
 solana-commitment-config = { version = "=3.1.1" }
-solana-instruction = { version = "=3.4.0" }
-solana-keypair = { version = "=3.1.2" }
-solana-pubkey = { version = "=4.2.1" }
-solana-signer = { version = "=3.0.1" }
-solana-transaction = { version = "=4.1.4", features = ["serde", "wincode"] }
+solana-instruction = { version = "4.0.0" }
+solana-keypair = { version = "4.0.0" }
+solana-pubkey = { version = "4.4.0" }
+solana-signer = { version = "4.0.0" }
+solana-transaction = { version = "6.0.0", features = ["serde", "wincode"] }
 
 [lints]
 workspace = true

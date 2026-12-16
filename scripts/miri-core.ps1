@@ -30,3 +30,7 @@ cargo +nightly miri test -p hopper-runtime --lib --features touch-map -- `
     native_boundary `
     borrow_registry::tests
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+$env:MIRIFLAGS = "-Zmiri-tree-borrows -Zmiri-strict-provenance"
+cargo +nightly miri test -p hopper-native --lib -- account_pair_ project::tests
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -731,7 +731,7 @@
   {
    "id": "crates/hopper-core/src/abi/mod.rs::WireType#1",
    "file": "crates/hopper-core/src/abi/mod.rs",
-   "line": 32,
+   "line": 34,
    "kind": "trait",
    "function": "WireType",
    "type": null,
@@ -811,6 +811,7 @@
     "crates/hopper-core/tests/checks_and_views.rs",
     "examples/hopper-orderbook/tests/devnet.rs",
     "tests/declare_program_views.rs",
+    "tests/header12.rs",
     "tests/layout_overlay_offsets.rs"
    ],
    "reached_through": null,
@@ -1409,6 +1410,9 @@
    "justification_class": "specific",
    "tests": [
     "crates/hopper-core/tests/unsafe_boundary_tests.rs",
+    "tests/fixed_header.rs",
+    "tests/header11.rs",
+    "tests/header12.rs",
     "tests/segment_descriptor_validation.rs",
     "tools/hopper-cli/src/cmd/contention.rs (test module)"
    ],
@@ -1580,8 +1584,8 @@
     "crates/hopper-native/tests/mapped_borrows.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
-    "tests/layout_overlay_offsets.rs",
-    "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
+    "tests/header12.rs",
+    "tests/layout_overlay_offsets.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -1632,7 +1636,7 @@
   {
    "id": "crates/hopper-core/src/accounts/hopper_account.rs::owner#1",
    "file": "crates/hopper-core/src/accounts/hopper_account.rs",
-   "line": 104,
+   "line": 103,
    "kind": "fn",
    "function": "owner",
    "type": "HopperAccount",
@@ -1649,7 +1653,7 @@
   {
    "id": "crates/hopper-core/src/accounts/hopper_account.rs::owner#2",
    "file": "crates/hopper-core/src/accounts/hopper_account.rs",
-   "line": 106,
+   "line": 105,
    "kind": "block",
    "function": "owner",
    "type": "HopperAccount",
@@ -2239,8 +2243,8 @@
     "crates/hopper-native/tests/mapped_borrows.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
-    "tests/layout_overlay_offsets.rs",
-    "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
+    "tests/header12.rs",
+    "tests/layout_overlay_offsets.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -2896,7 +2900,7 @@
   {
    "id": "crates/hopper-core/src/manifest.rs::as_bytes#1",
    "file": "crates/hopper-core/src/manifest.rs",
-   "line": 176,
+   "line": 184,
    "kind": "block",
    "function": "as_bytes",
    "type": "AccountLayoutEntry",
@@ -2926,7 +2930,7 @@
   {
    "id": "crates/hopper-core/src/manifest.rs::AccountLayoutEntry#1",
    "file": "crates/hopper-core/src/manifest.rs",
-   "line": 187,
+   "line": 195,
    "kind": "impl",
    "function": "AccountLayoutEntry",
    "type": null,
@@ -2943,7 +2947,7 @@
   {
    "id": "crates/hopper-core/src/manifest.rs::AccountLayoutEntry#2",
    "file": "crates/hopper-core/src/manifest.rs",
-   "line": 188,
+   "line": 196,
    "kind": "impl",
    "function": "AccountLayoutEntry",
    "type": null,
@@ -2960,7 +2964,7 @@
   {
    "id": "crates/hopper-core/src/manifest.rs::as_bytes#2",
    "file": "crates/hopper-core/src/manifest.rs",
-   "line": 228,
+   "line": 236,
    "kind": "block",
    "function": "as_bytes",
    "type": "ProgramManifestHeader",
@@ -2990,7 +2994,7 @@
   {
    "id": "crates/hopper-core/src/manifest.rs::ProgramManifestHeader#1",
    "file": "crates/hopper-core/src/manifest.rs",
-   "line": 245,
+   "line": 253,
    "kind": "impl",
    "function": "ProgramManifestHeader",
    "type": null,
@@ -3007,7 +3011,7 @@
   {
    "id": "crates/hopper-core/src/manifest.rs::ProgramManifestHeader#2",
    "file": "crates/hopper-core/src/manifest.rs",
-   "line": 246,
+   "line": 254,
    "kind": "impl",
    "function": "ProgramManifestHeader",
    "type": null,
@@ -3024,7 +3028,7 @@
   {
    "id": "crates/hopper-core/src/manifest.rs::parse#1",
    "file": "crates/hopper-core/src/manifest.rs",
-   "line": 278,
+   "line": 286,
    "kind": "block",
    "function": "parse",
    "type": "ProgramManifestView",
@@ -3041,7 +3045,7 @@
   {
    "id": "crates/hopper-core/src/manifest.rs::entry#1",
    "file": "crates/hopper-core/src/manifest.rs",
-   "line": 319,
+   "line": 327,
    "kind": "block",
    "function": "entry",
    "type": "ProgramManifestView",
@@ -3127,7 +3131,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 2409,
+   "line": 2468,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3144,7 +3148,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 4589,
+   "line": 4650,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3161,7 +3165,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 4626,
+   "line": 4687,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3178,7 +3182,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::expand_inner#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 7954,
+   "line": 8083,
    "kind": "block",
    "function": "expand_inner",
    "type": null,
@@ -3195,7 +3199,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8236,
+   "line": 8365,
    "kind": "fn",
    "function": "__hopper_view_at",
    "type": null,
@@ -3212,7 +3216,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::raw_unchecked#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 8777,
+   "line": 8906,
    "kind": "fn",
    "function": "raw_unchecked",
    "type": null,
@@ -3229,7 +3233,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11795,
+   "line": 11948,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3246,7 +3250,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11812,
+   "line": 11965,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3263,7 +3267,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11825,
+   "line": 11978,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3280,7 +3284,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::accounts_binding_fragments#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11842,
+   "line": 11995,
    "kind": "block",
    "function": "accounts_binding_fragments",
    "type": null,
@@ -3297,7 +3301,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#1",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11961,
+   "line": 12114,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3314,7 +3318,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#2",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11968,
+   "line": 12121,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3331,7 +3335,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#3",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11975,
+   "line": 12128,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3348,7 +3352,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#4",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11983,
+   "line": 12136,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3365,7 +3369,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#5",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 11990,
+   "line": 12143,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3382,7 +3386,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#6",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 12001,
+   "line": 12154,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3399,7 +3403,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#7",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 12011,
+   "line": 12164,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3416,7 +3420,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#8",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 12022,
+   "line": 12175,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3433,7 +3437,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#9",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 12030,
+   "line": 12183,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3450,7 +3454,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#10",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 12038,
+   "line": 12191,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3467,7 +3471,7 @@
   {
    "id": "crates/hopper-macros-proc/src/context.rs::wrapper_init_expr#11",
    "file": "crates/hopper-macros-proc/src/context.rs",
-   "line": 12045,
+   "line": 12198,
    "kind": "block",
    "function": "wrapper_init_expr",
    "type": null,
@@ -3758,7 +3762,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#1",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 996,
+   "line": 1266,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3775,7 +3779,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#2",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1000,
+   "line": 1270,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3792,7 +3796,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand#3",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1010,
+   "line": 1280,
    "kind": "impl",
    "function": "expand",
    "type": null,
@@ -3809,7 +3813,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#1",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1815,
+   "line": 2091,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3826,7 +3830,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#2",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1819,
+   "line": 2095,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3843,7 +3847,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::expand_compact#3",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 1829,
+   "line": 2105,
    "kind": "impl",
    "function": "expand_compact",
    "type": null,
@@ -3860,7 +3864,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::declared_seeds#1",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 2187,
+   "line": 2477,
    "kind": "impl",
    "function": "declared_seeds",
    "type": null,
@@ -3877,7 +3881,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::declared_seeds#2",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 2189,
+   "line": 2479,
    "kind": "impl",
    "function": "declared_seeds",
    "type": null,
@@ -3894,7 +3898,7 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::declared_seeds#3",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 2191,
+   "line": 2481,
    "kind": "impl",
    "function": "declared_seeds",
    "type": null,
@@ -3911,12 +3915,12 @@
   {
    "id": "crates/hopper-macros-proc/src/state.rs::declared_seeds#4",
    "file": "crates/hopper-macros-proc/src/state.rs",
-   "line": 2199,
+   "line": 2489,
    "kind": "impl",
    "function": "declared_seeds",
    "type": null,
    "public": false,
-   "justification": "the block type has alignment 1 and no padding (asserted above) and ends in `bump: u8`; it starts where the layout's fields end, which is where the typed projection stops, and `LEN` is that offset plus its size; every stored part is one of its fields before the bump, at the offset the fields before it add up to.",
+   "justification": "the block type has alignment 1 and no padding (asserted above) and ends in `bump: u8`. It follows the layout's fields end, which is where the typed projection stops. The fixed block ends at or before LEN. Every Stored part is one of its fields before the bump, at the offset the fields before it add up to.",
    "justification_class": "specific",
    "tests": [],
    "reached_through": null,
@@ -4017,7 +4021,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_init!#1",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 917,
+   "line": 948,
    "kind": "block",
    "function": "hopper_init!",
    "type": null,
@@ -4031,12 +4035,12 @@
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 9,
-   "sha256": "edd9fddd76663bb030b43ee023f52de61dfd67e545141626850d2ddde00083b7"
+   "sha256": "12c1f45ccd2bbf8d50b76d6c12e8a755759cb3dfa81629db336e38ae9dcee069"
   },
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_init!#2",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 943,
+   "line": 974,
    "kind": "block",
    "function": "hopper_init!",
    "type": null,
@@ -4055,7 +4059,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_interface!#1",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 1664,
+   "line": 1695,
    "kind": "impl",
    "function": "hopper_interface!",
    "type": null,
@@ -4072,7 +4076,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_interface!#2",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 1667,
+   "line": 1698,
    "kind": "impl",
    "function": "hopper_interface!",
    "type": null,
@@ -4089,7 +4093,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::hopper_interface!#3",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 1680,
+   "line": 1711,
    "kind": "impl",
    "function": "hopper_interface!",
    "type": null,
@@ -4106,7 +4110,7 @@
   {
    "id": "crates/hopper-macros/src/lib.rs::load_unverified#2",
    "file": "crates/hopper-macros/src/lib.rs",
-   "line": 1901,
+   "line": 1932,
    "kind": "block",
    "function": "load_unverified",
    "type": null,
@@ -4607,6 +4611,7 @@
    "tests": [
     "bench/lifecycle/native/src/lib.rs",
     "bench/lifecycle/runtime/src/lib.rs",
+    "crates/hopper-native/src/raw_input.rs (test module)",
     "crates/hopper-native/tests/mapped_borrows.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "crates/hopper-runtime/src/cpi.rs (test module)"
@@ -4630,6 +4635,7 @@
    "tests": [
     "bench/lifecycle/runtime/src/lib.rs",
     "bench/route-legs/venue/src/lib.rs",
+    "crates/hopper-native/src/raw_input.rs (test module)",
     "crates/hopper-native/tests/mapped_borrows.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "crates/hopper-runtime/src/cpi.rs (test module)"
@@ -4641,26 +4647,26 @@
    "sha256": "78ef69fa853f60a325579e05a241ed4b69015fac8d26ba2b328898ed7536344b"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::acquire_shared#1",
+   "id": "crates/hopper-native/src/account_view.rs::borrow_state_ptr#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 304,
+   "line": 297,
    "kind": "block",
-   "function": "acquire_shared",
+   "function": "borrow_state_ptr",
    "type": "AccountView",
    "public": null,
-   "justification": "`self.raw` is a valid `RuntimeAccount`; `borrow_state` is its first byte. Taking a `*mut u8` to it creates no aliasing reference.",
+   "justification": "each view points at a live record. Keep the original pointer's permissions so another view can inspect this byte while a guard holds the pointer for its eventual release.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "project",
+   "reached_through": "borrow_mut_unborrowed",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
-   "sha256": "3b08d50ed0ec0a7f7c19a6af6c53d11fd65901b23ce0e5c56bc8a5158dc1505b"
+   "sha256": "cf1c5941a4a0fcbd5607ef92902520ad53f2cbabcb56b6ab8341461efac0a9a4"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::acquire_shared#2",
+   "id": "crates/hopper-native/src/account_view.rs::acquire_shared#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 307,
+   "line": 313,
    "kind": "block",
    "function": "acquire_shared",
    "type": "AccountView",
@@ -4675,9 +4681,9 @@
    "sha256": "3e107da360b00a562ccf825ffbd99f3edfaf2845bdb02e3453e559c3836c2029"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::acquire_shared#3",
+   "id": "crates/hopper-native/src/account_view.rs::acquire_shared#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 314,
+   "line": 320,
    "kind": "block",
    "function": "acquire_shared",
    "type": "AccountView",
@@ -4694,7 +4700,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::borrow_unchecked#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 328,
+   "line": 334,
    "kind": "fn",
    "function": "borrow_unchecked",
    "type": "AccountView",
@@ -4713,7 +4719,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::borrow_unchecked#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 334,
+   "line": 340,
    "kind": "block",
    "function": "borrow_unchecked",
    "type": "AccountView",
@@ -4732,7 +4738,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::borrow_unchecked_mut#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 351,
+   "line": 357,
    "kind": "fn",
    "function": "borrow_unchecked_mut",
    "type": "AccountView",
@@ -4751,7 +4757,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::borrow_unchecked_mut#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 357,
+   "line": 363,
    "kind": "block",
    "function": "borrow_unchecked_mut",
    "type": "AccountView",
@@ -4770,37 +4776,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::try_borrow#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 371,
-   "kind": "block",
-   "function": "try_borrow",
-   "type": "AccountView",
-   "public": null,
-   "justification": "`self.raw` is a valid `RuntimeAccount` for this account (entrypoint invariant); `borrow_state` is its first byte. Taking a `*mut u8` to it does not create an aliasing reference.",
-   "justification_class": "specific",
-   "tests": [
-    "bench/anchor-idl/caller/src/lib.rs",
-    "bench/anchor-idl/drift_faucet.rs",
-    "bench/anchor-idl/replacement/src/lib.rs",
-    "bench/function-lab/program/src/lib.rs",
-    "bench/intent-mldsa/src/lib.rs",
-    "bench/lifecycle/native/src/lib.rs",
-    "bench/lifecycle/runtime/src/lib.rs",
-    "bench/route-legs/venue/src/lib.rs",
-    "crates/hopper-core/src/account/lifecycle.rs (test module)",
-    "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
-   ],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "by name",
-   "lines_of_code": 1,
-   "sha256": "3b08d50ed0ec0a7f7c19a6af6c53d11fd65901b23ce0e5c56bc8a5158dc1505b"
-  },
-  {
-   "id": "crates/hopper-native/src/account_view.rs::try_borrow#2",
-   "file": "crates/hopper-native/src/account_view.rs",
-   "line": 374,
+   "line": 377,
    "kind": "block",
    "function": "try_borrow",
    "type": "AccountView",
@@ -4818,8 +4794,8 @@
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
+    "crates/hopper-native/src/raw_input.rs (test module)",
+    "crates/hopper-native/tests/borrow_aware_readers.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4828,9 +4804,9 @@
    "sha256": "3e107da360b00a562ccf825ffbd99f3edfaf2845bdb02e3453e559c3836c2029"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::try_borrow#3",
+   "id": "crates/hopper-native/src/account_view.rs::try_borrow#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 385,
+   "line": 388,
    "kind": "block",
    "function": "try_borrow",
    "type": "AccountView",
@@ -4848,8 +4824,8 @@
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
+    "crates/hopper-native/src/raw_input.rs (test module)",
+    "crates/hopper-native/tests/borrow_aware_readers.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4858,9 +4834,9 @@
    "sha256": "a714f3a3f54ada72551811c811e8573d9be771e04b64b86d38887eeb1ef88e16"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::try_borrow#4",
+   "id": "crates/hopper-native/src/account_view.rs::try_borrow#3",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 390,
+   "line": 393,
    "kind": "block",
    "function": "try_borrow",
    "type": "AccountView",
@@ -4878,8 +4854,8 @@
     "bench/route-legs/venue/src/lib.rs",
     "crates/hopper-core/src/account/lifecycle.rs (test module)",
     "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/borrow_aware_readers.rs",
-    "crates/hopper-native/tests/cpi_borrow_preflight.rs"
+    "crates/hopper-native/src/raw_input.rs (test module)",
+    "crates/hopper-native/tests/borrow_aware_readers.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -4890,37 +4866,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::try_borrow_mut#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 402,
-   "kind": "block",
-   "function": "try_borrow_mut",
-   "type": "AccountView",
-   "public": null,
-   "justification": "`self.raw` is a valid `RuntimeAccount`; `borrow_state` is its first byte. The `*mut u8` does not create an aliasing reference.",
-   "justification_class": "specific",
-   "tests": [
-    "bench/anchor-idl/drift_faucet.rs",
-    "bench/anchor-idl/replacement/src/lib.rs",
-    "bench/borrowed-args/program/src/lib.rs",
-    "bench/borrowed-slices/program/src/lib.rs",
-    "bench/function-lab/program/src/lib.rs",
-    "bench/held-growth/program/src/lib.rs",
-    "bench/lifecycle/native/src/lib.rs",
-    "bench/route-legs/venue/src/lib.rs",
-    "bench/runtime-gate/program/src/lib.rs",
-    "crates/hopper-core/src/account/lifecycle.rs (test module)",
-    "crates/hopper-core/src/frame/mod.rs (test module)",
-    "crates/hopper-native/src/project.rs (test module)"
-   ],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "by name",
-   "lines_of_code": 1,
-   "sha256": "3b08d50ed0ec0a7f7c19a6af6c53d11fd65901b23ce0e5c56bc8a5158dc1505b"
-  },
-  {
-   "id": "crates/hopper-native/src/account_view.rs::try_borrow_mut#2",
-   "file": "crates/hopper-native/src/account_view.rs",
-   "line": 405,
+   "line": 406,
    "kind": "block",
    "function": "try_borrow_mut",
    "type": "AccountView",
@@ -4948,9 +4894,9 @@
    "sha256": "0908690f51398fe9f52ba8977f7a6064833d62a5bf50478f30840db4575f4f1d"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::try_borrow_mut#3",
+   "id": "crates/hopper-native/src/account_view.rs::try_borrow_mut#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 410,
+   "line": 411,
    "kind": "block",
    "function": "try_borrow_mut",
    "type": "AccountView",
@@ -4980,7 +4926,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::borrow_mut_unborrowed#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 427,
+   "line": 428,
    "kind": "fn",
    "function": "borrow_mut_unborrowed",
    "type": "AccountView",
@@ -4993,32 +4939,13 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 16,
-   "sha256": "6ab3c753024ec72b26aff10d81038c5d99ac8800ca1125ffc958d0f7e04fb181"
+   "lines_of_code": 13,
+   "sha256": "85d7d85ba1fbe629324cfd4006cca20c0f9622470d05b8a86779bdce932701f9"
   },
   {
    "id": "crates/hopper-native/src/account_view.rs::borrow_mut_unborrowed#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 431,
-   "kind": "block",
-   "function": "borrow_mut_unborrowed",
-   "type": "AccountView",
-   "public": null,
-   "justification": "`self.raw` points to this view's live `RuntimeAccount` header, whose leading byte is `borrow_state`; forming the raw pointer creates no aliasing reference.",
-   "justification_class": "specific",
-   "tests": [
-    "crates/hopper-runtime/src/unsafe_site_tests.rs"
-   ],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "by name",
-   "lines_of_code": 1,
-   "sha256": "3b08d50ed0ec0a7f7c19a6af6c53d11fd65901b23ce0e5c56bc8a5158dc1505b"
-  },
-  {
-   "id": "crates/hopper-native/src/account_view.rs::borrow_mut_unborrowed#3",
-   "file": "crates/hopper-native/src/account_view.rs",
-   "line": 434,
+   "line": 432,
    "kind": "block",
    "function": "borrow_mut_unborrowed",
    "type": "AccountView",
@@ -5035,9 +4962,9 @@
    "sha256": "0908690f51398fe9f52ba8977f7a6064833d62a5bf50478f30840db4575f4f1d"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::borrow_mut_unborrowed#4",
+   "id": "crates/hopper-native/src/account_view.rs::borrow_mut_unborrowed#3",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 440,
+   "line": 438,
    "kind": "block",
    "function": "borrow_mut_unborrowed",
    "type": "AccountView",
@@ -5056,33 +4983,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::segment_ref#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 469,
-   "kind": "block",
-   "function": "segment_ref",
-   "type": "AccountView",
-   "public": null,
-   "justification": "Takes the address of the borrow-state byte inside the live header and reads it. The pointer is used by this function and by the guard that releases the borrow, nowhere else.",
-   "justification_class": "specific",
-   "tests": [
-    "bench/lifecycle/runtime/src/lib.rs",
-    "crates/hopper-core/src/frame/mod.rs (test module)",
-    "crates/hopper-core/tests/competitor_bug_classes.rs",
-    "crates/hopper-native/tests/unsafe_accessors.rs",
-    "crates/hopper-runtime/src/account.rs (test module)",
-    "crates/hopper-runtime/src/context.rs (test module)",
-    "tests/hopper-trybuild/tests/ui/fail/segment_ref_u64_rejected.rs",
-    "tests/hopper-trybuild/tests/ui/pass/overlay_wire_types_accepted.rs"
-   ],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "by name",
-   "lines_of_code": 1,
-   "sha256": "3b08d50ed0ec0a7f7c19a6af6c53d11fd65901b23ce0e5c56bc8a5158dc1505b"
-  },
-  {
-   "id": "crates/hopper-native/src/account_view.rs::segment_ref#2",
-   "file": "crates/hopper-native/src/account_view.rs",
-   "line": 471,
+   "line": 466,
    "kind": "block",
    "function": "segment_ref",
    "type": "AccountView",
@@ -5106,9 +5007,9 @@
    "sha256": "3e107da360b00a562ccf825ffbd99f3edfaf2845bdb02e3453e559c3836c2029"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::segment_ref#3",
+   "id": "crates/hopper-native/src/account_view.rs::segment_ref#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 481,
+   "line": 476,
    "kind": "block",
    "function": "segment_ref",
    "type": "AccountView",
@@ -5132,9 +5033,9 @@
    "sha256": "a714f3a3f54ada72551811c811e8573d9be771e04b64b86d38887eeb1ef88e16"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::segment_ref#4",
+   "id": "crates/hopper-native/src/account_view.rs::segment_ref#3",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 490,
+   "line": 485,
    "kind": "block",
    "function": "segment_ref",
    "type": "AccountView",
@@ -5158,9 +5059,9 @@
    "sha256": "c0dc9f84277880e2cbd506e6e1ed119db40504c18af9bcc9bb481f76a8fc53ae"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::segment_ref#5",
+   "id": "crates/hopper-native/src/account_view.rs::segment_ref#4",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 492,
+   "line": 487,
    "kind": "block",
    "function": "segment_ref",
    "type": "AccountView",
@@ -5186,7 +5087,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::segment_ref_unchecked#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 506,
+   "line": 501,
    "kind": "fn",
    "function": "segment_ref_unchecked",
    "type": "AccountView",
@@ -5205,7 +5106,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::segment_ref_unchecked#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 513,
+   "line": 508,
    "kind": "block",
    "function": "segment_ref_unchecked",
    "type": "AccountView",
@@ -5224,7 +5125,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::segment_ref_unchecked#3",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 515,
+   "line": 510,
    "kind": "block",
    "function": "segment_ref_unchecked",
    "type": "AccountView",
@@ -5243,37 +5144,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::segment_mut#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 543,
-   "kind": "block",
-   "function": "segment_mut",
-   "type": "AccountView",
-   "public": null,
-   "justification": "`check_borrow_mut` above proved no borrow is live. The borrow-state byte of the live header is set to 0 (exclusive); the pointer to it is kept only by the guard that restores it.",
-   "justification_class": "specific",
-   "tests": [
-    "bench/lifecycle/runtime/src/lib.rs",
-    "bench/runtime-gate/program/src/lib.rs",
-    "crates/hopper-core/src/frame/mod.rs (test module)",
-    "crates/hopper-native/tests/loader_input_conformance.rs",
-    "crates/hopper-native/tests/unsafe_accessors.rs",
-    "crates/hopper-runtime/src/account.rs (test module)",
-    "crates/hopper-runtime/src/context.rs (test module)",
-    "crates/hopper-runtime/src/write_policy.rs (test module)",
-    "crates/hopper-runtime/tests/competitor_bug_classes.rs",
-    "tests/composite_options_integration.rs",
-    "tests/exact_cell_accessors_integration.rs",
-    "tests/seq_tail_integration.rs"
-   ],
-   "reached_through": null,
-   "on_chain_only": false,
-   "test_attribution": "by name",
-   "lines_of_code": 1,
-   "sha256": "3b08d50ed0ec0a7f7c19a6af6c53d11fd65901b23ce0e5c56bc8a5158dc1505b"
-  },
-  {
-   "id": "crates/hopper-native/src/account_view.rs::segment_mut#2",
-   "file": "crates/hopper-native/src/account_view.rs",
-   "line": 545,
+   "line": 537,
    "kind": "block",
    "function": "segment_mut",
    "type": "AccountView",
@@ -5301,9 +5172,9 @@
    "sha256": "0908690f51398fe9f52ba8977f7a6064833d62a5bf50478f30840db4575f4f1d"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::segment_mut#3",
+   "id": "crates/hopper-native/src/account_view.rs::segment_mut#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 554,
+   "line": 546,
    "kind": "block",
    "function": "segment_mut",
    "type": "AccountView",
@@ -5331,9 +5202,9 @@
    "sha256": "5e8dbe28041a647040a71a41828fccd213a24f027c8eb0b33b37e9c34544d421"
   },
   {
-   "id": "crates/hopper-native/src/account_view.rs::segment_mut#4",
+   "id": "crates/hopper-native/src/account_view.rs::segment_mut#3",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 556,
+   "line": 548,
    "kind": "block",
    "function": "segment_mut",
    "type": "AccountView",
@@ -5363,7 +5234,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::segment_mut_unchecked#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 571,
+   "line": 563,
    "kind": "fn",
    "function": "segment_mut_unchecked",
    "type": "AccountView",
@@ -5382,7 +5253,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::segment_mut_unchecked#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 578,
+   "line": 570,
    "kind": "block",
    "function": "segment_mut_unchecked",
    "type": "AccountView",
@@ -5401,7 +5272,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::segment_mut_unchecked#3",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 580,
+   "line": 572,
    "kind": "block",
    "function": "segment_mut_unchecked",
    "type": "AccountView",
@@ -5420,7 +5291,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::raw_ref#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 589,
+   "line": 581,
    "kind": "fn",
    "function": "raw_ref",
    "type": "AccountView",
@@ -5442,7 +5313,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::raw_mut#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 599,
+   "line": 591,
    "kind": "fn",
    "function": "raw_mut",
    "type": "AccountView",
@@ -5462,7 +5333,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::resize#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 657,
+   "line": 649,
    "kind": "block",
    "function": "resize",
    "type": "AccountView",
@@ -5472,16 +5343,16 @@
    "tests": [
     "bench/framework-comparison/verifier/tests/borrowed_args_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs",
     "bench/framework-comparison/verifier/tests/lifecycle_sbf.rs",
     "bench/framework-comparison/verifier/tests/pda_boundaries_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs",
     "bench/lifecycle/runtime/src/lib.rs",
     "bench/route-legs/router/src/lib.rs",
     "crates/hopper-macros-proc/src/program.rs (test module)",
     "crates/hopper-native/tests/loader_input_conformance.rs",
-    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
-    "crates/hopper-runtime/src/write_policy.rs (test module)",
-    "crates/hopper-solana/src/crypto/ed25519.rs (test module)",
-    "crates/hopper-solana/src/crypto/secp256k1.rs (test module)"
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -5492,7 +5363,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::append_data#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 689,
+   "line": 681,
    "kind": "block",
    "function": "append_data",
    "type": "AccountView",
@@ -5514,7 +5385,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::resize_unchecked#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 724,
+   "line": 716,
    "kind": "fn",
    "function": "resize_unchecked",
    "type": "AccountView",
@@ -5534,7 +5405,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::resize_unchecked#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 730,
+   "line": 722,
    "kind": "block",
    "function": "resize_unchecked",
    "type": "AccountView",
@@ -5554,7 +5425,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::close#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 774,
+   "line": 766,
    "kind": "block",
    "function": "close",
    "type": "AccountView",
@@ -5571,7 +5442,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::close_unchecked#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 793,
+   "line": 785,
    "kind": "fn",
    "function": "close_unchecked",
    "type": "AccountView",
@@ -5590,7 +5461,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::close_unchecked#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 798,
+   "line": 790,
    "kind": "block",
    "function": "close_unchecked",
    "type": "AccountView",
@@ -5609,7 +5480,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::header_word#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 819,
+   "line": 811,
    "kind": "block",
    "function": "header_word",
    "type": "AccountView",
@@ -5628,7 +5499,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::data_ptr_unchecked#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 843,
+   "line": 835,
    "kind": "block",
    "function": "data_ptr_unchecked",
    "type": "AccountView",
@@ -5647,7 +5518,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::disc#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 899,
+   "line": 891,
    "kind": "block",
    "function": "disc",
    "type": "AccountView",
@@ -5667,7 +5538,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::disc_unchecked#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 909,
+   "line": 901,
    "kind": "fn",
    "function": "disc_unchecked",
    "type": "AccountView",
@@ -5684,7 +5555,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::disc_unchecked#2",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 912,
+   "line": 904,
    "kind": "block",
    "function": "disc_unchecked",
    "type": "AccountView",
@@ -5701,7 +5572,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::version#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 927,
+   "line": 919,
    "kind": "block",
    "function": "version",
    "type": "AccountView",
@@ -5720,7 +5591,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::layout_id#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 947,
+   "line": 939,
    "kind": "block",
    "function": "layout_id",
    "type": "AccountView",
@@ -5730,6 +5601,7 @@
    "tests": [
     "crates/hopper-macros-proc/src/state.rs (test module)",
     "crates/hopper-native/tests/borrow_aware_readers.rs",
+    "crates/hopper-sdk/src/fingerprint.rs (test module)",
     "examples/hopper-migration/tests/devnet.rs"
    ],
    "reached_through": null,
@@ -5741,7 +5613,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::read_owner#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 1067,
+   "line": 1059,
    "kind": "block",
    "function": "read_owner",
    "type": "AccountView",
@@ -5764,7 +5636,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::header_u32#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 1082,
+   "line": 1074,
    "kind": "block",
    "function": "header_u32",
    "type": "AccountView",
@@ -5781,7 +5653,7 @@
   {
    "id": "crates/hopper-native/src/account_view.rs::require_signer_and_writable#1",
    "file": "crates/hopper-native/src/account_view.rs",
-   "line": 1174,
+   "line": 1166,
    "kind": "block",
    "function": "require_signer_and_writable",
    "type": "AccountView",
@@ -7153,6 +7025,7 @@
     "tests/compile_fail/stored_seed_is_write_once.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs",
+    "tests/seed_pair.rs",
     "tools/hopper-cli/src/indexed_manifest.rs (test module)"
    ],
    "reached_through": null,
@@ -7797,6 +7670,7 @@
    "tests": [
     "crates/hopper-core/tests/checks_and_views.rs",
     "crates/hopper-native/tests/borrow_aware_readers.rs",
+    "crates/hopper-sdk/src/fingerprint.rs (test module)",
     "crates/hopper-sdk/src/reader.rs (test module)"
    ],
    "reached_through": null,
@@ -9589,7 +9463,7 @@
    "justification": "`MSG` is a static byte string; the pointer and the length describe it.",
    "justification_class": "specific",
    "tests": [],
-   "reached_through": "scan_frame_parts",
+   "reached_through": "account_pair",
    "on_chain_only": true,
    "test_attribution": "by name",
    "lines_of_code": 6,
@@ -9862,9 +9736,169 @@
    "sha256": "7cc117b1ca80eaa493e041f7d3684645b95ae2e7ad2d964c9cf3e94870fdfc9d"
   },
   {
+   "id": "crates/hopper-native/src/raw_input.rs::account_pair#1",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 243,
+   "kind": "fn",
+   "function": "account_pair",
+   "type": null,
+   "public": true,
+   "justification": "The loader input must contain exactly two accounts, with the same lifetime and serialization as in `deserialize_leading_accounts`. When `TABLE` is true, `data` must be the complete instruction in that frame and the SIMD-0449 pointer table must be present.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/raw_input.rs (proof module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 33,
+   "sha256": "cdc1b3d14b5ba7cc23e95b7f08ab03d05a33e282d5a8c37da2a3aa6cf0833d7f"
+  },
+  {
+   "id": "crates/hopper-native/src/raw_input.rs::account_pair#2",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 249,
+   "kind": "block",
+   "function": "account_pair",
+   "type": null,
+   "public": null,
+   "justification": "the first record starts after the count. It has no earlier slot to duplicate. Host fixtures still check its marker.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/raw_input.rs (proof module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "ed11d941de3395549e9a85d25e5a8dc99573c7819308e7f9408ee06c533d78f5"
+  },
+  {
+   "id": "crates/hopper-native/src/raw_input.rs::account_pair#3",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 252,
+   "kind": "block",
+   "function": "account_pair",
+   "type": null,
+   "public": null,
+   "justification": "slot zero has a readable marker even in a malformed fixture.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/raw_input.rs (proof module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "81a700382462c91ea0bb38a9620fd9e368f52b48a9bc4227250655e4475b2940"
+  },
+  {
+   "id": "crates/hopper-native/src/raw_input.rs::account_pair#4",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 258,
+   "kind": "block",
+   "function": "account_pair",
+   "type": null,
+   "public": null,
+   "justification": "slot zero is a canonical record in the supplied frame.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/raw_input.rs (proof module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "8d658deb5591c3b87424f98fecaa5c9a26551661bc787ff79f823c2942634f7a"
+  },
+  {
+   "id": "crates/hopper-native/src/raw_input.rs::account_pair#5",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 262,
+   "kind": "block",
+   "function": "account_pair",
+   "type": null,
+   "public": null,
+   "justification": "the caller guarantees two canonical table pointers, including a repeated pointer when slot one duplicates slot zero.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/raw_input.rs (proof module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "139fe6396eff56fa3e1bcec1cd5ebd612dfd7bd4ca1312e7c2181dabacec275e"
+  },
+  {
+   "id": "crates/hopper-native/src/raw_input.rs::account_pair#6",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 265,
+   "kind": "block",
+   "function": "account_pair",
+   "type": null,
+   "public": null,
+   "justification": "a second record follows the first and has a marker byte.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/raw_input.rs (proof module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "1146c118134da688335b4cd55344ca14406b6af9fbabbabd0f068394f27e2bae"
+  },
+  {
+   "id": "crates/hopper-native/src/raw_input.rs::account_pair#7",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 267,
+   "kind": "block",
+   "function": "account_pair",
+   "type": null,
+   "public": null,
+   "justification": "the count guarantees slot one is present.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/raw_input.rs (proof module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "1bba9011934030aa83e8052719b25ba5693efc90c2d16616e85aee9fb8fbdc6b"
+  },
+  {
+   "id": "crates/hopper-native/src/raw_input.rs::account_pair#8",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 269,
+   "kind": "block",
+   "function": "account_pair",
+   "type": null,
+   "public": null,
+   "justification": "the marker identifies a complete, distinct record.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/src/raw_input.rs (proof module)",
+    "crates/hopper-native/src/raw_input.rs (test module)"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "d9fcc551bfb2c1f5a39033f658995759a4c611ff35f547683205bd65556c4a25"
+  },
+  {
    "id": "crates/hopper-native/src/raw_input.rs::materialize#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 257,
+   "line": 301,
    "kind": "fn",
    "function": "materialize",
    "type": null,
@@ -9884,7 +9918,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::materialize#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 281,
+   "line": 325,
    "kind": "block",
    "function": "materialize",
    "type": null,
@@ -9904,7 +9938,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::materialize#3",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 288,
+   "line": 332,
    "kind": "block",
    "function": "materialize",
    "type": null,
@@ -9924,7 +9958,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::materialize#4",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 297,
+   "line": 341,
    "kind": "block",
    "function": "materialize",
    "type": null,
@@ -9944,7 +9978,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::materialize#5",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 317,
+   "line": 361,
    "kind": "block",
    "function": "materialize",
    "type": null,
@@ -9964,7 +9998,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 365,
+   "line": 409,
    "kind": "fn",
    "function": "deserialize_accounts",
    "type": null,
@@ -9987,7 +10021,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 372,
+   "line": 416,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10010,7 +10044,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#3",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 375,
+   "line": 419,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10033,7 +10067,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#4",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 388,
+   "line": 432,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10056,7 +10090,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#5",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 392,
+   "line": 436,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10079,7 +10113,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#6",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 394,
+   "line": 438,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10102,7 +10136,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#7",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 398,
+   "line": 442,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10125,7 +10159,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#8",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 406,
+   "line": 450,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10148,7 +10182,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#9",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 409,
+   "line": 453,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10171,7 +10205,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#10",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 412,
+   "line": 456,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10194,7 +10228,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts#11",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 417,
+   "line": 461,
    "kind": "block",
    "function": "deserialize_accounts",
    "type": null,
@@ -10217,7 +10251,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::loader_account_count#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 432,
+   "line": 476,
    "kind": "fn",
    "function": "loader_account_count",
    "type": null,
@@ -10236,7 +10270,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::loader_account_count#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 435,
+   "line": 479,
    "kind": "block",
    "function": "loader_account_count",
    "type": null,
@@ -10255,7 +10289,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_leading_accounts#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 460,
+   "line": 504,
    "kind": "fn",
    "function": "deserialize_leading_accounts",
    "type": null,
@@ -10274,7 +10308,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_leading_accounts#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 467,
+   "line": 511,
    "kind": "block",
    "function": "deserialize_leading_accounts",
    "type": null,
@@ -10293,7 +10327,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_leading_accounts#3",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 475,
+   "line": 519,
    "kind": "block",
    "function": "deserialize_leading_accounts",
    "type": null,
@@ -10312,7 +10346,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_fast#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 496,
+   "line": 540,
    "kind": "fn",
    "function": "deserialize_accounts_fast",
    "type": null,
@@ -10332,7 +10366,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_fast#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 505,
+   "line": 549,
    "kind": "block",
    "function": "deserialize_accounts_fast",
    "type": null,
@@ -10352,7 +10386,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_fast#3",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 508,
+   "line": 552,
    "kind": "block",
    "function": "deserialize_accounts_fast",
    "type": null,
@@ -10372,7 +10406,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_checked#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 625,
+   "line": 669,
    "kind": "fn",
    "function": "deserialize_accounts_0449_checked",
    "type": null,
@@ -10391,7 +10425,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_checked#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 639,
+   "line": 683,
    "kind": "block",
    "function": "deserialize_accounts_0449_checked",
    "type": null,
@@ -10410,7 +10444,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_checked#3",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 655,
+   "line": 699,
    "kind": "block",
    "function": "deserialize_accounts_0449_checked",
    "type": null,
@@ -10429,7 +10463,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_checked#4",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 662,
+   "line": 706,
    "kind": "block",
    "function": "deserialize_accounts_0449_checked",
    "type": null,
@@ -10448,7 +10482,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_checked#5",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 692,
+   "line": 736,
    "kind": "block",
    "function": "deserialize_accounts_0449_checked",
    "type": null,
@@ -10467,7 +10501,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_checked#6",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 701,
+   "line": 745,
    "kind": "block",
    "function": "deserialize_accounts_0449_checked",
    "type": null,
@@ -10486,7 +10520,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_checked#7",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 724,
+   "line": 768,
    "kind": "block",
    "function": "deserialize_accounts_0449_checked",
    "type": null,
@@ -10505,7 +10539,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_checked#8",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 752,
+   "line": 796,
    "kind": "block",
    "function": "deserialize_accounts_0449_checked",
    "type": null,
@@ -10524,7 +10558,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 788,
+   "line": 832,
    "kind": "fn",
    "function": "deserialize_accounts_0449",
    "type": null,
@@ -10537,13 +10571,13 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 17,
-   "sha256": "b70acdd0802ee6440929611da9072a816586447cb51b67559f5744d23828c4ad"
+   "lines_of_code": 16,
+   "sha256": "324e7b683742a5a2e2b769707595935222260b69baf62bdf339bf84caf5a6b5c"
   },
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 794,
+   "line": 838,
    "kind": "block",
    "function": "deserialize_accounts_0449",
    "type": null,
@@ -10562,7 +10596,26 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449#3",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 803,
+   "line": 841,
+   "kind": "block",
+   "function": "deserialize_accounts_0449",
+   "type": null,
+   "public": null,
+   "justification": "the instruction and the table belong to this loader frame.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-native/tests/loader_input_conformance.rs"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 1,
+   "sha256": "703e559de417cdbd7bab36c59350a69e7ab6373fccf0a52d98fb9f9564040aa3"
+  },
+  {
+   "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449#4",
+   "file": "crates/hopper-native/src/raw_input.rs",
+   "line": 846,
    "kind": "block",
    "function": "deserialize_accounts_0449",
    "type": null,
@@ -10581,7 +10634,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::account_table#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 814,
+   "line": 857,
    "kind": "fn",
    "function": "account_table",
    "type": null,
@@ -10595,13 +10648,13 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 4,
-   "sha256": "d80c0570ba64f5b1376a9a0a3d0dedfddea2b9b371135cb780812569433039b8"
+   "lines_of_code": 8,
+   "sha256": "2f7998d39935f346343c4a5d56170b95dbec59d279c96ae9a98327c5c49bbf7c"
   },
   {
    "id": "crates/hopper-native/src/raw_input.rs::aligned_account_table#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 830,
+   "line": 877,
    "kind": "fn",
    "function": "aligned_account_table",
    "type": null,
@@ -10620,7 +10673,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::aligned_account_table#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 836,
+   "line": 883,
    "kind": "block",
    "function": "aligned_account_table",
    "type": null,
@@ -10639,7 +10692,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::account_table_len#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 848,
+   "line": 895,
    "kind": "fn",
    "function": "account_table_len",
    "type": null,
@@ -10658,7 +10711,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::account_table_len#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 850,
+   "line": 897,
    "kind": "block",
    "function": "account_table_len",
    "type": null,
@@ -10677,7 +10730,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_into#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 869,
+   "line": 916,
    "kind": "fn",
    "function": "deserialize_accounts_0449_into",
    "type": null,
@@ -10696,7 +10749,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_into#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 876,
+   "line": 923,
    "kind": "block",
    "function": "deserialize_accounts_0449_into",
    "type": null,
@@ -10715,7 +10768,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::deserialize_accounts_0449_into#3",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 885,
+   "line": 932,
    "kind": "block",
    "function": "deserialize_accounts_0449_into",
    "type": null,
@@ -10734,7 +10787,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_instruction_frame#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 903,
+   "line": 950,
    "kind": "fn",
    "function": "scan_instruction_frame",
    "type": null,
@@ -10753,7 +10806,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_instruction_frame#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 905,
+   "line": 952,
    "kind": "block",
    "function": "scan_instruction_frame",
    "type": null,
@@ -10772,7 +10825,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 914,
+   "line": 961,
    "kind": "fn",
    "function": "scan_frame_parts",
    "type": null,
@@ -10791,7 +10844,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 920,
+   "line": 967,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10810,7 +10863,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#3",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 923,
+   "line": 970,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10829,7 +10882,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#4",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 932,
+   "line": 979,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10848,7 +10901,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#5",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 939,
+   "line": 986,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10867,7 +10920,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#6",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 941,
+   "line": 988,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10886,7 +10939,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#7",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 947,
+   "line": 994,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10905,7 +10958,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#8",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 956,
+   "line": 1003,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10924,7 +10977,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#9",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 964,
+   "line": 1011,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10943,7 +10996,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#10",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 965,
+   "line": 1012,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10962,7 +11015,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#11",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 966,
+   "line": 1013,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -10981,7 +11034,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::scan_frame_parts#12",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 971,
+   "line": 1018,
    "kind": "block",
    "function": "scan_frame_parts",
    "type": null,
@@ -11000,7 +11053,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::materialize_scanned_frame#1",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 984,
+   "line": 1031,
    "kind": "fn",
    "function": "materialize_scanned_frame",
    "type": null,
@@ -11019,7 +11072,7 @@
   {
    "id": "crates/hopper-native/src/raw_input.rs::materialize_scanned_frame#2",
    "file": "crates/hopper-native/src/raw_input.rs",
-   "line": 987,
+   "line": 1034,
    "kind": "block",
    "function": "materialize_scanned_frame",
    "type": null,
@@ -11909,7 +11962,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::stored_seeds#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 853,
+   "line": 854,
    "kind": "block",
    "function": "stored_seeds",
    "type": "AccountView",
@@ -11917,18 +11970,19 @@
    "justification": "the length test above keeps a `T::Seeds` at this offset inside the borrowed bytes.",
    "justification_class": "specific",
    "tests": [
-    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
+    "tests/seed_pair.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
-   "sha256": "347ddd5db955e13a80d17445a09839814e2ca3a70a407a9d4a277bc1d8ed9f2f"
+   "sha256": "b7c22b287599d21d85bb46a54eceba7f112e2422230b5d17ac4536a507f3f54c"
   },
   {
    "id": "crates/hopper-runtime/src/account.rs::stored_seeds#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 856,
+   "line": 857,
    "kind": "block",
    "function": "stored_seeds",
    "type": "AccountView",
@@ -11936,7 +11990,8 @@
    "justification": "`ptr` points into the borrowed bytes, and `T::Seeds: Pod` accepts every bit pattern at alignment one.",
    "justification_class": "specific",
    "tests": [
-    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
+    "tests/seed_pair.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -11947,7 +12002,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 907,
+   "line": 908,
    "kind": "block",
    "function": "load_mut",
    "type": "AccountView",
@@ -11974,7 +12029,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 909,
+   "line": 910,
    "kind": "block",
    "function": "load_mut",
    "type": "AccountView",
@@ -12001,7 +12056,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::check_loadable#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 926,
+   "line": 927,
    "kind": "block",
    "function": "check_loadable",
    "type": "AccountView",
@@ -12022,7 +12077,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::data_byte#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 945,
+   "line": 946,
    "kind": "block",
    "function": "data_byte",
    "type": "AccountView",
@@ -12042,7 +12097,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::data_matches_as#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 990,
+   "line": 991,
    "kind": "block",
    "function": "data_matches_as",
    "type": "AccountView",
@@ -12059,7 +12114,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_prevalidated#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1020,
+   "line": 1021,
    "kind": "fn",
    "function": "load_prevalidated",
    "type": "AccountView",
@@ -12078,7 +12133,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_prevalidated#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1027,
+   "line": 1028,
    "kind": "block",
    "function": "load_prevalidated",
    "type": "AccountView",
@@ -12097,7 +12152,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_prevalidated#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1030,
+   "line": 1031,
    "kind": "block",
    "function": "load_prevalidated",
    "type": "AccountView",
@@ -12116,7 +12171,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1043,
+   "line": 1044,
    "kind": "fn",
    "function": "load_mut_prevalidated",
    "type": "AccountView",
@@ -12135,7 +12190,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1048,
+   "line": 1049,
    "kind": "block",
    "function": "load_mut_prevalidated",
    "type": "AccountView",
@@ -12154,7 +12209,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated_at#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1066,
+   "line": 1067,
    "kind": "fn",
    "function": "load_mut_prevalidated_at",
    "type": "AccountView",
@@ -12171,7 +12226,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated_at#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1092,
+   "line": 1093,
    "kind": "block",
    "function": "load_mut_prevalidated_at",
    "type": "AccountView",
@@ -12188,7 +12243,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated_at#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1106,
+   "line": 1107,
    "kind": "block",
    "function": "load_mut_prevalidated_at",
    "type": "AccountView",
@@ -12205,7 +12260,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_mut_prevalidated_at#4",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1109,
+   "line": 1110,
    "kind": "block",
    "function": "load_mut_prevalidated_at",
    "type": "AccountView",
@@ -12222,7 +12277,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1168,
+   "line": 1169,
    "kind": "block",
    "function": "load_compact",
    "type": "AccountView",
@@ -12241,7 +12296,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1170,
+   "line": 1171,
    "kind": "block",
    "function": "load_compact",
    "type": "AccountView",
@@ -12260,7 +12315,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1191,
+   "line": 1192,
    "kind": "block",
    "function": "load_compact_mut",
    "type": "AccountView",
@@ -12280,7 +12335,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1196,
+   "line": 1197,
    "kind": "block",
    "function": "load_compact_mut",
    "type": "AccountView",
@@ -12300,7 +12355,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1269,
+   "line": 1270,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -12320,7 +12375,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1276,
+   "line": 1277,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -12340,7 +12395,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::init_compact_mut#3",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1279,
+   "line": 1280,
    "kind": "block",
    "function": "init_compact_mut",
    "type": "AccountView",
@@ -12360,7 +12415,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1312,
+   "line": 1313,
    "kind": "block",
    "function": "load_compact_dynamic",
    "type": "AccountView",
@@ -12379,7 +12434,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1314,
+   "line": 1315,
    "kind": "block",
    "function": "load_compact_dynamic",
    "type": "AccountView",
@@ -12398,7 +12453,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1329,
+   "line": 1330,
    "kind": "block",
    "function": "load_compact_dynamic_mut",
    "type": "AccountView",
@@ -12417,7 +12472,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_compact_dynamic_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1334,
+   "line": 1335,
    "kind": "block",
    "function": "load_compact_dynamic_mut",
    "type": "AccountView",
@@ -12436,7 +12491,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_ref#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1400,
+   "line": 1401,
    "kind": "fn",
    "function": "raw_ref",
    "type": "AccountView",
@@ -12458,7 +12513,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_ref#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1409,
+   "line": 1410,
    "kind": "block",
    "function": "raw_ref",
    "type": "AccountView",
@@ -12480,7 +12535,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1421,
+   "line": 1422,
    "kind": "fn",
    "function": "raw_mut",
    "type": "AccountView",
@@ -12500,7 +12555,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::raw_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1435,
+   "line": 1436,
    "kind": "block",
    "function": "raw_mut",
    "type": "AccountView",
@@ -12520,7 +12575,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_cross_program#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1468,
+   "line": 1469,
    "kind": "block",
    "function": "load_cross_program",
    "type": "AccountView",
@@ -12541,7 +12596,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::load_cross_program#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1470,
+   "line": 1471,
    "kind": "block",
    "function": "load_cross_program",
    "type": "AccountView",
@@ -12562,7 +12617,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::created_data_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1668,
+   "line": 1669,
    "kind": "fn",
    "function": "created_data_mut",
    "type": "AccountView",
@@ -12581,7 +12636,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::created_data_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1671,
+   "line": 1672,
    "kind": "block",
    "function": "created_data_mut",
    "type": "AccountView",
@@ -12600,7 +12655,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::created_data_mut_at#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1685,
+   "line": 1686,
    "kind": "fn",
    "function": "created_data_mut_at",
    "type": "AccountView",
@@ -12619,7 +12674,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::created_data_mut_at#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 1695,
+   "line": 1696,
    "kind": "block",
    "function": "created_data_mut_at",
    "type": "AccountView",
@@ -12638,7 +12693,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::check_loadable_unborrowed#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2029,
+   "line": 2030,
    "kind": "fn",
    "function": "check_loadable_unborrowed",
    "type": "AccountView",
@@ -12658,7 +12713,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::check_loadable_unborrowed#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2035,
+   "line": 2036,
    "kind": "block",
    "function": "check_loadable_unborrowed",
    "type": "AccountView",
@@ -12678,7 +12733,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::assign#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2097,
+   "line": 2098,
    "kind": "fn",
    "function": "assign",
    "type": "AccountView",
@@ -12701,7 +12756,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::assign#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2100,
+   "line": 2101,
    "kind": "block",
    "function": "assign",
    "type": "AccountView",
@@ -12724,7 +12779,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2241,
+   "line": 2242,
    "kind": "fn",
    "function": "borrow_unchecked",
    "type": "AccountView",
@@ -12743,7 +12798,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2244,
+   "line": 2245,
    "kind": "block",
    "function": "borrow_unchecked",
    "type": "AccountView",
@@ -12762,7 +12817,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked_mut#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2259,
+   "line": 2260,
    "kind": "fn",
    "function": "borrow_unchecked_mut",
    "type": "AccountView",
@@ -12781,7 +12836,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::borrow_unchecked_mut#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2262,
+   "line": 2263,
    "kind": "block",
    "function": "borrow_unchecked_mut",
    "type": "AccountView",
@@ -12800,7 +12855,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::resize_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2273,
+   "line": 2274,
    "kind": "fn",
    "function": "resize_unchecked",
    "type": "AccountView",
@@ -12820,7 +12875,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::resize_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2276,
+   "line": 2277,
    "kind": "block",
    "function": "resize_unchecked",
    "type": "AccountView",
@@ -12840,7 +12895,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::close_unchecked#1",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2287,
+   "line": 2288,
    "kind": "fn",
    "function": "close_unchecked",
    "type": "AccountView",
@@ -12859,7 +12914,7 @@
   {
    "id": "crates/hopper-runtime/src/account.rs::close_unchecked#2",
    "file": "crates/hopper-runtime/src/account.rs",
-   "line": 2290,
+   "line": 2291,
    "kind": "block",
    "function": "close_unchecked",
    "type": "AccountView",
@@ -12938,41 +12993,41 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::held_seeds#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 261,
+   "line": 267,
    "kind": "fn",
    "function": "held_seeds",
    "type": null,
    "public": false,
-   "justification": "`state_ptr` was projected at `T::TYPE_OFFSET` from the start of an account data slice that is at least `T::SIZE` bytes long with provenance over the whole account data slice, and a borrow of the account is held for as long as the returned reference lives, so no mutable borrow of the seed block can begin.",
+   "justification": "`state_ptr` was projected at `T::TYPE_OFFSET` from the start of an account data slice of `len >= T::SIZE` bytes, with provenance over the whole account data slice, and a borrow of the account is held for as long as the returned reference lives, so no mutable borrow of the seed block can begin.",
    "justification_class": "specific",
    "tests": [],
    "reached_through": "seeds",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 27,
-   "sha256": "567b0fb7a5438cd992ce1892fca44a5dc951a1c1f516abddc9c3cd769682531b"
+   "sha256": "6f9ffc50d7151f6b6b125d4ebfe342044aa4cdd69ed02575a95418c5a7237ffc"
   },
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::held_seeds#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 272,
+   "line": 282,
    "kind": "block",
    "function": "held_seeds",
    "type": null,
    "public": null,
-   "justification": "`state_ptr` sits at `data_ptr.add(T::TYPE_OFFSET)` inside an account buffer of at least `T::SIZE` bytes, and `SeedBlockFits` proves both `T::TYPE_OFFSET <= T::SIZE` and `T::SEEDS_OFFSET + size <= T::SIZE`, so stepping back to `data_ptr` and forward to `T::SEEDS_OFFSET` stays in bounds of the same allocation.",
+   "justification": "`state_ptr` sits at `data_ptr.add(T::TYPE_OFFSET)` inside an account buffer of at least `T::SIZE` bytes, and `SeedBlockFits` proves both `T::TYPE_OFFSET <= T::SIZE` and `T::SEEDS_OFFSET + size <= T::SIZE`, so the short block is in bounds. The shift is at most len - T::SIZE, keeping the entire shifted block inside that same allocation.",
    "justification_class": "specific",
    "tests": [],
    "reached_through": "seeds",
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 5,
-   "sha256": "103017d78ae4eec1ec331d508cebc1c24fd93409797ac7383c5c2b6e2a9cbbf4"
+   "lines_of_code": 1,
+   "sha256": "6ce6204b647a7eab3b4083ee887ccca279c8115a287c2e74d6a82260767b487d"
   },
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::held_seeds#3",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 279,
+   "line": 285,
    "kind": "block",
    "function": "held_seeds",
    "type": null,
@@ -12989,7 +13044,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::held_seeds#4",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 286,
+   "line": 292,
    "kind": "block",
    "function": "held_seeds",
    "type": null,
@@ -13006,7 +13061,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::seeds#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 302,
+   "line": 314,
    "kind": "block",
    "function": "seeds",
    "type": "State",
@@ -13020,18 +13075,19 @@
     "tests/compile_fail/stored_seed_is_write_once.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs",
+    "tests/seed_pair.rs",
     "tools/hopper-cli/src/indexed_manifest.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
-   "sha256": "b097c5c2903842c6f0f8ef83b5b7dcd091245d2803a658b09e1d2b9fb3e0467c"
+   "sha256": "4de74b9c54f400027a6fd6e112074733d135cf275d6435a0a8c8f298c9e3a73a"
   },
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::seeds#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 322,
+   "line": 334,
    "kind": "block",
    "function": "seeds",
    "type": "StateMut",
@@ -13045,18 +13101,19 @@
     "tests/compile_fail/stored_seed_is_write_once.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs",
+    "tests/seed_pair.rs",
     "tools/hopper-cli/src/indexed_manifest.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 1,
-   "sha256": "b097c5c2903842c6f0f8ef83b5b7dcd091245d2803a658b09e1d2b9fb3e0467c"
+   "sha256": "4de74b9c54f400027a6fd6e112074733d135cf275d6435a0a8c8f298c9e3a73a"
   },
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 393,
+   "line": 405,
    "kind": "fn",
    "function": "hold_validated",
    "type": "State",
@@ -13076,7 +13133,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 398,
+   "line": 410,
    "kind": "block",
    "function": "hold_validated",
    "type": "State",
@@ -13096,7 +13153,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated#3",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 557,
+   "line": 569,
    "kind": "fn",
    "function": "hold_validated",
    "type": "StateMut",
@@ -13116,7 +13173,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated#4",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 562,
+   "line": 574,
    "kind": "block",
    "function": "hold_validated",
    "type": "StateMut",
@@ -13136,7 +13193,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::borrow_byte#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 625,
+   "line": 637,
    "kind": "block",
    "function": "borrow_byte",
    "type": "StateMut",
@@ -13153,7 +13210,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated_in#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 654,
+   "line": 666,
    "kind": "fn",
    "function": "hold_validated_in",
    "type": "StateMut",
@@ -13172,7 +13229,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated_in#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 668,
+   "line": 680,
    "kind": "block",
    "function": "hold_validated_in",
    "type": "StateMut",
@@ -13191,7 +13248,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_validated_in#3",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 673,
+   "line": 685,
    "kind": "block",
    "function": "hold_validated_in",
    "type": "StateMut",
@@ -13210,7 +13267,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_created#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 695,
+   "line": 707,
    "kind": "fn",
    "function": "hold_created",
    "type": "StateMut",
@@ -13229,7 +13286,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_created#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 701,
+   "line": 713,
    "kind": "block",
    "function": "hold_created",
    "type": "StateMut",
@@ -13248,7 +13305,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_created_in#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 717,
+   "line": 729,
    "kind": "fn",
    "function": "hold_created_in",
    "type": "StateMut",
@@ -13267,7 +13324,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_created_in#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 728,
+   "line": 740,
    "kind": "block",
    "function": "hold_created_in",
    "type": "StateMut",
@@ -13286,7 +13343,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_resized#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 749,
+   "line": 761,
    "kind": "fn",
    "function": "hold_resized",
    "type": "StateMut",
@@ -13303,7 +13360,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_resized#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 756,
+   "line": 768,
    "kind": "block",
    "function": "hold_resized",
    "type": "StateMut",
@@ -13320,7 +13377,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::lend#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 818,
+   "line": 830,
    "kind": "block",
    "function": "lend",
    "type": "R",
@@ -13342,7 +13399,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::lend#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 821,
+   "line": 833,
    "kind": "block",
    "function": "lend",
    "type": "R",
@@ -13364,7 +13421,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::release#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 839,
+   "line": 851,
    "kind": "block",
    "function": "release",
    "type": "StateMut",
@@ -13391,7 +13448,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::receive_system_transfer_signed#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 904,
+   "line": 916,
    "kind": "block",
    "function": "receive_system_transfer_signed",
    "type": "StateMut",
@@ -13408,7 +13465,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::receive_system_transfer_signed#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 908,
+   "line": 920,
    "kind": "block",
    "function": "receive_system_transfer_signed",
    "type": "StateMut",
@@ -13423,23 +13480,17 @@
    "sha256": "93152169ece392b4d0aa6979e247d8d25e8b821ff0b37d279c66d49a338b357f"
   },
   {
-   "id": "crates/hopper-runtime/src/account_wrappers.rs::tail#1",
+   "id": "crates/hopper-runtime/src/account_wrappers.rs::after_fields#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 952,
+   "line": 998,
    "kind": "block",
-   "function": "tail",
+   "function": "after_fields",
    "type": "StateMut",
    "public": null,
    "justification": "this value holds the account's exclusive data borrow for as long as it lives, so nothing else reads or writes the data, and the returned slice keeps `self` borrowed. `start..len` was just tested to lie inside the data. It starts after the layout's own bytes, so it does not overlap what the guard points at.",
    "justification_class": "specific",
-   "tests": [
-    "bench/borrowed-args/program/src/lib.rs",
-    "crates/hopper-native/src/raw_input/kani_proofs/differential_scan_frame_two_accounts.rs",
-    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
-    "tests/dynamic_account_integration.rs",
-    "tests/seq_tail_integration.rs"
-   ],
-   "reached_through": null,
+   "tests": [],
+   "reached_through": "seed_pair",
    "on_chain_only": false,
    "test_attribution": "by name",
    "lines_of_code": 3,
@@ -13448,7 +13499,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::tail_mut#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 967,
+   "line": 1016,
    "kind": "block",
    "function": "tail_mut",
    "type": "StateMut",
@@ -13456,7 +13507,8 @@
    "justification": "as in `tail`. `self` is borrowed mutably, so no reference to the layout or to the tail made through this value is alive.",
    "justification_class": "specific",
    "tests": [
-    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
+    "tests/seed_pair.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -13467,7 +13519,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::tail_as#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 986,
+   "line": 1035,
    "kind": "block",
    "function": "tail_as",
    "type": "StateMut",
@@ -13487,7 +13539,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::tail_as_mut#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 998,
+   "line": 1047,
    "kind": "block",
    "function": "tail_as_mut",
    "type": "StateMut",
@@ -13507,7 +13559,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::resize#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1032,
+   "line": 1081,
    "kind": "block",
    "function": "resize",
    "type": "StateMut",
@@ -13517,16 +13569,16 @@
    "tests": [
     "bench/framework-comparison/verifier/tests/borrowed_args_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs",
     "bench/framework-comparison/verifier/tests/lifecycle_sbf.rs",
     "bench/framework-comparison/verifier/tests/pda_boundaries_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs",
     "bench/lifecycle/runtime/src/lib.rs",
     "bench/route-legs/router/src/lib.rs",
     "crates/hopper-macros-proc/src/program.rs (test module)",
     "crates/hopper-native/tests/loader_input_conformance.rs",
-    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
-    "crates/hopper-runtime/src/write_policy.rs (test module)",
-    "crates/hopper-solana/src/crypto/ed25519.rs (test module)",
-    "crates/hopper-solana/src/crypto/secp256k1.rs (test module)"
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -13537,7 +13589,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::resize#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1035,
+   "line": 1084,
    "kind": "block",
    "function": "resize",
    "type": "StateMut",
@@ -13547,16 +13599,16 @@
    "tests": [
     "bench/framework-comparison/verifier/tests/borrowed_args_sbf.rs",
     "bench/framework-comparison/verifier/tests/borrowed_slices_sbf.rs",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs",
     "bench/framework-comparison/verifier/tests/lifecycle_sbf.rs",
     "bench/framework-comparison/verifier/tests/pda_boundaries_sbf.rs",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs",
     "bench/lifecycle/runtime/src/lib.rs",
     "bench/route-legs/router/src/lib.rs",
     "crates/hopper-macros-proc/src/program.rs (test module)",
     "crates/hopper-native/tests/loader_input_conformance.rs",
-    "crates/hopper-runtime/src/account_wrappers.rs (test module)",
-    "crates/hopper-runtime/src/write_policy.rs (test module)",
-    "crates/hopper-solana/src/crypto/ed25519.rs (test module)",
-    "crates/hopper-solana/src/crypto/secp256k1.rs (test module)"
+    "crates/hopper-runtime/src/account_wrappers.rs (test module)"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -13567,7 +13619,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::resize_paid_by#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1072,
+   "line": 1121,
    "kind": "block",
    "function": "resize_paid_by",
    "type": "StateMut",
@@ -13588,7 +13640,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::resize_paid_by#2",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1075,
+   "line": 1124,
    "kind": "block",
    "function": "resize_paid_by",
    "type": "StateMut",
@@ -13609,7 +13661,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::drop#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1120,
+   "line": 1169,
    "kind": "block",
    "function": "drop",
    "type": "Reclaim",
@@ -13626,7 +13678,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::lend_mut#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1135,
+   "line": 1184,
    "kind": "block",
    "function": "lend_mut",
    "type": "R",
@@ -13648,7 +13700,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::hold_lost#1",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1199,
+   "line": 1248,
    "kind": "block",
    "function": "hold_lost",
    "type": null,
@@ -13665,7 +13717,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#3",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1259,
+   "line": 1308,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "InitAccount",
@@ -13695,7 +13747,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#4",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1342,
+   "line": 1391,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "UncheckedAccount",
@@ -13725,7 +13777,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#5",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1396,
+   "line": 1445,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "SystemAccount",
@@ -13755,7 +13807,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#6",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1449,
+   "line": 1498,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "Program",
@@ -13785,7 +13837,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#7",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1594,
+   "line": 1643,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "Interface",
@@ -13815,7 +13867,7 @@
   {
    "id": "crates/hopper-runtime/src/account_wrappers.rs::new_unchecked#8",
    "file": "crates/hopper-runtime/src/account_wrappers.rs",
-   "line": 1673,
+   "line": 1722,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "InterfaceAccount",
@@ -16102,7 +16154,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_indexed_compact_in#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2189,
+   "line": 2187,
    "kind": "block",
    "function": "forward_indexed_compact_in",
    "type": null,
@@ -16122,7 +16174,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_indexed_compact_in#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2210,
+   "line": 2208,
    "kind": "block",
    "function": "forward_indexed_compact_in",
    "type": null,
@@ -16142,7 +16194,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::forward_indexed_emulate#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2235,
+   "line": 2233,
    "kind": "block",
    "function": "forward_indexed_emulate",
    "type": null,
@@ -16159,7 +16211,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::new#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2318,
+   "line": 2314,
    "kind": "block",
    "function": "new",
    "type": "PreparedIndexedCpi",
@@ -16176,7 +16228,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_in#1",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2414,
+   "line": 2410,
    "kind": "block",
    "function": "invoke_signed_in",
    "type": "PreparedIndexedCpi",
@@ -16197,7 +16249,7 @@
   {
    "id": "crates/hopper-runtime/src/cpi.rs::invoke_signed_in#2",
    "file": "crates/hopper-runtime/src/cpi.rs",
-   "line": 2419,
+   "line": 2415,
    "kind": "block",
    "function": "invoke_signed_in",
    "type": "PreparedIndexedCpi",
@@ -17265,6 +17317,7 @@
     "tests/compile_fail/stored_seed_is_write_once.rs",
     "tests/held_accounts_integration.rs",
     "tests/hopper-trybuild/tests/ui/pass/held_state.rs",
+    "tests/seed_pair.rs",
     "tools/hopper-cli/src/indexed_manifest.rs (test module)"
    ],
    "reached_through": null,
@@ -17365,24 +17418,24 @@
   {
    "id": "crates/hopper-runtime/src/layout.rs::StoredSeeds#1",
    "file": "crates/hopper-runtime/src/layout.rs",
-   "line": 193,
+   "line": 322,
    "kind": "trait",
    "function": "StoredSeeds",
    "type": null,
    "public": true,
-   "justification": "The framework reads the seed block of a validated account without a second bounds check. An implementation promises that: - [`Seeds`](Self::Seeds) has alignment 1 and at least one byte, and its last byte is the bump. - `SEEDS_OFFSET + size_of::<Seeds>()` is at most the layout's [`LayoutContract::SIZE`], and the block does not overlap the bytes the layout's typed projection covers. - Every [`SeedPart::Stored`] in [`PARTS`](Self::PARTS) lies inside the block and before its last byte. - The layout's [`LayoutContract::DISC`] is [`SEEDED_DISC`]. The `seeds::stored` comparison and the creation that stores the seeds check this, and [`SEEDED_DISC_RESERVED`], at compile time. `#[hopper::state(seeds = [..])]` is the implementation to use.",
+   "justification": "The framework reads the seed block of a validated account without a second bounds check. An implementation promises that: - [`Seeds`](Self::Seeds) has alignment 1 and at least one byte, and its last byte is the bump. - `SEEDS_OFFSET + size_of::<Seeds>()` is at most the layout's [`LayoutContract::SIZE`], and the block does not overlap the bytes the layout's typed projection covers. - A [`SeedPart::Paired`] is the final derivation seed. Both words sit before the fixed seed block, whose bump is the last account byte. Offsets describe the short form. The wide block starts ten bytes later. - Every [`SeedPart::Stored`] in [`PARTS`](Self::PARTS) lies inside the block and before its last byte. - The layout's [`LayoutContract::DISC`] is [`SEEDED_DISC`]. The `seeds::stored` comparison and the creation that stores the seeds check this, and [`SEEDED_DISC_RESERVED`], at compile time. `#[hopper::state(seeds = [..])]` is the implementation to use.",
    "justification_class": "specific",
    "tests": [],
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "not attributable",
-   "lines_of_code": 16,
-   "sha256": "af36d1aa661da9a17a57c187f5acc2e8b33f78167ae0f189222bee2474d39b1a"
+   "lines_of_code": 17,
+   "sha256": "0658046701dcc8f085c0085a8ae0aa175ddbd6c8739cfda58f93d71b82b00e17"
   },
   {
    "id": "crates/hopper-runtime/src/layout.rs::from_bytes#1",
    "file": "crates/hopper-runtime/src/layout.rs",
-   "line": 711,
+   "line": 919,
    "kind": "block",
    "function": "from_bytes",
    "type": "HopperHeader",
@@ -17412,7 +17465,7 @@
   {
    "id": "crates/hopper-runtime/src/layout.rs::from_bytes_mut#1",
    "file": "crates/hopper-runtime/src/layout.rs",
-   "line": 723,
+   "line": 931,
    "kind": "block",
    "function": "from_bytes_mut",
    "type": "HopperHeader",
@@ -17436,7 +17489,7 @@
   {
    "id": "crates/hopper-runtime/src/layout.rs::read_layout_id#1",
    "file": "crates/hopper-runtime/src/layout.rs",
-   "line": 1038,
+   "line": 1345,
    "kind": "block",
    "function": "read_layout_id",
    "type": null,
@@ -17910,8 +17963,8 @@
    "reached_through": null,
    "on_chain_only": false,
    "test_attribution": "by name",
-   "lines_of_code": 222,
-   "sha256": "e1537fbb1086d25c72dd9e2aa41ffad1a1e071cf9698ead1477d14ca4471440f"
+   "lines_of_code": 239,
+   "sha256": "ea1857b9d982c9e0067ac8ba1e64347e5b92f00b0b23c30c08917598d2618c07"
   },
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#16",
@@ -18030,7 +18083,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::dispatch_frame#1",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1245,
+   "line": 1247,
    "kind": "fn",
    "function": "dispatch_frame",
    "type": null,
@@ -18047,7 +18100,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::dispatch_frame#2",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1248,
+   "line": 1250,
    "kind": "block",
    "function": "dispatch_frame",
    "type": null,
@@ -18064,7 +18117,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#22",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1254,
+   "line": 1256,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -18083,7 +18136,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#23",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1261,
+   "line": 1263,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -18102,7 +18155,26 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::entrypoint#24",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1294,
+   "line": 1282,
+   "kind": "block",
+   "function": "entrypoint",
+   "type": null,
+   "public": null,
+   "justification": "this arm checked an exact count of two. The feature selects the loader format, and the runtime view transparently wraps the native view. Both live until the helper returns.",
+   "justification_class": "specific",
+   "tests": [
+    "crates/hopper-runtime/tests/creation_frame.rs"
+   ],
+   "reached_through": null,
+   "on_chain_only": false,
+   "test_attribution": "by name",
+   "lines_of_code": 7,
+   "sha256": "f3fb9ff18a142808bdb41b70c441862dbb84181eba30c867de148ee678d82271"
+  },
+  {
+   "id": "crates/hopper-runtime/src/lib.rs::entrypoint#25",
+   "file": "crates/hopper-runtime/src/lib.rs",
+   "line": 1311,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -18119,9 +18191,9 @@
    "sha256": "7503045cf54ab3a5771bacf2f4569b9df5767a2b804d1145a81a57374d00bbc3"
   },
   {
-   "id": "crates/hopper-runtime/src/lib.rs::entrypoint#25",
+   "id": "crates/hopper-runtime/src/lib.rs::entrypoint#26",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1310,
+   "line": 1327,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -18138,9 +18210,9 @@
    "sha256": "2db9961ca25501d00eaaa99bc794396b5bbcefbbca3010e138bfb2646c8016f0"
   },
   {
-   "id": "crates/hopper-runtime/src/lib.rs::entrypoint#26",
+   "id": "crates/hopper-runtime/src/lib.rs::entrypoint#27",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1320,
+   "line": 1337,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -18157,9 +18229,9 @@
    "sha256": "4472855292565c62658ef66b9eddb4494b800d520fd49e9955fef15c323d3c4b"
   },
   {
-   "id": "crates/hopper-runtime/src/lib.rs::entrypoint#27",
+   "id": "crates/hopper-runtime/src/lib.rs::entrypoint#28",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1336,
+   "line": 1353,
    "kind": "block",
    "function": "entrypoint",
    "type": null,
@@ -18178,7 +18250,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::assume_entry_checked#1",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1416,
+   "line": 1476,
    "kind": "fn",
    "function": "assume_entry_checked",
    "type": null,
@@ -18195,7 +18267,7 @@
   {
    "id": "crates/hopper-runtime/src/lib.rs::assume_entry_checked#2",
    "file": "crates/hopper-runtime/src/lib.rs",
-   "line": 1419,
+   "line": 1479,
    "kind": "block",
    "function": "assume_entry_checked",
    "type": null,
@@ -18396,8 +18468,8 @@
     "bench/framework-comparison/verifier/tests/orderbook_sbf.rs",
     "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs",
     "bench/framework-comparison/verifier/tests/token_escrow_sbf.rs",
-    "bench/function-lab/program/src/lib.rs",
-    "bench/lifecycle/native/src/lib.rs"
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs",
+    "bench/function-lab/program/src/lib.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -18426,8 +18498,8 @@
     "bench/framework-comparison/verifier/tests/orderbook_sbf.rs",
     "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs",
     "bench/framework-comparison/verifier/tests/token_escrow_sbf.rs",
-    "bench/function-lab/program/src/lib.rs",
-    "bench/lifecycle/native/src/lib.rs"
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs",
+    "bench/function-lab/program/src/lib.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -18447,10 +18519,12 @@
    "justification_class": "specific",
    "tests": [
     "bench/framework-comparison/verifier/tests/layout_alias_size_sbf.rs",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs",
     "crates/hopper-native/src/raw_input/proof_fixture.rs (test module)",
     "crates/hopper-topology/src/solver.rs (test module)",
     "crates/hopper-topology/tests/loom.rs",
-    "crates/hopper-topology/tests/overlap.rs"
+    "crates/hopper-topology/tests/overlap.rs",
+    "tests/seed_pair.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -18470,10 +18544,12 @@
    "justification_class": "specific",
    "tests": [
     "bench/framework-comparison/verifier/tests/layout_alias_size_sbf.rs",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs",
     "crates/hopper-native/src/raw_input/proof_fixture.rs (test module)",
     "crates/hopper-topology/src/solver.rs (test module)",
     "crates/hopper-topology/tests/loom.rs",
-    "crates/hopper-topology/tests/overlap.rs"
+    "crates/hopper-topology/tests/overlap.rs",
+    "tests/seed_pair.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -18564,7 +18640,7 @@
   {
    "id": "crates/hopper-runtime/src/migrate.rs::save#1",
    "file": "crates/hopper-runtime/src/migrate.rs",
-   "line": 221,
+   "line": 247,
    "kind": "block",
    "function": "save",
    "type": "SavedSeedBlock",
@@ -18583,7 +18659,7 @@
   {
    "id": "crates/hopper-runtime/src/migrate.rs::bytes#1",
    "file": "crates/hopper-runtime/src/migrate.rs",
-   "line": 239,
+   "line": 265,
    "kind": "block",
    "function": "bytes",
    "type": "SavedSeedBlock",
@@ -18610,7 +18686,7 @@
   {
    "id": "crates/hopper-runtime/src/migrate.rs::migrate_layout#1",
    "file": "crates/hopper-runtime/src/migrate.rs",
-   "line": 365,
+   "line": 398,
    "kind": "block",
    "function": "migrate_layout",
    "type": null,
@@ -18629,7 +18705,7 @@
   {
    "id": "crates/hopper-runtime/src/migrate.rs::migrate_layout#2",
    "file": "crates/hopper-runtime/src/migrate.rs",
-   "line": 390,
+   "line": 423,
    "kind": "block",
    "function": "migrate_layout",
    "type": null,
@@ -18648,7 +18724,7 @@
   {
    "id": "crates/hopper-runtime/src/migrate.rs::migrate_layout#3",
    "file": "crates/hopper-runtime/src/migrate.rs",
-   "line": 407,
+   "line": 440,
    "kind": "block",
    "function": "migrate_layout",
    "type": null,
@@ -19050,7 +19126,7 @@
   {
    "id": "crates/hopper-runtime/src/rent.rs::cached_rent_terms#1",
    "file": "crates/hopper-runtime/src/rent.rs",
-   "line": 165,
+   "line": 212,
    "kind": "block",
    "function": "cached_rent_terms",
    "type": null,
@@ -19067,7 +19143,7 @@
   {
    "id": "crates/hopper-runtime/src/rent.rs::live_rent#1",
    "file": "crates/hopper-runtime/src/rent.rs",
-   "line": 298,
+   "line": 378,
    "kind": "block",
    "function": "live_rent",
    "type": null,
@@ -19577,8 +19653,8 @@
     "crates/hopper-native/tests/mapped_borrows.rs",
     "crates/hopper-runtime/src/account_wrappers.rs (test module)",
     "examples/hopper-cicada/tests/lifecycle_sbf_e2e.rs",
-    "tests/layout_overlay_offsets.rs",
-    "tools/hopper-cli/src/cmd/profile_dwarf.rs (test module)"
+    "tests/header12.rs",
+    "tests/layout_overlay_offsets.rs"
    ],
    "reached_through": null,
    "on_chain_only": false,
@@ -20783,7 +20859,7 @@
   {
    "id": "crates/hopper-runtime/src/write_policy.rs::with_store#1",
    "file": "crates/hopper-runtime/src/write_policy.rs",
-   "line": 1371,
+   "line": 1388,
    "kind": "block",
    "function": "with_store",
    "type": "R",
@@ -20919,7 +20995,7 @@
   {
    "id": "crates/hopper-sdk/src/reader.rs::new_unchecked#1",
    "file": "crates/hopper-sdk/src/reader.rs",
-   "line": 87,
+   "line": 85,
    "kind": "fn",
    "function": "new_unchecked",
    "type": "SegmentReader",
@@ -21207,5 +21283,5 @@
    "sha256": "d4612c98157e61b111becd692672aabbd05cc613fe83f6762feb7bf0d2e64080"
   }
  ],
- "test_code_sites": 331
+ "test_code_sites": 336
 }

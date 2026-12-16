@@ -830,7 +830,6 @@ confidential_methods!(ConfidentialTransferWithFee, authority = authority);
 
 #[cfg(test)]
 mod tests {
-    use super::encoders::*;
     use super::*;
 
     #[test]

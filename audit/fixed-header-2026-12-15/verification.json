@@ -1,0 +1,178 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "host": {
+    "rustc": "1.99.1 (58cf8f9c3)",
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "workspace": {
+      "passed": 3595,
+      "failed": 0,
+      "ignored": 144
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "clippy": "cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings",
+    "clippyExit": 0,
+    "rustfmtPackages": 123,
+    "fixedLayoutRejections": {
+      "allPassed": true,
+      "cases": [
+        {
+          "case": "honest",
+          "exitCode": 0,
+          "expectedResultVerified": true
+        },
+        {
+          "case": "pod",
+          "exitCode": 101,
+          "expectedResultVerified": true
+        },
+        {
+          "case": "verified",
+          "exitCode": 101,
+          "expectedResultVerified": true
+        },
+        {
+          "case": "collection",
+          "exitCode": 101,
+          "expectedResultVerified": true
+        },
+        {
+          "case": "event",
+          "exitCode": 101,
+          "expectedResultVerified": true
+        }
+      ]
+    },
+    "fixedAndLegacyLayouts": {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0
+    },
+    "node": {
+      "version": "22.16.0",
+      "test": "client/verify.py",
+      "controlBytes": 256,
+      "accepted": [
+        1,
+        65
+      ],
+      "badDiscriminators": 1,
+      "corruptFingerprintBytes": 8,
+      "shortBuffers": 11
+    }
+  },
+  "programs": {
+    "vm": "Mollusk 0.18.1 / Agave 4.5.0",
+    "arch": "sBPF v3",
+    "gridBuilds": 28,
+    "gridSha256": "661f7f507da4a3e7b8437ddc1fefe7ba3443baa26b8480799fa7e44c70246007",
+    "firstRun": "2026-12-15 06:48 UTC",
+    "secondRun": "2026-12-15 06:50 UTC",
+    "duplicateBuildsIdentical": true,
+    "duplicateResultsIdentical": true,
+    "compiledChecks": {
+      "passed": 24,
+      "failed": 0,
+      "ignored": 0
+    },
+    "differentialSuites": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "replays": {
+      "counter": 25,
+      "vault": 32
+    },
+    "afterClientFix": "2026-12-15 06:57 UTC",
+    "archivedLayoutChecks": {
+      "header11": {
+        "passed": 24,
+        "failed": 0,
+        "ignored": 0
+      },
+      "header12": {
+        "passed": 24,
+        "failed": 0,
+        "ignored": 0
+      },
+      "wide-header": {
+        "passed": 24,
+        "failed": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "miri": {
+    "script": "scripts/miri-core.sh",
+    "toolchain": "miri 0.1.0 (995a63205e 2026-12-14)",
+    "passed": 70,
+    "additionalErrorAbiTests": 2,
+    "fixedHeaderTests": 4
+  },
+  "fuzz": {
+    "cargoFuzz": "0.13.2",
+    "rust": "nightly-2026-08-01 (ad3d0bc14)",
+    "args": [
+      "-max_total_time=15",
+      "-timeout=5"
+    ],
+    "runs": {
+      "fuzz_account_view_load": 1460706,
+      "fuzz_decode_header": 29047772,
+      "fuzz_decode_segments": 17051717,
+      "fuzz_instruction_frame": 17500473,
+      "fuzz_pod_overlay": 28626527
+    }
+  },
+  "kani": {
+    "version": "0.67.0",
+    "runtime": 12,
+    "spl": 74,
+    "native": {
+      "evidence": "../header12-2026-12-14/verification.json",
+      "reused": true,
+      "verified": 1264,
+      "nativeSourceFiles": 45,
+      "nativeSourceSha256": "aed37c7b74177be3f9f0631f5b287415777a3046eb3fa168f6724cb988dea1e6"
+    }
+  },
+  "cycleFilesSha256NormalizedLf": {
+    "audit/framework-baseline-2026-12-11/measure.py": "4acb4b57b7a7915a2b030818de280d1ea4131c1b3b03fe5f7e79d75a08d83ffe",
+    "bench/framework-comparison/programs/counter/hopper/src/lib.rs": "45b95ad8bd8382e9e8d79267b5496ddd10e122c20f5c98c38d17380f3eacbdc3",
+    "bench/framework-comparison/programs/counter/hopper-quoted/src/lib.rs": "bc19fd14537772bfec6608fc845bae3436a6bbf753d84a0e655c8cfd0f6493c5",
+    "bench/framework-comparison/programs/counter/hopper-seeded/src/lib.rs": "02376a473d915c9612c939178ec9f036f5e0567a3b3b37ece78d8d7223235d45",
+    "bench/framework-comparison/programs/counter/hopper-seeded-any/src/lib.rs": "f90087cd9bf10338c52127a6ea07856159de1a1694545b01a3dec9281eb9639f",
+    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs": "71e556d09026e637cb7c838600831f6ed140a14e883145006029ad528ef7617c",
+    "bench/framework-comparison/programs/vault/hopper/src/lib.rs": "1da6386b19861a8c7cb350692cde468afef46d44c0c7e43e789701f58392ee3f",
+    "bench/framework-comparison/verifier/Cargo.toml": "bbe2cbd2c9b4cdf79825c40aa66a5d1886a52c32d7af9452bb8f41539804a0cb",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "dee7b400b73f4a13bc0bf556beebc26a0ea6cb8aa89631ea19f0d024685eece2",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "919b609edec9151c85e7eb213950a591d5ad30eccafa80adab5ed12509530011",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs": "f31982a91650d03985915e3ace5a50eac5a1f84a8841ff08efd880ed312fd35e",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "47b6654fbf9e4c594d7f7d9f570c57b0d10e12a98d7ce12f01042f53410bd5ad",
+    "crates/hopper-core/src/accounts/migrating.rs": "26f682a5b4f2802da964100e5af30105de4fda425f2d2e8de9dba46d22dfad36",
+    "crates/hopper-core/src/accounts/segmented.rs": "66cd6c6b141d7abe65bc20a40be1edf5fa6b7f3cdd9f8513d7623829b14b7159",
+    "crates/hopper-core/src/check/modifier.rs": "c041d831534b04cb0fda712ba90e8de4da770433b6606b7a98112473aea5f8bb",
+    "crates/hopper-core/src/manifest.rs": "b37bf23603688661b1b732ffefae5e37ef70dc7c8ea027f7ec23cc8e57560a8f",
+    "crates/hopper-macros-proc/src/state.rs": "30106252356d5f8a4288971f1276eaba0ddc8ec393f6f88d977616c92ed0bafd",
+    "crates/hopper-runtime/src/account.rs": "1d18fdbca21baf56f93d41860d8388d7788cc112851ce75ccf94cfb7f2316f17",
+    "crates/hopper-runtime/src/layout.rs": "de1b7375a0823d4d735970e41e0d155d432fa703025acd678ed2b1b977dac5b8",
+    "crates/hopper-runtime/src/migrate.rs": "4276b7c79a05bb31ed6e016349341296366e7e5859d3b3bfab96407b5d6cf488",
+    "crates/hopper-schema/src/anchor_idl.rs": "e27bb46dd20ad2b52f649584d65cf9d8a90d52694f368adca2d9594fbf0299bc",
+    "crates/hopper-schema/src/c_client.rs": "edccb5a30e1e0e681721b81c2ec629d2ebda3358a37fef352fafe34b404afced",
+    "crates/hopper-schema/src/clientgen.rs": "31091a00ae50007703e1c2de801200c24d2c98e08faf72c448ce17927b2b1055",
+    "crates/hopper-schema/src/codama_idl.rs": "5a07698c7cd99e9d5486a2e26758a2f93b55caaa1723de9db4d28d2d6cb73760",
+    "crates/hopper-schema/src/go_client.rs": "ac87456b6bc27bcbc0bd52fdc2b965d69d238e13e4d222c50acb13dcfbfc8423",
+    "crates/hopper-schema/src/lib.rs": "8bd0a0f6c1c739476b20518a6bc5400889ea1c995cd98f2c00e1442e8449eb11",
+    "crates/hopper-schema/src/python_client.rs": "ad944ce2fb096c85eb44e31ee1ee1d18db2ae4d6f7f3bce3b6acef33729056b1",
+    "crates/hopper-schema/src/rust_client.rs": "82c6c4f60188c5f5a7a987f36329a7aae6faa8087f2e8f791a230c77e3d37b6f",
+    "scripts/bench-framework-comparison.py": "612ded06b839ecae82d21131441dfa9db46c021c1ffb938e2883f226636ac18a",
+    "tests/fixed_header.rs": "66ecbbd53b29cde405f7014c5751a19623b20d58651b039a6965517479cfba70",
+    "tools/hopper-cli/src/cmd/meta.rs": "83a0cfec8f711ab2ac13ac12722457e9e5b6923b0bafc79ea648896a4c317365",
+    "tools/hopper-cli/src/main.rs": "3ad2894dc3d5699a4ff439c8e4ee6195918c7669a008b86b4b6c7b12b1f51a12"
+  }
+}

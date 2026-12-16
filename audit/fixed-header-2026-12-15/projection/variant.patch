@@ -1,0 +1,64 @@
+--- a/crates/hopper-runtime/src/account.rs
++++ b/crates/hopper-runtime/src/account.rs
+@@ -33,6 +33,16 @@
+         return Err(ProgramError::AccountDataTooSmall);
+     }
+     Ok(end)
++}
++
++#[inline(always)]
++fn check_layout_projection<T: LayoutContract>(data_len: usize) -> Result<usize, ProgramError> {
++    check_typed_projection::<T>(data_len, T::TYPE_OFFSET).map_err(|err| {
++        if T::PACKED_EPOCH {
++            core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::Release);
++        }
++        err
++    })
+ }
+ 
+ /// Refuse a compact layout that claims the discriminator of the layouts
+@@ -810,7 +820,7 @@
+     #[inline(always)]
+     pub fn load<T: LayoutContract + crate::Pod>(&self) -> Result<Ref<'_, T>, ProgramError> {
+         let data = self.try_borrow()?;
+-        check_typed_projection::<T>(data.len(), T::TYPE_OFFSET)?;
++        check_layout_projection::<T>(data.len())?;
+         T::validate_header(&data)?;
+         if data.len() < T::required_len() {
+             return ProgramError::err_data_too_small();
+@@ -885,7 +895,7 @@
+     #[inline(always)]
+     pub fn load_mut<T: LayoutContract + crate::Pod>(&self) -> Result<RefMut<'_, T>, ProgramError> {
+         let mut data = self.try_borrow_mut()?;
+-        check_typed_projection::<T>(data.len(), T::TYPE_OFFSET)?;
++        check_layout_projection::<T>(data.len())?;
+         T::validate_header(&data)?;
+         if data.len() < T::required_len() {
+             return ProgramError::err_data_too_small();
+@@ -924,7 +934,7 @@
+         // data, and the slice is read and dropped before this function
+         // returns, so no mutable borrow can begin while it is alive.
+         let data = unsafe { self.borrow_unchecked() };
+-        check_typed_projection::<T>(data.len(), T::TYPE_OFFSET)?;
++        check_layout_projection::<T>(data.len())?;
+         T::validate_header(data)?;
+         if data.len() < T::required_len() {
+             return ProgramError::err_data_too_small();
+@@ -1456,7 +1466,7 @@
+         &self,
+     ) -> Result<Ref<'_, T>, ProgramError> {
+         let data = self.try_borrow()?;
+-        check_typed_projection::<T>(data.len(), T::TYPE_OFFSET)?;
++        check_layout_projection::<T>(data.len())?;
+         T::validate_header(&data)?;
+         // Retain the contract's declared minimum as well as the independent
+         // memory bound above: both validation and required_len are overridable.
+@@ -2033,7 +2043,7 @@
+         // is active, and the slice is read and dropped before this function
+         // returns, so none can begin while it is alive.
+         let data = unsafe { self.borrow_unchecked() };
+-        check_typed_projection::<T>(data.len(), T::TYPE_OFFSET)?;
++        check_layout_projection::<T>(data.len())?;
+         T::validate_header(data)?;
+         if data.len() < T::required_len() {
+             return ProgramError::err_data_too_small();

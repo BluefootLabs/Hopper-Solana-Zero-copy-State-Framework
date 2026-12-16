@@ -1,0 +1,470 @@
+{
+  "counter": [
+    {
+      "candidateCu": 16,
+      "case": "empty",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 17,
+      "case": "short",
+      "controlCu": 17,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 17,
+      "case": "long",
+      "controlCu": 17,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 31,
+      "case": "unsigned create",
+      "controlCu": 31,
+      "result": "Err(MissingRequiredSignature)"
+    },
+    {
+      "candidateCu": 1447,
+      "case": "create",
+      "controlCu": 1447,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 31,
+      "case": "occupied",
+      "controlCu": 31,
+      "result": "Err(AccountAlreadyInitialized)"
+    },
+    {
+      "candidateCu": 327,
+      "case": "update",
+      "controlCu": 327,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 39,
+      "case": "byte 0",
+      "controlCu": 39,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 39,
+      "case": "byte 1",
+      "controlCu": 39,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "byte 2",
+      "controlCu": 42,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "byte 3",
+      "controlCu": 42,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "byte 4",
+      "controlCu": 42,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "byte 5",
+      "controlCu": 42,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "byte 6",
+      "controlCu": 42,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "byte 7",
+      "controlCu": 42,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "byte 8",
+      "controlCu": 42,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 42,
+      "case": "byte 9",
+      "controlCu": 42,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 209,
+      "case": "byte 10",
+      "controlCu": 209,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 39,
+      "case": "packed epoch",
+      "controlCu": 39,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 327,
+      "case": "legacy epoch",
+      "controlCu": 327,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 23,
+      "case": "owner",
+      "controlCu": 23,
+      "result": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 17,
+      "case": "unsigned update",
+      "controlCu": 17,
+      "result": "Err(MissingRequiredSignature)"
+    },
+    {
+      "candidateCu": 21,
+      "case": "readonly",
+      "controlCu": 21,
+      "result": "Err(Immutable)"
+    },
+    {
+      "candidateCu": 222,
+      "case": "overflow",
+      "controlCu": 222,
+      "result": "Err(ArithmeticOverflow)"
+    }
+  ],
+  "vault": [
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 31,
+      "controlCu": 31,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 31,
+      "controlCu": 31,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 1355,
+      "controlCu": 1355,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Ok(())",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": false,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 35,
+      "controlCu": 35,
+      "occupied": false,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(InvalidSeeds)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 31,
+      "controlCu": 31,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 31,
+      "controlCu": 31,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": false
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(AccountAlreadyInitialized)",
+      "vaultSigner": false,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": false,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 34,
+      "controlCu": 34,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": false,
+      "result": "Err(Immutable)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": false,
+      "payerWritable": true,
+      "result": "Err(MissingRequiredSignature)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    },
+    {
+      "candidateCu": 33,
+      "controlCu": 33,
+      "occupied": true,
+      "payerSigner": true,
+      "payerWritable": true,
+      "result": "Err(AccountAlreadyInitialized)",
+      "vaultSigner": true,
+      "vaultWritable": true
+    }
+  ]
+}

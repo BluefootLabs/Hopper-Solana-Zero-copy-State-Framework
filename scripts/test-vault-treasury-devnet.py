@@ -37,8 +37,28 @@ run, rpc, finalize = (F[k] for k in ("run", "rpc", "finalize"))
 RPC, GENESIS, SYSTEM = (F[k] for k in ("RPC", "GENESIS", "SYSTEM"))
 b58decode, b58encode, derive, sha256 = (F[k] for k in ("b58decode", "b58encode", "derive", "sha256"))
 
-# The header every Hopper layout starts with.
-HEADER = 16
+# Fixed fields, stored authority and bump after the header.
+BODY_SIZE = {"vault": 16 + 32 + 1, "treasury": 3 + 32 + 16 + 32 + 1}
+
+
+def header_size(case: str, space: int) -> int:
+    header = space - BODY_SIZE[case]
+    if header not in F["HEADER_LENGTHS"]:
+        raise ValueError(f"{case}: unsupported header length {header}")
+    return header
+
+
+def check_created(case: str, created: dict | None, owner: str, space: int, payer: bytes, bump: int) -> None:
+    if created is None or created["owner"] != owner:
+        raise RuntimeError(f"{case}: missing account or wrong owner")
+    data = base64.b64decode(created["data"][0])
+    if len(data) != space or data[0] != F["SEEDED_DISC"]:
+        raise RuntimeError(f"{case}: wrong size or seed tag")
+    if data[-33:-1] != payer or data[-1] != bump:
+        raise RuntimeError(f"{case}: wrong stored authority or bump")
+
+
+
 # System instructions. Creation is the one that accepts an address that
 # already holds lamports: the new account first, then the payer.
 CREATE = 13
@@ -68,12 +88,16 @@ def main() -> None:
     flows = json.loads(args.flows.read_text(encoding="utf-8"))
     measured: dict[str, dict] = {}
     elfs: dict[str, Path] = {}
+    spaces = {}
+    headers = {}
     for case in ("vault", "treasury"):
         [row] = [row for row in flows if row["case"] == case and row["framework"] == "hopper"]
         path = args.grid / case / "hopper" / f"{case}_hopper.so"
         if sha256(path.read_bytes()) != row["sha256"]:
             raise RuntimeError(f"{case}: the local ELF is not the one the run measured; rebuild first")
         measured[case] = {step["name"]: step["compute_units"] for step in row["instructions"]}
+        spaces[case] = row["layouts"][case]["bytes"]
+        headers[case] = header_size(case, spaces[case])
         elfs[case] = path
 
     out.mkdir(parents=True, exist_ok=False)
@@ -199,29 +223,29 @@ def main() -> None:
         data = base64.b64decode(account(address, slot)["data"][0])
         return int.from_bytes(data[offset:offset + 8], "little")
 
-    # The vault: 65 bytes, a balance and a deposit count after the header.
+    vault_space = spaces["vault"]
+    vault_header = headers["vault"]
     program_id = programs["vault"]["id"]
     vault, bump = pda(b"vault", program_id)
     programs["vault"].update({"vault": vault, "bump": bump})
     tx = send("vault-initialize", program_id, ["payer:sw", f"{vault}:w", SYSTEM], bytes([0, bump]))
     compare("vault", "initialize", tx, exact=False)
     wire = one_system_call("vault-initialize", tx, [vault, payer], CREATE)
-    funded = created_as("vault-initialize", wire, 65, program_id)
+    funded = created_as("vault-initialize", wire, vault_space, program_id)
     created = account(vault, tx["slot"])
-    if created is None or created["owner"] != program_id or len(base64.b64decode(created["data"][0])) != 65:
-        raise RuntimeError("vault-initialize: the vault is missing, not the program's, or not 65 bytes")
+    check_created("vault", created, program_id, vault_space, payer_bytes, bump)
     rent = created["lamports"]
-    if rent != rpc("getMinimumBalanceForRentExemption", [65]) or funded != rent:
+    if rent != rpc("getMinimumBalanceForRentExemption", [vault_space]) or funded != rent:
         raise RuntimeError("vault-initialize: the vault does not hold the rent-exempt minimum")
-    checks.append(f"vault-initialize: 65 bytes, owned by the program, {rent} lamports, created by a call "
+    checks.append(f"vault-initialize: {vault_space} bytes, owned by the program, {rent} lamports, created by a call "
                   "signed with the vault's seeds")
 
     tx = send("vault-deposit", program_id, ["payer:sw", f"{vault}:w", SYSTEM],
               bytes([1]) + AMOUNT.to_bytes(8, "little"))
     compare("vault", "deposit", tx, exact=True)
     one_system_call("vault-deposit", tx, [payer, vault], TRANSFER)
-    if lamports(vault, tx["slot"]) != rent + AMOUNT or word(vault, tx["slot"], HEADER) != AMOUNT \
-            or word(vault, tx["slot"], HEADER + 8) != 1:
+    if lamports(vault, tx["slot"]) != rent + AMOUNT or word(vault, tx["slot"], vault_header) != AMOUNT \
+            or word(vault, tx["slot"], vault_header + 8) != 1:
         raise RuntimeError("vault-deposit: the lamports, the balance or the deposit count is wrong")
     checks.append(f"vault-deposit: {AMOUNT} lamports moved by a call that signs for nothing, balance "
                   f"{AMOUNT}, one deposit")
@@ -236,7 +260,7 @@ def main() -> None:
     tx = send("vault-withdraw", program_id, ["payer:sw", f"{vault}:w"],
               bytes([2]) + AMOUNT.to_bytes(8, "little"))
     compare("vault", "withdraw", tx, exact=True)
-    if lamports(vault, tx["slot"]) != rent or word(vault, tx["slot"], HEADER) != 0:
+    if lamports(vault, tx["slot"]) != rent or word(vault, tx["slot"], vault_header) != 0:
         raise RuntimeError("vault-withdraw: the lamports or the balance is wrong")
     checks.append(f"vault-withdraw: {AMOUNT} lamports back, balance 0")
 
@@ -257,14 +281,14 @@ def main() -> None:
               bytes([0, 1]) + b58decode(guardian) + bytes([bump]))
     compare("treasury", "init_treasury", tx, exact=False)
     wire = one_system_call("treasury-init", tx, [treasury, payer], CREATE)
-    funded = created_as("treasury-init", wire, 100, program_id)
+    treasury_space = spaces["treasury"]
+    funded = created_as("treasury-init", wire, treasury_space, program_id)
     created = account(treasury, tx["slot"])
-    if created is None or created["owner"] != program_id:
-        raise RuntimeError("treasury-init: the treasury is missing or not the program's")
+    check_created("treasury", created, program_id, treasury_space, payer_bytes, bump)
     rent = created["lamports"]
-    if rent != rpc("getMinimumBalanceForRentExemption", [100]) or funded != rent:
+    if rent != rpc("getMinimumBalanceForRentExemption", [treasury_space]) or funded != rent:
         raise RuntimeError("treasury-init: the treasury does not hold the rent-exempt minimum")
-    total = HEADER + 3 + 32 + 8
+    total = headers["treasury"] + 3 + 32 + 8
     checks.append(f"treasury-init: {len(base64.b64decode(created['data'][0]))} bytes, owned by the "
                   f"program, {rent} lamports")
 

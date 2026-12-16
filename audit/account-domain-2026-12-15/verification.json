@@ -1,0 +1,321 @@
+{
+  "source": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+    "platform-tools": "v1.57",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "runtime": "Agave 4.5.0 / Mollusk 0.18.1 / solana-sbpf 0.27.0",
+  "lockfileSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+  "host": {
+    "workspace": {
+      "passed": 3624,
+      "failed": 0,
+      "ignored": 152
+    },
+    "docs": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 304
+    },
+    "trybuild": "compile_fail_cases passed",
+    "clippyWarningsDenied": true,
+    "ledgerPlacements": [
+      "linear",
+      "four lanes",
+      "two-lane",
+      "profiled",
+      "grouped"
+    ]
+  },
+  "suites": {
+    "compiler": {
+      "v3": {
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      "v3-walk": {
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      "suite": {
+        "passed": 31,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "deployment": {
+      "v3": {
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      "v3-walk": {
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      },
+      "suite": {
+        "passed": 31,
+        "failed": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "pageTests": {
+    "wide": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "packed": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "wideRebuildMatchesControlELFAndManifest": true,
+    "successfulReplays": 18,
+    "rejectionReplays": 158,
+    "sdkVersions": {
+      "node": "22.16.0",
+      "typescript": "5.9.3",
+      "@solana/web3.js": "1.98.0"
+    },
+    "clientRoutes": 22,
+    "sdkLockSha256": "e4418112516ae988983c3e25a99daed9327f18e2bf75fc8afb47c36774f6b41d"
+  },
+  "miri": {
+    "rustc": "1.102.0-nightly (995a63205 2026-12-14)",
+    "coreAndNative": {
+      "passed": 76,
+      "failed": 0,
+      "ignored": 0
+    },
+    "errorEncoding": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "lamports": {
+      "passed": 11,
+      "failed": 0,
+      "ignored": 0
+    },
+    "lifecycle": {
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0
+    },
+    "permissions": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "fixedHeader": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    "recordBorrows": {
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "kani": {
+    "version": "0.67.0",
+    "pageIdentity": {
+      "verified": 1,
+      "harnesses": [
+        "placement::packed_page_identity_is_reversible_and_disjoint"
+      ]
+    },
+    "permissions": {
+      "verified": 1,
+      "harnesses": [
+        "abi::permissions::permissions_match_independent_fields"
+      ]
+    },
+    "runtime": {
+      "verified": 16,
+      "harnesses": [
+        "error::custom_error_matches_loader_code",
+        "layout::header12_checks_all_identity_bytes",
+        "layout::header11_checks_all_identity_bytes",
+        "layout::packed_header_checks_each_component",
+        "layout::tag9_checks_each_component",
+        "rejected_count_keeps_the_direction_of_the_error",
+        "rent::funding_shortfall_never_overcharges",
+        "rent::local_rent_scale_matches_native",
+        "segment_borrow::kani_proofs::release_removes_exact_borrow_and_preserves_others",
+        "segment_borrow::kani_proofs::fingerprint_collision_different_addresses_do_not_conflict",
+        "segment_borrow::kani_proofs::overlapping_reads_are_shared_for_same_account",
+        "segment_borrow::kani_proofs::overlapping_write_blocks_same_account_accesses",
+        "segment_borrow::kani_proofs::range_overlap_is_symmetric_for_arbitrary_u32s",
+        "tail::kani_proofs::tail_payload_bounds_checks_arbitrary_prefixes",
+        "tail::kani_proofs::bounded_vec_mutators_preserve_capacity",
+        "tail::kani_proofs::bounded_string_decode_never_exceeds_capacity"
+      ]
+    },
+    "spl": {
+      "verified": 74,
+      "harnesses": [
+        "layout::kani_proofs::system_upgrade_nonce_account_matches_reference",
+        "layout::kani_proofs::system_authorize_nonce_account_matches_reference",
+        "layout::kani_proofs::system_initialize_nonce_account_matches_reference",
+        "layout::kani_proofs::system_withdraw_nonce_account_matches_reference",
+        "layout::kani_proofs::system_advance_nonce_account_matches_reference",
+        "layout::kani_proofs::system_create_account_matches_reference",
+        "layout::kani_proofs::system_assign_matches_reference",
+        "layout::kani_proofs::system_allocate_matches_reference",
+        "layout::kani_proofs::system_transfer_matches_reference",
+        "layout::kani_proofs::spl_set_authority_none_matches_reference",
+        "layout::kani_proofs::spl_set_authority_some_matches_reference",
+        "layout::kani_proofs::spl_initialize_account3_matches_reference",
+        "layout::kani_proofs::spl_initialize_account2_matches_reference",
+        "layout::kani_proofs::spl_single_byte_matches_reference",
+        "layout::kani_proofs::spl_burn_checked_matches_reference",
+        "layout::kani_proofs::spl_mint_to_checked_matches_reference",
+        "layout::kani_proofs::spl_approve_checked_matches_reference",
+        "layout::kani_proofs::spl_transfer_checked_matches_reference",
+        "layout::kani_proofs::spl_burn_matches_reference",
+        "layout::kani_proofs::spl_mint_to_matches_reference",
+        "layout::kani_proofs::spl_approve_matches_reference",
+        "layout::kani_proofs::spl_transfer_matches_reference",
+        "layout::kani_proofs::system_upgrade_nonce_account_layout",
+        "layout::kani_proofs::system_authorize_nonce_account_layout",
+        "layout::kani_proofs::system_initialize_nonce_account_layout",
+        "layout::kani_proofs::system_withdraw_nonce_account_layout",
+        "layout::kani_proofs::system_advance_nonce_account_layout",
+        "layout::kani_proofs::system_create_account_allow_prefund_layout",
+        "layout::kani_proofs::system_create_account_layout",
+        "layout::kani_proofs::system_assign_layout",
+        "layout::kani_proofs::system_allocate_layout",
+        "layout::kani_proofs::system_transfer_layout",
+        "layout::kani_proofs::spl_set_authority_none_layout",
+        "layout::kani_proofs::spl_set_authority_some_layout",
+        "layout::kani_proofs::spl_initialize_account3_layout",
+        "layout::kani_proofs::spl_initialize_account2_layout",
+        "layout::kani_proofs::spl_single_byte_discriminators",
+        "layout::kani_proofs::spl_burn_checked_layout",
+        "layout::kani_proofs::spl_mint_to_checked_layout",
+        "layout::kani_proofs::spl_approve_checked_layout",
+        "layout::kani_proofs::spl_transfer_checked_layout",
+        "layout::kani_proofs::spl_burn_layout",
+        "layout::kani_proofs::spl_mint_to_layout",
+        "layout::kani_proofs::spl_approve_layout",
+        "layout::kani_proofs::spl_transfer_layout",
+        "layout::kani_proofs::initialize_account_is_single_byte_1",
+        "layout::kani_proofs::close_account_is_single_byte_9",
+        "layout::kani_proofs::revoke_is_single_byte_5",
+        "layout::kani_proofs::burn_len_is_9",
+        "layout::kani_proofs::burn_amount_le_at_offset_1",
+        "layout::kani_proofs::burn_discriminator",
+        "layout::kani_proofs::mint_to_len_is_9",
+        "layout::kani_proofs::mint_to_amount_le_at_offset_1",
+        "layout::kani_proofs::mint_to_discriminator",
+        "layout::kani_proofs::approve_len_is_9",
+        "layout::kani_proofs::approve_amount_le_at_offset_1",
+        "layout::kani_proofs::approve_discriminator",
+        "layout::kani_proofs::transfer_len_is_9",
+        "layout::kani_proofs::transfer_amount_le_at_offset_1",
+        "layout::kani_proofs::transfer_discriminator",
+        "layout::kani_proofs::recover_nested_is_single_byte_2",
+        "layout::kani_proofs::create_idempotent_is_single_byte_1",
+        "layout::kani_proofs::create_is_single_byte_0",
+        "encoding::kani_proofs::write_str_length_prefix_is_u32_le",
+        "encoding::kani_proofs::write_option_u64_some_is_tag_then_le_value",
+        "encoding::kani_proofs::write_option_u64_none_is_single_zero_byte",
+        "encoding::kani_proofs::write_option_some_tag_is_one_tag",
+        "encoding::kani_proofs::write_option_none_is_zero_tag",
+        "encoding::kani_proofs::write_bool_is_zero_or_one",
+        "encoding::kani_proofs::write_u64_le_lands_le_and_advances_eight",
+        "encoding::kani_proofs::write_u32_le_lands_le_and_advances_four",
+        "encoding::kani_proofs::write_u16_le_lands_le_and_advances_two",
+        "encoding::kani_proofs::write_disc_is_write_u8",
+        "encoding::kani_proofs::write_u8_lands_at_cursor_and_advances_one"
+      ]
+    },
+    "nativeSelected": {
+      "verified": 18,
+      "harnesses": [
+        "raw_input::kani_proofs::trap_slot_zero_marker_0xfe_max_forward_reference",
+        "raw_input::kani_proofs::trap_slot_zero_marker_0x01_forward_reference",
+        "raw_input::kani_proofs::trap_slot_zero_marker_0x00_self_reference",
+        "raw_input::kani_proofs::trap_fires_on_any_duplicate_marker_at_slot_zero",
+        "raw_input::kani_proofs::trap_fires_in_scan_frame_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_in_scan_frame_dl0",
+        "raw_input::kani_proofs::trap_fires_in_fast_walk_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_in_fast_walk_dl0",
+        "raw_input::kani_proofs::trap_fires_on_malformed_marker_in_materialize_range_dl_nonzero",
+        "raw_input::kani_proofs::trap_fires_on_malformed_marker_in_materialize_range_dl0",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_slot_zero",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_dl_nonzero",
+        "raw_input::kani_proofs::trap_frame_layout_is_exact_dl0",
+        "raw_input::kani_proofs::account_pair_rejects_bad_second_marker",
+        "raw_input::kani_proofs::account_pair_keeps_canonical_pointers",
+        "raw_input::kani_proofs::stride_lemma_matches_checked_align_offset_formula",
+        "raw_input::kani_proofs::differential_two_accounts_symbolic_markers::first_0::duplicate::ix_1",
+        "raw_input::kani_proofs::differential_two_accounts_symbolic_markers::first_8::canonical_1::ix_8"
+      ]
+    }
+  },
+  "fuzzExecutions": {
+    "fuzz_account_view_load": 1187621,
+    "fuzz_decode_header": 8013005,
+    "fuzz_decode_segments": 13395009,
+    "fuzz_instruction_frame": 13772820,
+    "fuzz_pod_overlay": 22349672
+  },
+  "normalizedSourceSha256": {
+    "crates/hopper-core/src/placement.rs": "257e60addb8a0b3869b4164ab22a89e82c30791c9f1a956afca19a7ecd7e9f50",
+    "crates/hopper-macros-proc/src/state.rs": "21f4cf1793a77d25f6fbed89a7732bdb5d351bb0a827685076450988c8a9497a",
+    "crates/hopper-macros-proc/src/state/index.rs": "6e0300b72a6d9eadb777c56566436ae1cbe4027dbe9d7dc3bf81c0f75077f8ed",
+    "crates/hopper-macros-proc/src/context.rs": "a89dbc00bf9b5a09f3cfca92f9ac549257938ab3d86533569a643c7aba30c0de",
+    "tools/hopper-cli/src/indexed_manifest.rs": "e41f5a116746d08ad299dfd896a1cb95445ae667227588af8aa2c5291282f148",
+    "crates/hopper-topology/src/index_candidates.rs": "75236e551ea30ccceefc0aa8b2d55c5e0fb48ace1cb22d6b60821737979b4a4f",
+    "crates/hopper-topology/src/index_route.rs": "9caa3149a8f75edf58c0befb9247c9abfe4a8dc186ee5fd7eade9a09b8d9d5f6",
+    "examples/hopper-record-ledger/src/lib.rs": "5f3609410f77e25644b52341c4f3b123e8ef979272830dba499e10508dc377b4",
+    "examples/hopper-record-ledger/Cargo.toml": "1b9f28cc1ac67535081b0809e2fbdced584685885adc63f30c1bd16fdd8d9c77",
+    "bench/framework-comparison/verifier/tests/record_ledger_sbf.rs": "05d735acb29e248a67bb37f469647a0ce404f909eb6d2717273664e41b0d2e0f",
+    "tests/fixed_header.rs": "52934b4c78476057b003871126f45a190cd71184c149b716101027a6c449eb3d",
+    "bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs": "8f1ff8d9751121729fde66e302f4759b2248341762d2d6773a1c302bb3b38326",
+    "crates/hopper-schema/src/codama.rs": "9b954732063cfef1e08ab233dee32746657b478a886d59df234815b4068f6fb7",
+    "tools/hopper-cli/src/indexed_client.ts": "d0abdd57f21edd8092db3b9193e226ffab29c7420d92ce0802f4061c11b1cd6c",
+    "bench/framework-comparison/programs/counter/hopper/src/lib.rs": "c43ad1fd09e85059cd134fde5619673472f88632269c7b7c12debf56aca7e7f9",
+    "bench/framework-comparison/programs/vault/hopper/src/lib.rs": "1701740fad2a89dcd62c906fe1b78926be6c12da7aab14697a53416095fdba1e",
+    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs": "077d27ad1264fbe20e1c04a7ae25c66dbb0ba5db56cea345bbd25ad9da8bba9b",
+    "scripts/bench-framework-comparison.py": "9337edf1bf57aff1cd4810b78e1986d22bf5e8df86403b4c8b2f8d972929dd43",
+    "audit/framework-baseline-2026-12-11/measure.py": "eca8e616ca7e1347f2e21456e0bdff34365310666af9c05bcfa1034ab85ddfad"
+  },
+  "priorArtNormalizedSha256": {
+    "pina/docs/src/adrs/0001-discriminator-first-layout.md": "5dec65c24c3665c049643eefae49eb42f42f0df49aacd02de9d9400c4b61a5df",
+    "pina/docs/src/adrs/0002-zero-copy-account-model.md": "2b045db123d7db0bbeb16c96ee89fb702a4c7aa7395a946c44a1a41498c89401",
+    "pina/docs/src/tutorials/compact-accounts.md": "86b21a4bb0845b99d79e304e56124560e8ed4128b3ca0f835b25252565f0d278",
+    "quasar/derive/src/account/fixed.rs": "8909b53ca15d80b2b030d1125b34fc25e6a327a1f05a6b9884aecef0d7406801",
+    "pina/benchmarks/framework-comparison/programs/counter/pinocchio/src/lib.rs": "cc9809ddd7af8496ce12a48452d33e2b45f8cb141e3704a69254ab1181fafa11",
+    "pina/benchmarks/framework-comparison/programs/vault/pinocchio/src/lib.rs": "ecddf23ebf0ef46b34b98c3cec9481e00c1d25656fc2960f8d2646014a216ec9",
+    "pina/benchmarks/framework-comparison/programs/treasury/pinocchio/src/lib.rs": "8ee6f4e3f5418586a30eb9438748427d8e91a52e8446c984ee95a751c0f6d3a9",
+    "pina/benchmarks/framework-comparison/programs/counter/pina/src/lib.rs": "6655d5768e1c452a491eee2a90feb0aeee51511b334c5fa18446138bb0ca2f14",
+    "pina/benchmarks/framework-comparison/programs/vault/pina/src/lib.rs": "9823944855616ef2bcb4ec07d717e1a9669bdd38c2454f2d1be6318471657682",
+    "pina/benchmarks/framework-comparison/programs/treasury/pina/src/lib.rs": "02ce619e239e1279fda8ffb3274acecfc39e15c143218e304149c10b22ecb38b",
+    "pina/benchmarks/framework-comparison/programs/counter/quasar/src/lib.rs": "0bf30b8e561283fefa31eb8ed8870933aeaca9750ec0f7ee774e3c7252b0314d",
+    "pina/benchmarks/framework-comparison/programs/vault/quasar/src/lib.rs": "bef5ce4e125c4ac5e319bc75477756595b59fc558b8d46a3aa3516b75675e946",
+    "pina/benchmarks/framework-comparison/programs/treasury/quasar/src/lib.rs": "0549c2701aba46aa43c556ac75a41ed8e01090854b122346e0b50c5a3a7f871a"
+  },
+  "retainedPatchSha256NormalizedLf": "8379e2fcfe41493a881a211b767356939cedc134442c44fab292f2b07aa43e87",
+  "gridSha256": "ff32a67617fe310b2cea4c20c2d4125c46bba441bfea5563a6a12856e361f957",
+  "deploymentSha256": "fbc9df1ffc4b5600dc5e3cf25c0429c971228eff57b47921c7f36b0199a6a5e1",
+  "ledgerSha256": "436e21cdf0610b57ed53079579b46b5861081f3389906626d96d5504deb2a505",
+  "unsafeMapVerifiedSites": 1095,
+  "artifactChecks": {
+    "benchScriptTests": 7,
+    "benchmarkDocumentation": true,
+    "reversePatchCheck": true,
+    "sourceHashesMatchCheckout": true,
+    "ledgerRowsVerified": 176
+  }
+}

@@ -1,0 +1,1459 @@
+--- a/crates/hopper-runtime/src/layout.rs
++++ b/crates/hopper-runtime/src/layout.rs
+@@ -126,6 +126,128 @@
+     /// A value each account stores in its seed block, at this
+     /// account-absolute offset and length.
+     Stored { offset: usize, len: usize },
++    /// The final u64, encoded with a creation-time u64 after the bump.
++    Paired,
++}
++
++/// Two immutable words after a seeded layout's fixed block. The first
++/// always signs the PDA as eight little-endian bytes. The second is data,
++/// never a signer seed.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct SeedPair {
++    /// Final PDA seed.
++    pub seed: u64,
++    /// Immutable value supplied at creation.
++    pub value: u64,
++}
++
++impl SeedPair {
++    /// Size of the short encoding.
++    pub const SHORT: usize = 6;
++    /// Size of the full encoding.
++    pub const WIDE: usize = 16;
++
++    /// Bytes to reserve at creation.
++    #[inline(always)]
++    pub const fn len_bytes(self) -> usize {
++        if self.seed <= u16::MAX as u64 && self.value <= u32::MAX as u64 {
++            Self::SHORT
++        } else {
++            Self::WIDE
++        }
++    }
++
++    /// Decode the suffix of an already authenticated account.
++    #[inline(always)]
++    pub fn decode(bytes: &[u8]) -> Result<Self, ProgramError> {
++        match *bytes {
++            [a, b, c, d, e, f] => Ok(Self {
++                seed: u16::from_le_bytes([a, b]) as u64,
++                value: u32::from_le_bytes([c, d, e, f]) as u64,
++            }),
++            [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] => Ok(Self {
++                seed: u64::from_le_bytes([a, b, c, d, e, f, g, h]),
++                value: u64::from_le_bytes([i, j, k, l, m, n, o, p]),
++            }),
++            _ => Err(ProgramError::AccountDataTooSmall),
++        }
++    }
++
++    /// Write the unique smallest representation. Neither word can truncate.
++    #[inline(always)]
++    pub fn encode(self, bytes: &mut [u8]) -> ProgramResult {
++        if bytes.len() != self.len_bytes() {
++            return ProgramError::err_data_too_small();
++        }
++        if bytes.len() == Self::SHORT {
++            bytes[..2].copy_from_slice(&self.seed.to_le_bytes()[..2]);
++            bytes[2..].copy_from_slice(&self.value.to_le_bytes()[..4]);
++        } else {
++            bytes[..8].copy_from_slice(&self.seed.to_le_bytes());
++            bytes[8..].copy_from_slice(&self.value.to_le_bytes());
++        }
++        Ok(())
++    }
++}
++
++/// Verify the header before decoding the immutable pair from account data.
++/// As with a layout header, ownership must be checked by the caller.
++#[inline(always)]
++pub fn read_seed_pair<T: LayoutContract>(data: &[u8]) -> Result<SeedPair, ProgramError> {
++    T::validate_header(data)?;
++    if !T::PAIRED {
++        return Err(ProgramError::InvalidSeeds);
++    }
++    let start = T::SEED_BLOCK.0 + T::SEED_BLOCK.1;
++    if !matches!(data.get(start.wrapping_sub(1)), Some(1..=255)) {
++        return Err(ProgramError::InvalidSeeds);
++    }
++    SeedPair::decode(data.get(start..).ok_or(ProgramError::AccountDataTooSmall)?)
++}
++
++#[inline(always)]
++fn compare_pair<T: LayoutContract>(
++    account: &crate::account::AccountView<'_>,
++    given: &[u8],
++) -> ProgramResult {
++    let data = account.try_borrow()?;
++    if read_seed_pair::<T>(&data)?.seed.to_le_bytes() == given {
++        Ok(())
++    } else {
++        Err(ProgramError::InvalidSeeds)
++    }
++}
++
++// Bind the length to the entire fingerprint. A zero extension, a cut or
++// a different layout must never change the interpretation of a live pair.
++#[inline(always)]
++fn tag9_identity<T: LayoutContract>(len: usize) -> Result<[u8; 8], ProgramError> {
++    if !T::PAIRED || len == T::SIZE {
++        return Ok(T::LAYOUT_ID);
++    }
++    if len.wrapping_sub(T::SIZE) != SeedPair::WIDE - SeedPair::SHORT {
++        return Err(ProgramError::AccountDataTooSmall);
++    }
++    Ok(T::WIDE_PAIR_ID)
++}
++
++/// Domain separation for the full-width form. All eight bytes are checked
++/// for either encoding, even if the other one would fit the same prefix.
++pub const fn wide_pair_id(short: [u8; 8]) -> [u8; 8] {
++    layout_id_with_seeds(short, &[SeedPart::Fixed(b"hopper:seed-pair:64x64")])
++}
++
++#[cfg(kani)]
++#[kani::proof]
++fn seed_pair_preserves_both_words() {
++    let pair = SeedPair {
++        seed: kani::any(),
++        value: kani::any(),
++    };
++    let mut buf = [0; SeedPair::WIDE];
++    let encoded = &mut buf[..pair.len_bytes()];
++    assert!(pair.encode(encoded).is_ok());
++    assert!(SeedPair::decode(encoded) == Ok(pair));
+ }
+ 
+ /// A layout that declares the seeds its address derives from and stores the
+@@ -183,6 +305,8 @@
+ /// - `SEEDS_OFFSET + size_of::<Seeds>()` is at most the layout's
+ ///   [`LayoutContract::SIZE`], and the block does not overlap the bytes the
+ ///   layout's typed projection covers.
++/// - A [`SeedPart::Paired`] must be last. Its suffix starts after the bump
++///   and is decoded separately from the fixed block.
+ /// - Every [`SeedPart::Stored`] in [`PARTS`](Self::PARTS) lies inside the
+ ///   block and before its last byte.
+ /// - The layout's [`LayoutContract::DISC`] is [`SEEDED_DISC`]. The
+@@ -191,7 +315,8 @@
+ ///
+ /// `#[hopper::state(seeds = [..])]` is the implementation to use.
+ pub unsafe trait StoredSeeds {
+-    /// The stored seeds and the bump, as they sit in the account.
++    /// The fixed seed block and bump. A paired final seed follows it and
++    /// is read separately with `seed_pair()`.
+     type Seeds: crate::Pod;
+ 
+     /// The seeds, in derivation order, without the bump.
+@@ -302,7 +427,7 @@
+     let mut next = 0;
+     let mut i = 0;
+     while i < parts.len() {
+-        if matches!(parts[i], SeedPart::Stored { .. }) {
++        if seed_part_is_stored(parts, i) {
+             if next >= given.len() || given[next] != i {
+                 return false;
+             }
+@@ -342,7 +467,9 @@
+                     && other_offset >= b_block.0
+                     && offset - a_block.0 == other_offset - b_block.0
+             }
+-            (SeedPart::Stored { .. }, SeedPart::Fixed(_)) => false,
++            // A migration that copies just the fixed seed block would
++            // leave the pair behind.
++            _ => false,
+         };
+         if !same {
+             return false;
+@@ -393,7 +520,7 @@
+ /// for a layout whose check is not the default one.
+ #[doc(hidden)]
+ pub const fn alias_identity<T: LayoutContract>() -> Option<AliasIdentity> {
+-    if T::HEADER_IDENTITY {
++    if T::HEADER_IDENTITY && !T::PAIRED {
+         Some((
+             T::DISC,
+             T::VERSION,
+@@ -503,6 +630,7 @@
+                 hash = word(hash, offset as u64);
+                 hash = word(hash, len as u64);
+             }
++            SeedPart::Paired => hash = step(hash, 3),
+         }
+         p += 1;
+     }
+@@ -529,14 +657,14 @@
+             }
+             true
+         }
+-        SeedPart::Stored { .. } => false,
++        SeedPart::Stored { .. } | SeedPart::Paired => false,
+     }
+ }
+ 
+ /// Whether seed `index` of `parts` is one the account stores.
+ #[doc(hidden)]
+ pub const fn seed_part_is_stored(parts: &[SeedPart], index: usize) -> bool {
+-    index < parts.len() && matches!(parts[index], SeedPart::Stored { .. })
++    index < parts.len() && matches!(parts[index], SeedPart::Stored { .. } | SeedPart::Paired)
+ }
+ 
+ /// Refuse a seed list whose constant at `index` is not `T`'s.
+@@ -569,6 +697,7 @@
+     given: &[u8],
+ ) -> ProgramResult {
+     match T::SEED_PARTS.get(index) {
++        Some(SeedPart::Paired) => compare_pair::<T>(account, given),
+         Some(SeedPart::Stored { offset, len }) if given.len() == *len => {
+             if account.data_matches(*offset, given)? {
+                 Ok(())
+@@ -591,6 +720,7 @@
+     given: &[u8],
+ ) -> ProgramResult {
+     match T::SEED_PARTS.get(index) {
++        Some(SeedPart::Paired) => compare_pair::<T>(account, given),
+         Some(SeedPart::Stored { offset, len }) if given.len() == *len => {
+             if account.data_matches_reread(*offset, given)? {
+                 Ok(())
+@@ -833,9 +963,11 @@
+             let [a, b] = self.flags.to_le_bytes();
+             let [c, d, e, f, g, ..] = self.layout_id;
+             let prefix = [self.disc, self.version, a, b, c, d, e, f, g];
++            let Ok(id) = tag9_identity::<T>(self.data_len) else {
++                return false;
++            };
+             return self.data_len >= T::required_len()
+-                && check_tag9(&prefix, T::DISC, T::VERSION, &T::LAYOUT_ID, T::SCHEMA_EPOCH)
+-                    .is_ok();
++                && check_tag9(&prefix, T::DISC, T::VERSION, &id, T::SCHEMA_EPOCH).is_ok();
+         }
+         // The untyped snapshot stores bytes 2..4 in flags.
+         let (epoch, id) = if T::PACKED_EPOCH {
+@@ -952,6 +1084,12 @@
+     /// here to refuse a header write that would not store them.
+     const SEED_PARTS: &'static [SeedPart] = &[];
+ 
++    /// Whether the final seed and a value share a variable-width suffix.
++    const PAIRED: bool = matches!(Self::SEED_PARTS.last(), Some(SeedPart::Paired));
++
++    /// Header identity used only when the pair occupies sixteen bytes.
++    const WIDE_PAIR_ID: [u8; 8] = wide_pair_id(Self::LAYOUT_ID);
++
+     /// Where the stored seeds and the bump sit: account-absolute offset and
+     /// length. `(0, 0)` for a layout that declares none.
+     const SEED_BLOCK: (usize, usize) = (0, 0);
+@@ -1018,7 +1156,7 @@
+                 data,
+                 Self::DISC,
+                 Self::VERSION,
+-                &Self::LAYOUT_ID,
++                &tag9_identity::<Self>(data.len())?,
+                 Self::SCHEMA_EPOCH,
+             );
+         }
+@@ -1235,6 +1373,7 @@
+ 
+ #[inline(always)]
+ pub(crate) fn write_tag9<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
++    let id = tag9_identity::<T>(data.len())?;
+     let Some(h) = data.first_chunk_mut::<TAG9_HEADER_LEN>() else {
+         return ProgramError::err_data_too_small();
+     };
+@@ -1253,7 +1392,7 @@
+         }
+         SEEDED_DISC
+     };
+-    h[1..].copy_from_slice(&T::LAYOUT_ID);
++    h[1..].copy_from_slice(&id);
+     Ok(())
+ }
+ 
+--- a/crates/hopper-runtime/src/account_wrappers.rs
++++ b/crates/hopper-runtime/src/account_wrappers.rs
+@@ -218,6 +218,12 @@
+ where
+     T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
+ {
++    /// Read the immutable pair through the shared data borrow.
++    #[inline(always)]
++    pub fn seed_pair(&self) -> Result<crate::layout::SeedPair, crate::ProgramError> {
++        crate::layout::read_seed_pair::<T>(&self.inner.try_borrow()?)
++    }
++
+     /// The seeds this account was created at: the stored values and the
+     /// bump. Read only; the layout's fields do not include them.
+     ///
+@@ -290,6 +296,12 @@
+ where
+     T: crate::layout::LayoutContract + crate::Pod + crate::layout::StoredSeeds,
+ {
++    /// Read the immutable pair through the shared data borrow.
++    #[inline(always)]
++    pub fn seed_pair(&self) -> Result<crate::layout::SeedPair, crate::ProgramError> {
++        crate::layout::read_seed_pair::<T>(&self.view.try_borrow()?)
++    }
++
+     /// The seeds this account was created at: the stored values and the
+     /// bump. Read only; the layout's fields do not include them.
+     ///
+@@ -939,7 +951,34 @@
+     /// more of it. Empty for an account that is exactly its layout.
+     #[inline(always)]
+     pub fn tail(&self) -> &[u8] {
+-        let start = Self::tail_start();
++        if T::PAIRED {
++            return &[];
++        }
++        self.after_fields()
++    }
++
++    /// The immutable final seed and its companion value. The hold has
++    /// already validated the width and the complete fingerprint.
++    #[inline(always)]
++    pub fn seed_pair(&self) -> Result<crate::layout::SeedPair, crate::ProgramError>
++    where
++        T: crate::layout::StoredSeeds,
++    {
++        if !T::PAIRED {
++            return Err(crate::ProgramError::InvalidSeeds);
++        }
++        self.seeds()?;
++        crate::layout::SeedPair::decode(self.after_fields())
++    }
++
++    #[inline(always)]
++    fn after_fields(&self) -> &[u8] {
++        let start = if T::PAIRED {
++            // A hand-written LayoutContract cannot move this view inside T.
++            (T::SEED_BLOCK.0 + T::SEED_BLOCK.1).max(T::projected_len())
++        } else {
++            Self::tail_start()
++        };
+         let len = self.view.data_len();
+         if len <= start {
+             return &[];
+@@ -957,6 +996,9 @@
+     /// The bytes after the layout, to write.
+     #[inline(always)]
+     pub fn tail_mut(&mut self) -> &mut [u8] {
++        if T::PAIRED {
++            return &mut [];
++        }
+         let start = Self::tail_start();
+         let len = self.view.data_len();
+         if len <= start {
+@@ -1018,7 +1060,7 @@
+     /// value this hold points at stays where it is and stays a `T`.
+     #[inline(always)]
+     pub fn resize(&mut self, new_len: usize) -> crate::ProgramResult {
+-        if new_len < Self::tail_start() {
++        if T::PAIRED || new_len < Self::tail_start() {
+             return Err(crate::ProgramError::InvalidRealloc);
+         }
+         // A resize is refused on a borrowed account, and this value is the
+@@ -1055,7 +1097,7 @@
+         new_len: usize,
+         payer: &AccountView<'_>,
+     ) -> crate::ProgramResult {
+-        if new_len < Self::tail_start() {
++        if T::PAIRED || new_len < Self::tail_start() {
+             return Err(crate::ProgramError::InvalidRealloc);
+         }
+         if new_len == self.view.data_len() {
+--- a/crates/hopper-macros/src/lib.rs
++++ b/crates/hopper-macros/src/lib.rs
+@@ -838,9 +838,24 @@
+             entry_ungated = false
+         )
+     }};
+-    (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr $(, share_funded = $shared:expr)?) => {{
++    (@derive_seeded $payer:expr, $account:expr, $system:expr, $program_id:expr, $layout:ty, $space:expr, signers = $signers:expr, bump = $bump:expr, stored_seeds = [$(($index:expr, $seed:expr)),* $(,)?], rent = $rent:expr, entry_ungated = $entry_ungated:expr $(, share_funded = $shared:expr)? $(, seed_pair = $value:expr)?) => {{
++        const __PAIRED: bool = <$layout as $crate::hopper_runtime::layout::LayoutContract>::PAIRED;
++        const _: () = ::core::assert!(
++            __PAIRED == !::core::stringify!($($value)?).is_empty(),
++            "seed_pair must be present on both the layout and its init"
++        );
++        let mut __space = $space;
++        let mut __pair = $crate::hopper_runtime::layout::SeedPair { seed: 0, value: 0 };
++        $(__pair.value = $value;)?
++        $(
++            if __PAIRED && $index + 1 == <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_PARTS.len() {
++                __pair.seed = u64::from_le_bytes(<[u8; 8]>::try_from($seed)
++                    .map_err(|_| $crate::hopper_runtime::ProgramError::InvalidSeeds)?);
++                __space += __pair.len_bytes() - $crate::hopper_runtime::layout::SeedPair::SHORT;
++            }
++        )*
+         $crate::hopper_init!(
+-            @create $payer, $account, $system, $program_id, $layout, $space,
++            @create $payer, $account, $system, $program_id, $layout, __space,
+             signers = $signers, bump = $bump, rent = $rent,
+             refuse_existing = false,
+             entry_ungated = $entry_ungated, $(share_funded = $shared,)?
+@@ -857,9 +872,14 @@
+                     "every seed the layout stores is written once, in the order it declares them"
+                 );
+                 $(
+-                    $crate::hopper_runtime::layout::write_stored_seed::<$layout>(
+-                        __hopper_data, $index, $seed,
+-                    )?;
++                    if __PAIRED && $index + 1 == <$layout as $crate::hopper_runtime::layout::LayoutContract>::SEED_PARTS.len() {
++                        let start = <$layout>::LEN - $crate::hopper_runtime::layout::SeedPair::SHORT;
++                        __pair.encode(__hopper_data.get_mut(start..).ok_or($crate::hopper_runtime::ProgramError::AccountDataTooSmall)?)?;
++                    } else {
++                        $crate::hopper_runtime::layout::write_stored_seed::<$layout>(
++                            __hopper_data, $index, $seed,
++                        )?;
++                    }
+                 )*
+                 $crate::hopper_runtime::layout::write_seed_bump::<$layout>(
+                     __hopper_data,
+--- a/crates/hopper-macros-proc/src/context.rs
++++ b/crates/hopper-macros-proc/src/context.rs
+@@ -99,6 +99,10 @@
+     quoted_rent: Option<Expr>,
+     /// `seeds = [expr1, expr2, ...]`. PDA derivation input.
+     seeds: Option<Vec<Expr>>,
++    // Only bind-time init uses these readers. Keep the source expressions
++    // for the IDL, variable-seed classification and diagnostics.
++    field_seeds: Vec<(usize, Expr)>,
++    seed_pair: Option<Ident>,
+     /// Namespace account and logical ID for an indexed state page.
+     indexed_page: Option<(Ident, Ident)>,
+     /// `seeds_fn = Type::seeds(&arg1, &arg2)`. Typed-seeds sugar. The
+@@ -1106,8 +1110,63 @@
+     // layout's own `seeds = [SEED, authority: Address]` does. Written out
+     // here once, so every later stage sees the full expression.
+     let account_names: Vec<Ident> = ctx_fields.iter().map(|field| field.name.clone()).collect();
++    let sources: Vec<_> = ctx_fields
++        .iter()
++        .map(|f| {
++            if f.attr.init
++                || f.attr.init_if_needed
++                || f.attr.zero
++                || f.attr.realloc.is_some()
++                || f.attr.migrate.is_some()
++                || f.attr.epoch_migrate
++                || f.attr.composite
++                || option_inner_type(&f.ty).is_some()
++            {
++                return None;
++            }
++            match classify_wrapper(&f.ty) {
++                Some(WrapperKind::Account { inner, .. }) => Some(inner),
++                _ => None,
++            }
++        })
++        .collect();
+     for field in ctx_fields.iter_mut() {
+-        for seed in field.attr.seeds.iter_mut().flatten() {
++        let at_bind = field.attr.init && init_at_bind(field, &context_options);
++        if let Some(arg) = &field.attr.seed_pair {
++            if !at_bind
++                || !held_init(field)
++                || field.attr.space.is_some()
++                || field.attr.seeds.is_none()
++                || !instruction_args.iter().any(|a| {
++                    a.name == *arg && matches!(&a.ty,Type::Path(p) if p.path.is_ident("u64"))
++                })
++            {
++                return Err(syn::Error::new(arg.span(),"seed_pair needs a u64 instruction argument and a seeded StateMut init with inferred space"));
++            }
++        }
++        for (pos, seed) in field.attr.seeds.iter_mut().flatten().enumerate() {
++            if let Some((role, member, index)) = account_seed_field(seed, &account_names) {
++                let Some(ty) = sources[index].as_ref().filter(|_| at_bind) else {
++                    return Err(syn::Error::new_spanned(&*seed,
++                        "an account field seed needs a bind-time init and an existing typed source account"));
++                };
++                let size = format_ident!("{}_SIZE", crate::names::plain(member).to_uppercase());
++                field.attr.field_seeds.push((
++                    pos,
++                    syn::parse_quote!({
++                        const WIDTH: usize = <#ty>::#size as usize;
++                        const _: () = ::core::assert!(WIDTH != 0 && WIDTH <= 32,
++                            "a field seed must occupy 1 through 32 wire bytes");
++                        let offset = <#ty as ::hopper::__runtime::LayoutContract>::TYPE_OFFSET
++                            + ::core::mem::offset_of!(#ty, #member);
++                        let bytes = ::hopper::prelude::AccountView::try_borrow(#role)?;
++                        *bytes.get(offset..).and_then(|s| s.first_chunk::<WIDTH>())
++                            .ok_or(::hopper::__runtime::ProgramError::AccountDataTooSmall)?
++                    }),
++                ));
++                continue;
++            }
++
+             let Expr::Path(path) = &*seed else { continue };
+             let Some(ident) = path.path.get_ident().filter(|_| path.qself.is_none()) else {
+                 continue;
+@@ -5132,6 +5191,7 @@
+             // not implement `FixedSpace`, so leaving `space` off there is a
+             // compile error that says to state it.
+             let space_expr = match &cf.attr.space {
++                None if cf.attr.seed_pair.is_some() => quote!(<#field_ty>::LEN),
+                 Some(expr) => quote! { #expr },
+                 None => quote! {
+                     <#field_ty as ::hopper::hopper_runtime::layout::FixedSpace>::SPACE
+@@ -5222,8 +5282,11 @@
+                 // `&AccountView` locals bound off `self.ctx` (Anchor
+                 // parity), the same as the validator path above.
+                 let self_ctx_ref = quote! { self.ctx };
+-                let init_seed_exprs: Vec<TokenStream> =
++                let mut init_seed_exprs: Vec<TokenStream> =
+                     seed_exprs.iter().map(|e| quote! { #e }).collect();
++                for (i, reader) in &cf.attr.field_seeds {
++                    init_seed_exprs[*i] = quote!(#reader);
++                }
+                 let init_seed_binds = sibling_binds(&init_seed_exprs, &self_ctx_ref);
+                 // Bind each seed to a lifetime-extended local BEFORE building
+                 // the `Seed` array. `let s = &(expr);` extends an owned seed's
+@@ -5235,7 +5298,7 @@
+                     .collect();
+                 let seed_local_bindings = seed_locals
+                     .iter()
+-                    .zip(seed_exprs.iter())
++                    .zip(init_seed_exprs.iter())
+                     .map(|(local, expr)| quote! { let #local = &(#expr); });
+                 // A layout that declares its seeds stores the variable ones
+                 // the creation is signed with, each at its place in the
+@@ -5284,6 +5347,11 @@
+                         )?;
+                     }
+                 });
++                let paired = cf
++                    .attr
++                    .seed_pair
++                    .as_ref()
++                    .map(|arg| quote!(, seed_pair = #arg));
+                 let seeded_creation = quote! {
+                     #(#constant_checks)*
+                     #canonical_check
+@@ -5299,7 +5367,7 @@
+                         bump = ::core::option::Option::Some(__hopper_bump),
+                         stored_seeds = [#(#pairs),*],
+                         rent = #init_rent
+-                        #init_ungated
++                        #init_ungated #paired
+                     )
+                 };
+                 // `seeds::stored` says the layout declares seeds, and the
+@@ -5777,7 +5845,27 @@
+                 && !has_wildcard_seed(&cf.attr)
+             {
+                 let sign_fn = format_ident!("sign_as_{}", field_name);
+-                let seed_exprs: Vec<TokenStream> = seeds.iter().map(|e| quote! { #e }).collect();
++                let mut seed_exprs: Vec<TokenStream> =
++                    seeds.iter().map(|e| quote! { #e }).collect();
++                for (i, reader) in &cf.attr.field_seeds {
++                    seed_exprs[*i] = quote!(#reader);
++                }
++                // The source counter can advance before the first CPI. Use
++                // the word saved by init, with its original eight-byte width.
++                let signed_pair = if cf.attr.seed_pair.is_some() {
++                    let Some(last) = seed_exprs.last_mut() else {
++                        return Err(syn::Error::new_spanned(
++                            &cf.name,
++                            "seed_pair requires a final seed",
++                        ));
++                    };
++                    *last = quote!(__hopper_pair_seed);
++                    quote! {
++                        let __hopper_pair_seed = self.accounts.#field_name.seed_pair()?.seed.to_le_bytes();
++                    }
++                } else {
++                    TokenStream::new()
++                };
+                 let self_ctx_ref = quote! { self.ctx };
+                 let seed_binds = sibling_binds(&seed_exprs, &self_ctx_ref);
+                 let method_arg_fragment = if has_instruction_args {
+@@ -5824,6 +5912,7 @@
+                         ) -> ::core::result::Result<__HopperR, ::hopper::__runtime::ProgramError> {
+                             #seed_binds
+                             let __hopper_bump = [self.bumps.#field_name];
++                            #signed_pair
+                             self.accounts.#field_name.lend(|__hopper_account, __hopper_state| {
+                                 __hopper_f(__hopper_account, __hopper_state, #signers)
+                             })
+@@ -5929,7 +6018,11 @@
+             let realloc_effective_ty: &Type = option_inner_type(&cf.ty).unwrap_or(&cf.ty);
+             let realloc_floor = match classify_wrapper(realloc_effective_ty) {
+                 Some(WrapperKind::Account { inner, .. }) => quote! {
+-                    <#inner as ::hopper::__runtime::LayoutContract>::required_len()
++                    {
++                        const _: () = ::core::assert!(!<#inner as ::hopper::__runtime::LayoutContract>::PAIRED,
++                            "the immutable seed pair fixes account length at creation");
++                        <#inner as ::hopper::__runtime::LayoutContract>::required_len()
++                    }
+                 },
+                 None if !skips_layout_validation(realloc_effective_ty) => quote! {
+                     <#realloc_effective_ty as ::hopper::__runtime::LayoutContract>::required_len()
+@@ -6254,6 +6347,9 @@
+                     }
+                     _ => quote! { 0u32 },
+                 }
++            } else if cf.attr.seed_pair.is_some() {
++                // The exact allocation depends on the two values at bind.
++                quote!(0u32)
+             } else if cf.attr.init || cf.attr.init_if_needed {
+                 // No `space`: the layout's one fixed size, the same value
+                 // the lifecycle helper allocates.
+@@ -9503,6 +9599,11 @@
+                 "space" => {
+                     let expr: Expr = meta.value()?.parse()?;
+                     result.space = Some(expr);
++                    Ok(())
++                }
++                "seed_pair" => {
++                    if result.seed_pair.is_some(){return Err(meta.error("duplicate seed_pair"));}
++                    result.seed_pair = Some(meta.value()?.parse()?);
+                     Ok(())
+                 }
+                 "seeds" => {
+@@ -11508,6 +11609,21 @@
+     }
+ }
+ 
++fn account_seed_field<'a>(
++    seed: &'a Expr,
++    names: &[Ident],
++) -> Option<(&'a Ident, &'a Ident, usize)> {
++    let Expr::Field(projection) = seed else {
++        return None;
++    };
++    let (Expr::Path(path), syn::Member::Named(member)) = (&*projection.base, &projection.member)
++    else {
++        return None;
++    };
++    let role = path.path.get_ident().filter(|_| path.qself.is_none())?;
++    Some((role, member, names.iter().position(|n| n == role)?))
++}
++
+ fn is_pure_seed_expr(expr: &Expr, account_names: &[Ident]) -> bool {
+     match expr {
+         Expr::Path(_) | Expr::Infer(_) | Expr::Lit(_) => true,
+@@ -11565,6 +11681,8 @@
+         quoted_rent,
+         seeds,
+         indexed_page,
++        field_seeds,
++        seed_pair: _,
+         seeds_fn,
+         bump,
+         has_one: _,
+@@ -11707,9 +11825,11 @@
+                 | Some(BumpSpec::StoredField)
+                 | Some(BumpSpec::Stored(Expr::Path(_) | Expr::Lit(_)))
+         )
+-        && seeds
+-            .as_ref()
+-            .is_none_or(|s| s.iter().all(|e| is_pure_seed_expr(e, account_names)))
++        && seeds.as_ref().is_none_or(|s| {
++            s.iter().enumerate().all(|(i, e)| {
++                field_seeds.iter().any(|(pos, _)| *pos == i) || is_pure_seed_expr(e, account_names)
++            })
++        })
+ }
+ 
+ fn accounts_binding_fragments(
+--- a/crates/hopper-macros-proc/src/state.rs
++++ b/crates/hopper-macros-proc/src/state.rs
+@@ -47,6 +47,7 @@
+     epoch8: bool,
+     fixed_header: bool,
+     tag9: bool,
++    seed_pair: Option<syn::Ident>,
+     /// Compact layouts only: opt into a program-managed dynamic tail
+     /// (`[disc][fixed_head][tail]`) with no length prefix, typically overlaid
+     /// with a zero-copy collection (TailVec/TailRing/TailSlab) via the
+@@ -124,6 +125,7 @@
+             epoch8: false,
+             fixed_header: false,
+             tag9: false,
++            seed_pair: None,
+             compact: false,
+             dynamic: false,
+             accessors: false,
+@@ -168,6 +170,18 @@
+ 
+ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
+     let mut options = parse_state_options(attr)?;
++    if let Some(value) = &options.seed_pair {
++        if !options.tag9
++            || options.raw_tail
++            || options.dynamic_tail.is_some()
++            || !matches!(options.seeds.as_ref().and_then(|s|s.last()),Some(SeedDecl::Stored{ty:Type::Path(p),..}) if p.path.is_ident("u64"))
++        {
++            return Err(syn::Error::new(
++                value.span(),
++                "seed_pair requires tag9, a final u64 seed and no other tail",
++            ));
++        }
++    }
+     if options.tag9 {
+         let disc = options.disc.unwrap_or(0);
+         if options.seeds.is_some() {
+@@ -695,7 +709,9 @@
+     };
+     // The account is the header, the fields, and for a layout that declares
+     // seeds the block that stores them.
+-    let len_tokens = if seeded_layout {
++    let len_tokens = if options.seed_pair.is_some() {
++        quote! { #header_len + Self::BODY_SIZE + Self::SEEDS_LEN + ::hopper::__runtime::layout::SeedPair::SHORT }
++    } else if seeded_layout {
+         quote! {
+             #header_len + Self::BODY_SIZE + Self::SEEDS_LEN
+         }
+@@ -715,6 +731,32 @@
+         manifest_size_types.extend(seeds.manifest_size_types.iter().cloned());
+         manifest_intents.extend(seeds.manifest_intents.iter().cloned());
+     }
++    if let Some(value) = &options.seed_pair {
++        let Some(SeedDecl::Stored { name: key, .. }) =
++            options.seeds.as_ref().and_then(|s| s.last())
++        else {
++            return Err(syn::Error::new(value.span(), "missing final seed"));
++        };
++        for (label, ty, intent) in [
++            (
++                key,
++                "u16",
++                quote!(::hopper::hopper_schema::FieldIntent::PDASeed),
++            ),
++            (
++                value,
++                "u32",
++                quote!(::hopper::hopper_schema::FieldIntent::Custom),
++            ),
++        ] {
++            manifest_names.push(LitStr::new(&crate::names::plain(label), label.span()));
++            let scalar = syn::parse_str(ty)?;
++            let wire = native_wire_type(&scalar).unwrap_or(scalar);
++            manifest_types.push(LitStr::new(&manifest_type_name(&wire), label.span()));
++            manifest_size_types.push(wire);
++            manifest_intents.push(intent);
++        }
++    }
+     let manifest_count = manifest_names.len();
+ 
+     // A headered layout with a variable tail flips the descriptor's
+@@ -722,15 +764,16 @@
+     // A layout with no tail is one size for every account, so `init` can
+     // allocate it without being told. One that ends in a tail has no such
+     // size and leaves `FixedSpace` unimplemented.
+-    let fixed_space_impl = if options.dynamic_tail.is_some() || options.raw_tail {
+-        quote! {}
+-    } else {
+-        quote! {
+-            impl ::hopper::hopper_runtime::layout::FixedSpace for #name {
+-                const SPACE: usize = #name::LEN;
+-            }
+-        }
+-    };
++    let fixed_space_impl =
++        if options.dynamic_tail.is_some() || options.raw_tail || options.seed_pair.is_some() {
++            quote! {}
++        } else {
++            quote! {
++                impl ::hopper::hopper_runtime::layout::FixedSpace for #name {
++                    const SPACE: usize = #name::LEN;
++                }
++            }
++        };
+     let dynamic_tail_descriptor = if options.dynamic_tail.is_some() || options.raw_tail {
+         quote! { .with_dynamic_tail() }
+     } else {
+@@ -900,8 +943,62 @@
+ 
+     let (named_fields, named_methods) = named_field_model(&input, fields)?;
+ 
++    let wide_descriptor = options.seed_pair.as_ref().map(|_| {
++        let wide = format_ident!("{}Wide", name);
++        quote! {
++            /// Full-width wire description for clients. On chain, both
++            /// widths bind to the same account type.
++            #vis struct #wide;
++            impl #wide {
++                /// Physical account size with two u64 words.
++                pub const LEN: usize = #name::LEN + ::hopper::__runtime::layout::SeedPair::WIDE
++                    - ::hopper::__runtime::layout::SeedPair::SHORT;
++                /// Full-width identity derived from the seeded layout.
++                pub const LAYOUT_ID: [u8; 8] = <#name as ::hopper::__runtime::LayoutContract>::WIDE_PAIR_ID;
++                /// Exact wire fields, including the final seed and value.
++                pub const LAYOUT_MANIFEST: ::hopper::hopper_schema::LayoutManifest = {
++                    const SHORT: ::hopper::hopper_schema::LayoutManifest = #name::LAYOUT_MANIFEST;
++                    const FIELDS: [::hopper::hopper_schema::FieldDescriptor; #manifest_count] = {
++                        let mut fields = [SHORT.fields[0]; #manifest_count];
++                        let mut i = 0;
++                        while i < #manifest_count {
++                            fields[i] = SHORT.fields[i];
++                            if i + 2 >= #manifest_count {
++                                fields[i].canonical_type = "WireU64";
++                                fields[i].size = 8;
++                                fields[i].kind = ::hopper::hopper_schema::FieldKindOf::<::hopper::prelude::WireU64>::KIND;
++                                if i + 1 == #manifest_count {
++                                    fields[i].offset = fields[i - 1].offset + 8;
++                                }
++                            }
++                            i += 1;
++                        }
++                        fields
++                    };
++                    ::hopper::hopper_schema::LayoutManifest {
++                        name: stringify!(#wide),
++                        layout_id: Self::LAYOUT_ID,
++                        total_size: Self::LEN,
++                        fields: &FIELDS,
++                        ..SHORT
++                    }
++                };
++            }
++            impl ::hopper::manifest::LayoutDescriptor for #wide {
++                const DESCRIPTOR: ::hopper::manifest::AccountDescriptor =
++                    ::hopper::manifest::AccountDescriptor::headered(
++                        stringify!(#wide), #name::DISC, #name::VERSION as u16,
++                        (#wide::LEN - #header_len) as u32, #wide::LAYOUT_ID,
++                    ).with_tag9();
++            }
++        }
++    });
++    let modifier_pair = options.seed_pair.as_ref().map(|_| quote!{
++        const WIDE_PAIR_ID: ::core::option::Option<[u8; 8]> = ::core::option::Option::Some(<Self as ::hopper::__runtime::LayoutContract>::WIDE_PAIR_ID);
++    });
+     let expanded = quote! {
+         #input
++        #wide_descriptor
+ 
+         #named_fields
+ 
+@@ -1245,6 +1342,7 @@
+             const LEN_WITH_HEADER: usize = #name::LEN;
+             const OVERLAY_OFFSET: usize = #header_len;
+             const HEADER9: bool = #header9;
++            #modifier_pair
+             const HEADER10: bool = #header10;
+             const HEADER11: bool = #header11;
+             const HEADER12: bool = #header12;
+@@ -2235,7 +2333,7 @@
+     let mut fingerprint = String::from("|seeds");
+     let mut stored_names: Vec<&syn::Ident> = Vec::new();
+     let mut stored_types: Vec<Type> = Vec::new();
+-    for seed in seeds {
++    for (i, seed) in seeds.iter().enumerate() {
+         match seed {
+             SeedDecl::Stored {
+                 name: seed_name,
+@@ -2268,6 +2366,19 @@
+                 // Where this seed sits in the block: after the ones before it.
+                 let before = stored_types.clone();
+                 fingerprint.push_str(&format!(":stored={seed_name}:{}", canonical_wire_stem(ty)));
++                if let Some(value) = &options.seed_pair {
++                    if value == seed_name || value == "bump" || field_names.contains(value) {
++                        return Err(syn::Error::new(
++                            value.span(),
++                            "seed_pair needs a distinct name outside the mutable fields and seeds",
++                        ));
++                    }
++                    if i + 1 == seeds.len() {
++                        fingerprint.push_str(&format!("|pair16x32={value}:u64"));
++                        parts.push(quote!(::hopper::__runtime::layout::SeedPart::Paired));
++                        continue;
++                    }
++                }
+                 parts.push(quote! {
+                     ::hopper::__runtime::layout::SeedPart::Stored {
+                         offset: #name::SEEDS_OFFSET
+@@ -2287,7 +2398,7 @@
+             }
+         }
+     }
+-    if stored_names.is_empty() {
++    if stored_names.is_empty() && options.seed_pair.is_none() {
+         return Err(syn::Error::new(
+             name.span(),
+             "`seeds = [..]` stores no seed, so every account of this layout would have the \
+@@ -2369,8 +2480,8 @@
+ 
+         // SAFETY: the block type has alignment 1 and no padding (asserted
+         // above) and ends in `bump: u8`; it starts where the layout's
+-        // fields end, which is where the typed projection stops, and `LEN`
+-        // is that offset plus its size; every stored part is one of its
++        // fields end, which is where the typed projection stops. The fixed
++        // block ends at or before LEN. Every Stored part is one of its
+         // fields before the bump, at the offset the fields before it add
+         // up to.
+         unsafe impl ::hopper::__runtime::layout::StoredSeeds for #name {
+@@ -2391,7 +2502,7 @@
+         /// Bytes the stored seeds and the bump take.
+         #vis const SEEDS_LEN: usize = ::core::mem::size_of::<#seeds_name>();
+         /// Account-absolute offset of the stored bump, the last byte of the
+-        /// seed block and of the layout. `init` writes the bump it signed
++        /// fixed seed block. `init` writes the bump it signed
+         /// the creation with there. It is never zero: a block that reads
+         /// zero there was cut off or wiped, and its seeds are refused.
+         #vis const CANONICAL_BUMP_ABS_OFFSET: u32 =
+@@ -2997,6 +3108,13 @@
+         if meta.path.is_ident("raw_tail") {
+             let value: syn::LitBool = meta.value()?.parse()?;
+             options.raw_tail = value.value;
++            return Ok(());
++        }
++        if meta.path.is_ident("seed_pair") {
++            if options.seed_pair.is_some() {
++                return Err(meta.error("duplicate seed_pair"));
++            }
++            options.seed_pair = Some(meta.value()?.parse()?);
+             return Ok(());
+         }
+         if meta.path.is_ident("tag9") {
+@@ -3919,6 +4037,23 @@
+         }
+     }
+ 
++    #[test]
++    fn pair_needs_a_distinct_value_and_exclusive_use_of_the_suffix() {
++        for attr in [
++            quote!(tag9, seed_pair = price),
++            quote!(seeds = [SEED, id: u64], seed_pair = price),
++            quote!(tag9, seeds = [SEED, id: u32], seed_pair = price),
++            quote!(tag9, seeds = [id: u64, SEED], seed_pair = price),
++            quote!(tag9, seeds = [SEED, id: u64], seed_pair = price, raw_tail = true),
++            quote!(tag9, seeds = [SEED, id: u64], seed_pair = count),
++            quote!(tag9, seeds = [SEED, id: u64], seed_pair = id),
++            quote!(tag9, seeds = [SEED, id: u64], seed_pair = bump),
++        ] {
++            let err = refused(attr.clone(), counter());
++            assert!(err.contains("seed_pair"), "{attr}: {err}");
++        }
++    }
++
+     /// The stored seeds and the bump are a block of their own, after the
+     /// layout's fields. The layout struct does not contain them, so a
+     /// mutable borrow of it cannot reach them.
+--- a/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
+@@ -15,7 +15,9 @@
+ //! account stores and hashes nothing. A `_` in the list is a stored seed
+ //! the context takes as it is: `seeds = [MEMBER, treasury, _]` is a member
+ //! of this treasury, whoever it belongs to. A handler reads the stored
+-//! seeds through `seeds()`.
++//! seeds through `seeds()`. The final proposal seed and amount are immutable.
++//! Read them with `seed_pair()`. Both are u64 values regardless of storage
++//! width. The signer always uses the full little-endian proposal number.
+ //!
+ //! Instruction data is one tag byte, then the arguments in order. The three
+ //! creating instructions end with the bump of the account they create.
+@@ -52,13 +54,12 @@
+     pub limit: u64,
+ }
+ 
+-#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], any_bump)]
++#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], seed_pair = amount, any_bump)]
+ pub struct Proposal {
+     pub executed: u8,
+     pub approvals: u8,
+     pub proposer: Address,
+     pub recipient: Address,
+-    pub amount: u64,
+     pub last_approver: Address,
+ }
+ 
+@@ -157,7 +158,8 @@
+     #[account(
+         init,
+         payer = proposer,
+-        seeds = [PROPOSAL, treasury, &treasury.load::<Treasury>()?.proposal_nonce.get().to_le_bytes()],
++        seeds = [PROPOSAL, treasury, treasury.proposal_nonce],
++        seed_pair = amount,
+         bump = bump
+     )]
+     pub proposal: StateMut<'info, Proposal>,
+@@ -314,7 +316,6 @@
+         let proposal = &mut ctx.accounts.proposal;
+         proposal.proposer = *ctx.accounts.proposer.key();
+         proposal.recipient = *ctx.accounts.recipient.key();
+-        proposal.amount.set(amount);
+         Ok(())
+     }
+ 
+@@ -360,7 +361,7 @@
+             proposal.approvals >= treasury.threshold,
+             ProgramError::MissingRequiredSignature
+         );
+-        let amount = proposal.amount.get();
++        let amount = proposal.seed_pair()?.value;
+         member.spent.checked_add_assign(amount)?;
+         require!(
+             member.spent.get() <= member.limit.get(),
+--- a/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
++++ b/bench/framework-comparison/verifier/tests/treasury_fixture_sbf.rs
+@@ -30,7 +30,7 @@
+ const RECIPIENT: Pubkey = Pubkey::new_from_array([6; 32]);
+ 
+ // Field offsets. Every account starts with a checked header and ends with
+-// its stored seeds and bump.
++// its stored seeds and bump, followed by the immutable pair on tag9 proposals.
+ const HEADER: usize = if cfg!(feature = "wide-header") {
+     16
+ } else if cfg!(feature = "header12") {
+@@ -48,7 +48,25 @@
+ const MEMBER_TREASURY: usize = SPENT + 16;
+ const MEMBER_WALLET: usize = MEMBER_TREASURY + 32;
+ const MEMBER_LEN: usize = MEMBER_WALLET + 32 + 1;
+-const PROPOSAL_LEN: usize = HEADER + 2 + 32 + 32 + 8 + 32 + 32 + 8 + 1;
++const APPROVER: usize = HEADER + 66 + if HEADER == 9 { 0 } else { 8 };
++const PROPOSAL_TREASURY: usize = APPROVER + 32;
++const PROPOSAL_BUMP: usize = PROPOSAL_TREASURY + 32 + if HEADER == 9 { 0 } else { 8 };
++const PROPOSAL_LEN: usize = PROPOSAL_BUMP + 1 + if HEADER == 9 { 6 } else { 0 };
++
++fn proposal_terms(a: &Account) -> (u64, u64) {
++    if HEADER != 9 {
++        return (word(a, PROPOSAL_TREASURY + 32), word(a, HEADER + 66));
++    }
++    let start = PROPOSAL_BUMP + 1;
++    match &a.data[start..] {
++        &[a, b, c, d, e, f] => (
++            u16::from_le_bytes([a, b]) as u64,
++            u32::from_le_bytes([c, d, e, f]) as u64,
++        ),
++        bytes if bytes.len() == 16 => (word(a, start), word(a, start + 8)),
++        _ => panic!("unexpected proposal length {}", a.data.len()),
++    }
++}
+ 
+ fn wallet(lamports: u64) -> Account {
+     Account::empty(lamports, &SYSTEM)
+@@ -236,7 +254,7 @@
+     flow.proposal = account(&result, &t.proposal.0);
+     assert_eq!(flow.proposal.data[HEADER + 1], 1);
+     assert_eq!(
+-        &flow.proposal.data[HEADER + 74..HEADER + 106],
++        &flow.proposal.data[APPROVER..PROPOSAL_TREASURY],
+         MEMBER_TWO.as_ref()
+     );
+     (flow, steps)
+@@ -434,13 +452,12 @@
+     assert_eq!(&proposal.data[HEADER..HEADER + 2], &[0, 0]);
+     assert_eq!(&proposal.data[HEADER + 2..HEADER + 34], MEMBER_ONE.as_ref());
+     assert_eq!(&proposal.data[HEADER + 34..HEADER + 66], RECIPIENT.as_ref());
+-    assert_eq!(word(&proposal, HEADER + 66), 250_000);
++    assert_eq!(proposal_terms(&proposal), (0, 250_000));
+     assert_eq!(
+-        &proposal.data[HEADER + 106..HEADER + 138],
++        &proposal.data[PROPOSAL_TREASURY..PROPOSAL_TREASURY + 32],
+         treasury_key.as_ref()
+     );
+-    assert_eq!(word(&proposal, HEADER + 138), 0);
+-    assert_eq!(proposal.data[HEADER + 146], t.proposal.1);
++    assert_eq!(proposal.data[PROPOSAL_BUMP], t.proposal.1);
+ 
+     (
+         Flow {
+@@ -702,7 +719,7 @@
+     // through this one. Both contexts declare
+     // `seeds = [PROPOSAL, treasury, _]`: the treasury the proposal stores
+     // is compared, and its number is taken as it is.
+-    let stored_treasury = PROPOSAL_LEN - 41..PROPOSAL_LEN - 9;
++    let stored_treasury = PROPOSAL_TREASURY..PROPOSAL_TREASURY + 32;
+     let mut foreign = flow.proposal.clone();
+     foreign.data[stored_treasury.clone()].copy_from_slice(stranger.as_ref());
+     let approve = |proposal: Account| {
+@@ -730,7 +747,11 @@
+     // The number is the `_` seed: a proposal of this treasury with any
+     // number stored is approved.
+     let mut renumbered = flow.proposal.clone();
+-    renumbered.data[PROPOSAL_LEN - 9..PROPOSAL_LEN - 1].copy_from_slice(&7u64.to_le_bytes());
++    if HEADER == 9 {
++        renumbered.data[PROPOSAL_BUMP + 1..PROPOSAL_BUMP + 3].copy_from_slice(&7u16.to_le_bytes());
++    } else {
++        renumbered.data[PROPOSAL_LEN - 9..PROPOSAL_LEN - 1].copy_from_slice(&7u64.to_le_bytes());
++    }
+     assert_eq!(approve(renumbered).raw_result, Ok(()));
+ }
+ 
+@@ -1232,7 +1253,7 @@
+                     let mut expected = initial.proposal.clone();
+                     expected.data[HEADER] = executed;
+                     expected.data[HEADER + 1] = count;
+-                    expected.data[HEADER + 74..HEADER + 106].copy_from_slice(MEMBER_TWO.as_ref());
++                    expected.data[APPROVER..PROPOSAL_TREASURY].copy_from_slice(MEMBER_TWO.as_ref());
+                     assert_eq!(*state, expected);
+                     states.push(state.data.clone());
+                 }
+@@ -1328,12 +1349,15 @@
+             payer.lamports - rent
+         );
+         assert_eq!(
+-            &stored.data[HEADER..HEADER + 138],
+-            &base.proposal.data[HEADER..HEADER + 138]
+-        );
+-        assert_eq!(len, PROPOSAL_LEN);
+-        assert_eq!(word(stored, HEADER + 138), id);
+-        assert_eq!(stored.data[HEADER + 146], bump);
++            &stored.data[HEADER..PROPOSAL_TREASURY + 32],
++            &base.proposal.data[HEADER..PROPOSAL_TREASURY + 32]
++        );
++        assert_eq!(
++            len,
++            PROPOSAL_LEN + 10 * usize::from(HEADER == 9 && id > u16::MAX as u64)
++        );
++        assert_eq!(proposal_terms(stored), (id, 250_000));
++        assert_eq!(stored.data[PROPOSAL_BUMP], bump);
+ 
+         let approve = vote(&t, &flow, MEMBER_TWO);
+         assert_eq!(approve.raw_result, Ok(()));
+@@ -1350,3 +1374,135 @@
+         );
+     }
+ }
++
++/// Exercise both words independently. The account address depends only
++/// on the number, even when a different amount changes the allocation.
++#[test]
++#[ignore = "requires the paired treasury fixture"]
++fn proposal_amount_boundaries_and_width_authentication() {
++    if HEADER != 9 {
++        return;
++    }
++    let mut t = Treasury::new();
++    t.svm.sysvars_mut().rent.lamports_per_byte = 2575;
++    let (base, _) = run_to_creation(&t, MEMBER_FIELDS);
++    for id in [65535u64, 65536] {
++        let bytes = id.to_le_bytes();
++        let seeds: &[&[u8]] = &[b"proposal", t.treasury.0.as_ref(), &bytes];
++        t.proposal = Pubkey::find_program_address(seeds, &PROGRAM);
++        let (key, bump) = t.proposal;
++        for amount in [0, 1, u32::MAX as u64, 1 << 32, u64::MAX] {
++            let mut f = clone(&base);
++            f.treasury.lamports = 10_000_000_000;
++            f.treasury.data[HEADER + 35..HEADER + 43].copy_from_slice(&bytes);
++            f.member_one.data[SPENT + 8..SPENT + 16].copy_from_slice(&u64::MAX.to_le_bytes());
++            let mut data = vec![7];
++            data.extend_from_slice(&amount.to_le_bytes());
++            data.push(bump);
++            let payer = wallet(1_000_000_000);
++            let create = |treasury: Account| {
++                t.run(
++                    &data,
++                    &[
++                        (MEMBER_ONE, true, true, payer.clone()),
++                        (t.treasury.0, false, true, treasury),
++                        (t.member_one.0, false, false, f.member_one.clone()),
++                        (RECIPIENT, false, false, wallet(1_000_000)),
++                        (key, false, true, Account::default()),
++                        t.system(),
++                    ],
++                )
++            };
++            let mut wrong = f.treasury.clone();
++            wrong.data[1] ^= 1;
++            let refused = create(wrong.clone());
++            assert_eq!(
++                refused.raw_result,
++                Err(InstructionError::InvalidAccountData)
++            );
++            assert_eq!(account(&refused, &key), Account::default());
++            assert_eq!(account(&refused, &t.treasury.0), wrong);
++            assert_eq!(account(&refused, &MEMBER_ONE), payer);
++            let result = create(f.treasury.clone());
++            if amount == 0 {
++                assert_eq!(result.raw_result, Err(InstructionError::InvalidArgument));
++                assert_eq!(account(&result, &key), Account::default());
++                assert_eq!(account(&result, &MEMBER_ONE), payer);
++                continue;
++            }
++            assert_eq!(result.raw_result, Ok(()));
++            f.treasury = account(&result, &t.treasury.0);
++            f.proposal = account(&result, &key);
++            let wide = id > 65535 || amount > u32::MAX as u64;
++            let size = PROPOSAL_LEN + 10 * usize::from(wide);
++            assert_eq!(f.proposal.data.len(), size);
++            assert_eq!(proposal_terms(&f.proposal), (id, amount));
++            assert_eq!(f.proposal.data[PROPOSAL_BUMP], bump);
++            let rent = t.svm.rent().minimum_balance(size);
++            assert_eq!(f.proposal.lamports, rent);
++            assert_eq!(
++                account(&result, &MEMBER_ONE).lamports,
++                payer.lamports - rent
++            );
++            for len in [
++                PROPOSAL_LEN - 1,
++                PROPOSAL_LEN,
++                PROPOSAL_LEN + 1,
++                PROPOSAL_LEN + 9,
++                PROPOSAL_LEN + 10,
++                PROPOSAL_LEN + 11,
++            ] {
++                if len == size {
++                    continue;
++                }
++                let mut wrong = clone(&f);
++                wrong.proposal.data.resize(len, 0);
++                let refused = vote(&t, &wrong, MEMBER_TWO);
++                let expected = if len == PROPOSAL_LEN || len == PROPOSAL_LEN + 10 {
++                    InstructionError::InvalidAccountData
++                } else {
++                    InstructionError::AccountDataTooSmall
++                };
++                assert_eq!(refused.raw_result, Err(expected), "length {len}");
++                assert_eq!(account(&refused, &key), wrong.proposal);
++            }
++            for bit in 0..64 {
++                let mut wrong = clone(&f);
++                wrong.proposal.data[1 + bit / 8] ^= 1 << (bit % 8);
++                let refused = vote(&t, &wrong, MEMBER_TWO);
++                assert_eq!(
++                    refused.raw_result,
++                    Err(InstructionError::InvalidAccountData)
++                );
++                assert_eq!(account(&refused, &key), wrong.proposal);
++            }
++            let approval = vote(&t, &f, MEMBER_TWO);
++            assert_eq!(approval.raw_result, Ok(()));
++            f.proposal = account(&approval, &key);
++            if amount == u64::MAX {
++                f.member_one.data[SPENT..SPENT + 8].copy_from_slice(&1u64.to_le_bytes());
++            }
++            let paid = execute(&t, &f);
++            if amount == u64::MAX {
++                assert_eq!(paid.raw_result, Err(InstructionError::ArithmeticOverflow));
++                assert_eq!(account(&paid, &key), f.proposal);
++                assert_eq!(account(&paid, &t.treasury.0), f.treasury);
++            } else {
++                assert_eq!(paid.raw_result, Ok(()));
++                assert_eq!(account(&paid, &RECIPIENT).lamports, 1_000_000 + amount);
++                assert_eq!(
++                    account(&paid, &t.treasury.0).lamports,
++                    f.treasury.lamports - amount
++                );
++                assert_eq!(word(&account(&paid, &t.member_one.0), SPENT), amount);
++            }
++            println!(
++                "pair-case {}",
++                serde_json::json!({"id":id,"amount":amount,"bytes":size,
++                "minimumLamports":rent,"address":key.to_string(),"bump":bump,
++                "create":result.compute_units_consumed,"approve":approval.compute_units_consumed,
++                "execute":paid.compute_units_consumed,"result":format!("{:?}",paid.raw_result)})
++            );
++        }
++    }
++}
+--- a/crates/hopper-core/src/check/modifier.rs
++++ b/crates/hopper-core/src/check/modifier.rs
+@@ -262,6 +262,9 @@
+     /// Fixed nine-byte header with a packed tag.
+     const HEADER9: bool = false;
+ 
++    /// Alternate fingerprint for a 16-byte seed pair.
++    const WIDE_PAIR_ID: Option<[u8; 8]> = None;
++
+     /// Fixed 10-byte header with version and epoch in the same byte.
+     const HEADER10: bool = false;
+ 
+@@ -276,11 +279,23 @@
+ pub(crate) fn check_wire_header<T: HopperLayout>(data: &[u8]) -> Result<(), ProgramError> {
+     if T::HEADER9 {
+         check::check_size(data, T::LEN_WITH_HEADER)?;
++        let id = match T::WIDE_PAIR_ID {
++            Some(wide) if data.len() != T::LEN_WITH_HEADER => {
++                if data.len().wrapping_sub(T::LEN_WITH_HEADER)
++                    != hopper_runtime::layout::SeedPair::WIDE
++                        - hopper_runtime::layout::SeedPair::SHORT
++                {
++                    return Err(ProgramError::AccountDataTooSmall);
++                }
++                wide
++            }
++            _ => T::LAYOUT_ID,
++        };
+         hopper_runtime::layout::check_tag9(
+             data,
+             T::DISC,
+             T::VERSION,
+-            &T::LAYOUT_ID,
++            &id,
+             hopper_runtime::layout::DEFAULT_SCHEMA_EPOCH,
+         )
+     } else if T::HEADER10 {
+--- /dev/null
++++ b/tests/seed_pair.rs
+@@ -0,0 +1,178 @@
++#![cfg(all(feature = "proc-macros", not(feature = "legacy-disc-5d")))]
++
++use hopper::hopper_runtime::layout::{
++    check_stored_seed, check_stored_seed_reread, read_seed_pair, write_created_seeded_header,
++    LayoutContract, LayoutInfo, SeedPair,
++};
++use hopper::hopper_schema::identify_account;
++use hopper::manifest::LayoutDescriptor;
++use hopper::prelude::*;
++use hopper_svm::{AccountFixture, HopperSvm};
++
++#[account(tag9, seeds = [b"bid", market: Address, sequence: u64], seed_pair = price)]
++pub struct Bid {
++    pub filled: u8,
++}
++
++#[account(tag9, seeds = [b"bid", market: Address, sequence: u64], seed_pair = reserve)]
++pub struct Other {
++    pub filled: u8,
++}
++
++const START: usize = Bid::SEEDS_OFFSET + Bid::SEEDS_LEN;
++
++fn bid(pair: SeedPair) -> std::vec::Vec<u8> {
++    let mut data = vec![0; START + pair.len_bytes()];
++    write_created_seeded_header::<Bid>(&mut data).unwrap();
++    data[Bid::SEEDS_OFFSET..START - 1].fill(7);
++    data[START - 1] = 254;
++    pair.encode(&mut data[START..]).unwrap();
++    data
++}
++
++#[test]
++fn pairs_round_trip_without_loss_or_padding() {
++    for seed in [0, 1, 65_535, 65_536, 1 << 63, u64::MAX] {
++        for value in [0, 1, 1 << 31, u32::MAX as u64, 1 << 32, u64::MAX] {
++            let pair = SeedPair { seed, value };
++            let data = bid(pair);
++            assert_eq!(read_seed_pair::<Bid>(&data), Ok(pair));
++            let width = if seed < 1 << 16 && value < 1 << 32 {
++                6
++            } else {
++                16
++            };
++            assert_eq!(data.len(), START + width);
++            for len in 0..=17 {
++                if len == width {
++                    continue;
++                }
++                let mut bytes = vec![0x55; len];
++                assert_eq!(
++                    pair.encode(&mut bytes),
++                    Err(ProgramError::AccountDataTooSmall)
++                );
++                assert!(bytes.iter().all(|&b| b == 0x55));
++            }
++        }
++    }
++}
++
++#[test]
++fn wire_descriptions_match_every_byte_in_both_forms() {
++    let manifests = [Bid::LAYOUT_MANIFEST, BidWide::LAYOUT_MANIFEST];
++    assert_ne!(Bid::LAYOUT_ID, BidWide::LAYOUT_ID);
++    for (n, seed) in [65535, 65536].into_iter().enumerate() {
++        let mut data = bid(SeedPair { seed, value: 123 });
++        let m = manifests[n];
++        assert_eq!(m.total_size, data.len());
++        assert_eq!(m.fields[3].name, "sequence");
++        assert_eq!(m.fields[3].offset as usize, START);
++        assert_eq!(m.fields[3].size, [2, 8][n]);
++        assert_eq!(m.fields[4].name, "price");
++        assert_eq!(m.fields[4].size, [4, 8][n]);
++        assert_eq!(
++            m.fields[4].offset as usize + m.fields[4].size as usize,
++            data.len()
++        );
++        assert_eq!(identify_account(&data, &manifests).unwrap().1.name, m.name);
++        assert_eq!(m.layout_id, data[1..9]);
++        assert!(LayoutInfo::from_data(&data).unwrap().matches::<Bid>());
++        assert!(!Other::validate(&data));
++        let descriptor = [Bid::DESCRIPTOR, BidWide::DESCRIPTOR][n].expect_owned_by([1; 32]);
++        assert!(descriptor
++            .check_decodable(&[1; 32], &data, descriptor.fingerprint)
++            .is_ok());
++        for i in 0..9 {
++            for bit in 0..8 {
++                data[i] ^= 1 << bit;
++                assert_eq!(
++                    Bid::validate_header(&data),
++                    Err(ProgramError::InvalidAccountData)
++                );
++                assert!(!LayoutInfo::from_data(&data).unwrap().matches::<Bid>());
++                assert!(identify_account(&data, &manifests).is_none());
++                data[i] ^= 1 << bit;
++            }
++        }
++        for len in 0..=BidWide::LEN + 1 {
++            if len == data.len() {
++                continue;
++            }
++            let mut wrong = data.clone();
++            wrong.resize(len, 0);
++            assert!(!Bid::validate(&wrong));
++            assert!(!LayoutInfo::from_data(&wrong).is_some_and(|info| info.matches::<Bid>()));
++        }
++        data[START - 1] = 0;
++        assert_eq!(
++            read_seed_pair::<Bid>(&data),
++            Err(ProgramError::InvalidSeeds)
++        );
++    }
++}
++
++fn exercise<'a>(
++    program: &'a Address,
++    accounts: &'a [AccountView<'a>],
++    ix: &'a [u8],
++) -> ProgramResult {
++    let account = &accounts[0];
++    let seed = u64::from_le_bytes(ix.try_into().unwrap());
++    let expected = SeedPair { seed, value: 101 };
++    let wrong = seed ^ (1 << 48);
++    for compare in [check_stored_seed::<Bid>, check_stored_seed_reread::<Bid>] {
++        compare(account, 2, &seed.to_le_bytes())?;
++        assert_eq!(
++            compare(account, 2, &wrong.to_le_bytes()),
++            Err(ProgramError::InvalidSeeds)
++        );
++        assert_eq!(
++            compare(account, 2, &seed.to_le_bytes()[..2]),
++            Err(ProgramError::InvalidSeeds)
++        );
++    }
++    {
++        let state = State::<Bid>::try_new(account, program)?;
++        assert_eq!(state.seed_pair()?, expected);
++        assert!(StateMut::<Bid>::try_new(account, program).is_err());
++    }
++    let mut state = StateMut::<Bid>::try_new(account, program)?;
++    assert_eq!(state.seeds()?.bump, 254);
++    assert_eq!(state.seed_pair()?, expected);
++    assert!(state.tail().is_empty());
++    assert!(state.tail_mut().is_empty());
++    assert_eq!(
++        state.resize(BidWide::LEN + 1),
++        Err(ProgramError::InvalidRealloc)
++    );
++    assert!(account.try_borrow().is_err());
++    assert!(StateMut::<Bid>::try_new(account, program).is_err());
++    *state = Bid { filled: 1 };
++    assert_eq!(state.seed_pair()?, expected);
++    Ok(())
++}
++
++#[test]
++fn the_pair_survives_replacement_and_cannot_be_reached_through_tail_mut() {
++    let program = Address::new_from_array([7; 32]);
++    for seed in [17, 1 << 48] {
++        let mut data = bid(SeedPair { seed, value: 101 });
++        let account = AccountFixture::with_data(
++            Address::new_from_array([4; 32]),
++            program,
++            2_000_000,
++            data.clone(),
++        )
++        .writable();
++        let result = HopperSvm::new().process_instruction(
++            program,
++            &seed.to_le_bytes(),
++            &[account],
++            exercise,
++        );
++        assert_eq!(result.program_result, Ok(()));
++        data[9] = 1;
++        assert_eq!(result.resulting_accounts[0].data, data);
++    }
++}

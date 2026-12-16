@@ -31,8 +31,11 @@ fn fixture(count: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
                 ..Account::default()
             },
         ),
-        (TALLY, Account::new(1_000_000, 8, &CALLED)),
-        (AUTHORITY, Account::new(1_000_000, 0, &Pubkey::default())),
+        (
+            TALLY,
+            Account::new_with_data(1_000_000, vec![0; 8], &CALLED),
+        ),
+        (AUTHORITY, Account::empty(1_000_000, &Pubkey::default())),
     ];
     for slot in 2..width {
         let key = Pubkey::new_from_array([slot; 32]);
@@ -41,7 +44,7 @@ fn fixture(count: u8, width: u8) -> (Instruction, Vec<(Pubkey, Account)>) {
         } else {
             AccountMeta::new_readonly(key, false)
         });
-        accounts.push((key, Account::new(1_000_000, 0, &Pubkey::default())));
+        accounts.push((key, Account::empty(1_000_000, &Pubkey::default())));
     }
     let mut data = vec![count];
     for i in 1..=count {

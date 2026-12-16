@@ -25,7 +25,7 @@ fn stock_depends_on_the_catalog_id_even_when_page_and_total_match() {
     let elf = std::fs::read(std::env::var_os("HOPPER_INVENTORY_SBF").unwrap()).unwrap();
     svm.add_program_with_loader_and_elf(&program, &LOADER_V3, &elf);
     let (system, system_account) = mollusk_svm::program::keyed_account_for_system_program();
-    let payer = Account::new(50_000_000, 0, &system);
+    let payer = Account::empty(50_000_000, &system);
     let open = Instruction::new_with_bytes(
         program,
         &[0; 9],
@@ -50,13 +50,15 @@ fn stock_depends_on_the_catalog_id_even_when_page_and_total_match() {
         assert_eq!(account.data.len(), 144);
         assert_eq!(account.data[..16], before[1].1.data[..16]);
         account.data[16..]
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .enumerate()
             .map(|(slot, cell)| {
                 // Inverse mapping for physical page zero. Observe every catalog ID
                 // in the page, including neighbors that received no write.
                 let id = (16 * (slot % 4) + slot) as u64;
-                ((merchant, id), u64::from_le_bytes(cell.try_into().unwrap()))
+                ((merchant, id), u64::from_le_bytes(*cell))
             })
             .collect()
     };

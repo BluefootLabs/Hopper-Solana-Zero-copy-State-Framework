@@ -47,7 +47,7 @@ impl Harness {
     }
 
     fn rent(&self, len: usize) -> u64 {
-        self.svm.sysvars.rent.minimum_balance(len)
+        self.svm.rent().minimum_balance(len)
     }
 
     fn run(&self, data: &[u8], accounts: &[Slot]) -> InstructionResult {
@@ -88,7 +88,7 @@ fn slot(key: Pubkey, account: Account, signer: bool, writable: bool) -> Slot {
 }
 
 fn wallet(lamports: u64) -> Account {
-    Account::new(lamports, 0, &SYSTEM)
+    Account::empty(lamports, &SYSTEM)
 }
 
 fn program_account(id: Pubkey) -> Slot {
@@ -106,7 +106,7 @@ fn program_account(id: Pubkey) -> Slot {
 
 /// An initialized mint with no extensions, owned by `program`.
 fn plain_mint(h: &Harness, program: Pubkey) -> Account {
-    let mut mint = Account::new(h.rent(82), 82, &program);
+    let mut mint = Account::new_with_data(h.rent(82), vec![0; 82], &program);
     mint.data[0] = 1;
     mint.data[4..36].copy_from_slice(&[0x4d; 32]);
     mint.data[44] = 6;
@@ -122,7 +122,7 @@ fn token_account(
     holder: Pubkey,
     len: usize,
 ) -> Account {
-    let mut account = Account::new(h.rent(len), len, &program);
+    let mut account = Account::new_with_data(h.rent(len), vec![0; len], &program);
     account.data[..32].copy_from_slice(mint.as_ref());
     account.data[32..64].copy_from_slice(holder.as_ref());
     account.data[108] = 1;

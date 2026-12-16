@@ -1,0 +1,134 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -25,8 +25,8 @@
+ 
+ // Treasury: disc(1) bump(1) paused(1) member_count(1) threshold(1) admin(32) guardian(32) nonce(8) deposited(8) = 85
+ const TREASURY_SPACE: usize = 85;
+-// Member: disc(1) bump(1) role(1) active(1) treasury(32) authority(32) spent(8) limit(8) = 84
+-const MEMBER_SPACE: usize = 84;
++// Member: disc, bump, permissions, treasury, authority, spent, limit.
++const MEMBER_SPACE: usize = 83;
+ // Proposal: disc(1) bump(1) executed(1) approvals(1) treasury(32) proposer(32) recipient(32) id(8) amount(8) last_approver(32) = 148
+ const PROPOSAL_SPACE: usize = 148;
+ 
+@@ -277,12 +277,11 @@
+ 	let mut raw = member.try_borrow_mut()?;
+ 	raw[0] = DISC_MEMBER;
+ 	raw[1] = bump;
+-	raw[2] = role;
+-	raw[3] = 1;
+-	raw[4..36].copy_from_slice(treasury.address().as_ref());
+-	raw[36..68].copy_from_slice(member_wallet.address().as_ref());
+-	raw[68..76].copy_from_slice(&0u64.to_le_bytes());
+-	raw[76..84].copy_from_slice(&limit.to_le_bytes());
++	raw[2] = role | 0x80;
++	raw[3..35].copy_from_slice(treasury.address().as_ref());
++	raw[35..67].copy_from_slice(member_wallet.address().as_ref());
++	raw[67..75].copy_from_slice(&0u64.to_le_bytes());
++	raw[75..83].copy_from_slice(&limit.to_le_bytes());
+ 	Ok(())
+ }
+ 
+@@ -295,7 +294,6 @@
+ 	}
+ 	let role = data[0];
+ 	let limit = read_u64(&data[1..9]);
+-	let active = u8::from(data[9] != 0);
+ 	if role == 0 || role > 3 {
+ 		return Err(ProgramError::InvalidArgument);
+ 	}
+@@ -326,11 +324,11 @@
+ 		let raw = member.try_borrow()?;
+ 		if raw.len() != MEMBER_SPACE
+ 			|| raw[0] != DISC_MEMBER
+-			|| &raw[4..36] != treasury.address().as_ref()
++			|| &raw[3..35] != treasury.address().as_ref()
+ 		{
+ 			return Err(ProgramError::InvalidAccountData);
+ 		}
+-		m_auth.copy_from_slice(&raw[36..68]);
++		m_auth.copy_from_slice(&raw[35..67]);
+ 		raw[1]
+ 	};
+ 	let _ = m_bump;
+@@ -340,9 +338,8 @@
+ 		program_id,
+ 	)?;
+ 	let mut raw = member.try_borrow_mut()?;
+-	raw[2] = role;
+-	raw[3] = active;
+-	raw[76..84].copy_from_slice(&limit.to_le_bytes());
++	raw[2] = if data[9] != 0 { role | 0x80 } else { role };
++	raw[75..83].copy_from_slice(&limit.to_le_bytes());
+ 	Ok(())
+ }
+ 
+@@ -382,8 +379,8 @@
+ 		let raw = member.try_borrow()?;
+ 		if raw.len() != MEMBER_SPACE
+ 			|| raw[0] != DISC_MEMBER
+-			|| &raw[4..36] != treasury.address().as_ref()
+-			|| &raw[36..68] != member_wallet.address().as_ref()
++			|| &raw[3..35] != treasury.address().as_ref()
++			|| &raw[35..67] != member_wallet.address().as_ref()
+ 		{
+ 			return Err(ProgramError::InvalidAccountData);
+ 		}
+@@ -466,13 +463,13 @@
+ 		if raw.len() != MEMBER_SPACE || raw[0] != DISC_MEMBER {
+ 			return Err(ProgramError::InvalidAccountData);
+ 		}
+-		if &raw[4..36] != treasury.address().as_ref()
+-			|| &raw[36..68] != proposer.address().as_ref()
+-			|| raw[3] == 0
++		if &raw[3..35] != treasury.address().as_ref()
++			|| &raw[35..67] != proposer.address().as_ref()
++			|| raw[2] <= 0x80
+ 		{
+ 			return Err(ProgramError::IncorrectAuthority);
+ 		}
+-		if amount > read_u64(&raw[76..84]) {
++		if amount > read_u64(&raw[75..83]) {
+ 			return Err(ProgramError::InvalidArgument);
+ 		}
+ 		raw[1]
+@@ -550,9 +547,9 @@
+ 		if raw.len() != MEMBER_SPACE || raw[0] != DISC_MEMBER {
+ 			return Err(ProgramError::InvalidAccountData);
+ 		}
+-		if &raw[4..36] != treasury.address().as_ref()
+-			|| &raw[36..68] != voter.address().as_ref()
+-			|| raw[3] == 0
++		if &raw[3..35] != treasury.address().as_ref()
++			|| &raw[35..67] != voter.address().as_ref()
++			|| raw[2] <= 0x80
+ 			|| (raw[2] & 1) == 0
+ 		{
+ 			return Err(ProgramError::IncorrectAuthority);
+@@ -660,20 +657,20 @@
+ 		if raw.len() != MEMBER_SPACE || raw[0] != DISC_MEMBER {
+ 			return Err(ProgramError::InvalidAccountData);
+ 		}
+-		if &raw[4..36] != treasury.address().as_ref()
+-			|| &raw[36..68] != executor.address().as_ref()
+-			|| raw[3] == 0
++		if &raw[3..35] != treasury.address().as_ref()
++			|| &raw[35..67] != executor.address().as_ref()
++			|| raw[2] <= 0x80
+ 			|| (raw[2] & 2) == 0
+ 		{
+ 			return Err(ProgramError::IncorrectAuthority);
+ 		}
+-		let next_spent = read_u64(&raw[68..76])
++		let next_spent = read_u64(&raw[67..75])
+ 			.checked_add(amount)
+ 			.ok_or(ProgramError::ArithmeticOverflow)?;
+-		if next_spent > read_u64(&raw[76..84]) {
++		if next_spent > read_u64(&raw[75..83]) {
+ 			return Err(ProgramError::InvalidArgument);
+ 		}
+-		raw[68..76].copy_from_slice(&next_spent.to_le_bytes());
++		raw[67..75].copy_from_slice(&next_spent.to_le_bytes());
+ 		raw[1]
+ 	};
+ 	verify_pda(

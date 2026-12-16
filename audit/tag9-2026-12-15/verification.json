@@ -1,0 +1,125 @@
+{
+  "base": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
+  "workingTree": true,
+  "host": {
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargoLockSha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+    "workspace": {
+      "passed": 3605,
+      "failed": 0,
+      "ignored": 145
+    },
+    "doc": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 304
+    },
+    "trybuild": "compile_fail_cases passed",
+    "clippyWarningsDenied": true,
+    "rustfmtPackages": 123,
+    "generatedTypeScript": {
+      "tagValues": 256,
+      "mutatedFingerprintBytes": 8,
+      "shortBuffers": 10
+    }
+  },
+  "programs": {
+    "gridSha256": "1af1b083e8f5c9fe157acd3d44ff5a37439b56c576a4d23fdb879c4c3c8f47d2",
+    "extensionSha256": "82b10f3557b7ccf80cc3515f631e18f5b39cf5ede694caea1b226408caf94c9d",
+    "scopedRun": "2026-12-15 18:35 UTC",
+    "strictRebuild": "2026-12-15 18:39 UTC",
+    "fullGrid": 28,
+    "additionalBuilds": 19,
+    "additionalBuildsReusedFrom": "../binary-size-2026-12-15/extensions.json",
+    "localVariants": 10,
+    "compiledChecks": {
+      "passed": 25,
+      "failed": 0,
+      "ignored": 0
+    },
+    "pointerTable": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "accountWalk": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "replays": {
+      "table": 60,
+      "walk": 60,
+      "vault": 32,
+      "storedAuthority": 32
+    },
+    "gateInvocationsPerRun": 37
+  },
+  "miri": {
+    "core": 71,
+    "native": 5,
+    "fixed_header": 5,
+    "error_encoding": 2
+  },
+  "kani": {
+    "runtime": 16,
+    "runtimeHarnesses": [
+      "error::custom_error_matches_loader_code",
+      "layout::header12_checks_all_identity_bytes",
+      "layout::header11_checks_all_identity_bytes",
+      "layout::packed_header_checks_each_component",
+      "layout::tag9_checks_each_component",
+      "rejected_count_keeps_the_direction_of_the_error",
+      "rent::funding_shortfall_never_overcharges",
+      "rent::local_rent_scale_matches_native",
+      "segment_borrow::kani_proofs::release_removes_exact_borrow_and_preserves_others",
+      "segment_borrow::kani_proofs::fingerprint_collision_different_addresses_do_not_conflict",
+      "segment_borrow::kani_proofs::overlapping_reads_are_shared_for_same_account",
+      "segment_borrow::kani_proofs::overlapping_write_blocks_same_account_accesses",
+      "segment_borrow::kani_proofs::range_overlap_is_symmetric_for_arbitrary_u32s",
+      "tail::kani_proofs::tail_payload_bounds_checks_arbitrary_prefixes",
+      "tail::kani_proofs::bounded_vec_mutators_preserve_capacity",
+      "tail::kani_proofs::bounded_string_decode_never_exceeds_capacity"
+    ],
+    "spl": 74,
+    "native": "not rerun"
+  },
+  "fuzzExecutions": {
+    "fuzz_account_view_load": 1457076,
+    "fuzz_decode_header": 12777473,
+    "fuzz_decode_segments": 17715444,
+    "fuzz_instruction_frame": 15782200,
+    "fuzz_pod_overlay": 25169362
+  },
+  "cycleFilesSha256NormalizedLf": {
+    "audit/framework-baseline-2026-12-11/measure.py": "eca8e616ca7e1347f2e21456e0bdff34365310666af9c05bcfa1034ab85ddfad",
+    "bench/framework-comparison/programs/counter/hopper/src/lib.rs": "c43ad1fd09e85059cd134fde5619673472f88632269c7b7c12debf56aca7e7f9",
+    "bench/framework-comparison/verifier/Cargo.toml": "751d2aca9efa80e21b133a4b65e8c5d664502137a141c8b4c249a3c2f55fb52d",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "209e4570c57bb77385727882ce9e60827ab19795e1601490d4768b440858a954",
+    "crates/hopper-core/src/accounts/migrating.rs": "75302770a21b744bb303661ed9364434d25e22f5dda83cbe8f465eccfd1624cc",
+    "crates/hopper-core/src/accounts/segmented.rs": "83b5676ed770fb373bb3285e42668e94d945c56933fd8dd2e494de9090f283b5",
+    "crates/hopper-core/src/check/modifier.rs": "7500b2757ec9f8ab07c5ed4ef8d41bfedad74b3b54a167fa909a71df3e1c6db0",
+    "crates/hopper-core/src/manifest.rs": "075e8f8e98dd30c8b323604bda328da98c889545769d0464e965638e3b28b48a",
+    "crates/hopper-macros-proc/src/state.rs": "1147cd1667bb82f8b06981875eebfd56232ad7047e96d1f054d16a2952fdaca1",
+    "crates/hopper-runtime/src/layout.rs": "f46f2c12ddd0422505efa184d90820fbae43512346617b6c189e40b62d7f02f6",
+    "crates/hopper-runtime/src/lib.rs": "1ce44f9450315aa5f44f1ca8f2bf2dee69aef8a843be74c5f0530b490a6243eb",
+    "crates/hopper-runtime/src/migrate.rs": "2e0f568216b20f078eb7ce9b6b8a86bce235190ea8162e92b026dd3086b4e13d",
+    "crates/hopper-schema/src/anchor_idl.rs": "8e85d2781f63d0ae28e45db6050fc85914bdf397314646efd79169c234604377",
+    "crates/hopper-schema/src/c_client.rs": "e4ba1ea88416494125bd4563f47c8ca25c84a0b52d3bca78682290288ca04434",
+    "crates/hopper-schema/src/clientgen.rs": "f7f3d38d9a3b144a13d0d7182b2f0f5d191bb836ea27a717af94a94ff6c781ca",
+    "crates/hopper-schema/src/codama_idl.rs": "3143110a756627af883a5e5fa41ccd493dcd73c8b205264fece2cc0ba3009827",
+    "crates/hopper-schema/src/go_client.rs": "b083cc9dd2a38b6ab4c02e423ebdd1ef6da9ee815a6dfbd791e0713fc09beb8d",
+    "crates/hopper-schema/src/lib.rs": "156a98941bb9cea698029d41445961036d11a4f13d5b50faf69b741ec3829a45",
+    "crates/hopper-schema/src/python_client.rs": "11c2f07b5f47651d71d55ebe6f276ca97ad98e667b333d7a94ace3a1449512f9",
+    "crates/hopper-schema/src/rust_client.rs": "9644c75846c3ae3c389297d77e4dd5051ff9cd6a64fa29491e5992aea80fa3e3",
+    "fuzz/fuzz_targets/fuzz_decode_header.rs": "c1730c2f8ce1498949658408d1dffdd4cad9eaba0aaf23a3c0c9296f085ca6ad",
+    "scripts/bench-framework-comparison.py": "8ab5427a054e9c36fc2f76f1b34f9b05e09dbc3a2aa7502f17a71e89eb6f16d3",
+    "tests/fixed_header.rs": "d2ea7065d793f17d2da0caf875b20b6841731e56db23926946a59d520bc8c4f9",
+    "tools/hopper-cli/src/main.rs": "d7dd89888858924e5ba1e0df232ec00b070a91194b71850fbcdbf32a0f6d7c9d"
+  },
+  "unsafeContracts": {
+    "rustFiles": 402,
+    "publicPackages": 29,
+    "status": "passed"
+  }
+}

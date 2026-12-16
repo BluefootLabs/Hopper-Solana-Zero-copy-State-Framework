@@ -820,11 +820,117 @@ pub struct LayoutManifest {
 /// The discriminator every layout that declares seeds carries. The same
 /// byte as `hopper_runtime::layout::SEEDED_DISC`, which this crate does not
 /// depend on. The byte does not name such a layout: the fingerprint at
-/// bytes 4 to 12 of its accounts does.
+/// the offset returned by LayoutManifest::layout_id_offset does.
 pub const SEEDED_DISC: u8 = 0x5D;
 
 impl LayoutManifest {
-    /// Whether accounts of this layout start with the 16-byte header.
+    /// Fixed layout with all three control fields in byte zero.
+    pub const fn has_tag9(&self) -> bool {
+        !self.has_dynamic_tail
+            && self.total_size >= 9
+            && !self.fields.is_empty()
+            && self.fields[0].offset == 9
+    }
+
+    /// The reserved tag names version one at epoch one. Unlike unseeded
+    /// layouts it cannot also accept 0x1d, a possible compact discriminator.
+    pub const fn has_seeded_tag9(&self) -> bool {
+        self.has_tag9() && self.disc == SEEDED_DISC
+    }
+
+    pub(crate) const fn tag9_mask(&self) -> u8 {
+        if self.has_seeded_tag9() {
+            0xff
+        } else {
+            0xbf
+        }
+    }
+
+    /// The first wire byte at schema epoch one.
+    pub const fn initial_tag(&self) -> u8 {
+        if self.has_tag9() && !self.has_seeded_tag9() {
+            self.disc | self.version << 3 | 0x40
+        } else {
+            self.disc
+        }
+    }
+
+    /// A fixed layout with version and epoch encoded in byte one.
+    pub const fn has_packed_epoch(&self) -> bool {
+        !self.has_dynamic_tail
+            && self.total_size >= 10
+            && !self.fields.is_empty()
+            && self.fields[0].offset == 10
+    }
+
+    /// Fixed header without independent flags.
+    pub const fn has_short_header(&self) -> bool {
+        self.has_tag9() || self.has_packed_epoch() || self.has_epoch8() || self.has_epoch16()
+    }
+
+    /// Version byte for layouts with a separate version. For tag9 use initial_tag.
+    pub const fn initial_version_byte(&self) -> u8 {
+        if self.has_tag9() {
+            self.layout_id[0]
+        } else if self.has_packed_epoch() {
+            self.version | 0x40
+        } else {
+            self.version
+        }
+    }
+
+    /// Fixed one-byte epoch followed by the layout ID at byte three.
+    pub const fn has_epoch8(&self) -> bool {
+        !self.has_dynamic_tail
+            && self.total_size >= 11
+            && !self.fields.is_empty()
+            && self.fields[0].offset == 11
+    }
+
+    /// First byte of the layout ID in a headered account.
+    pub const fn layout_id_offset(&self) -> usize {
+        if self.has_tag9() {
+            1
+        } else if self.has_packed_epoch() {
+            2
+        } else if self.has_epoch8() {
+            3
+        } else {
+            4
+        }
+    }
+
+    /// Number of bytes through the end of the layout ID.
+    pub const fn header_prefix_len(&self) -> usize {
+        self.layout_id_offset() + 8
+    }
+
+    /// A fixed header12 layout places its first field at byte 12.
+    pub const fn has_epoch16(&self) -> bool {
+        !self.has_dynamic_tail
+            && self.total_size >= 12
+            && !self.fields.is_empty()
+            && self.fields[0].offset == 12
+    }
+
+    /// Header length including the discriminator.
+    pub fn header_len(&self) -> usize {
+        if self.has_tag9() {
+            9
+        } else if self.has_packed_epoch() {
+            10
+        } else if self.has_epoch8() {
+            11
+        } else if self.has_epoch16() {
+            12
+        } else if self.is_headered() {
+            HEADER_LEN
+        } else {
+            1
+        }
+    }
+
+    /// Whether accounts of this layout store a layout fingerprint.
     ///
     /// A macro-generated compact layout starts its first field at offset 1,
     /// and an empty compact layout is shorter than the header.
@@ -839,7 +945,7 @@ impl LayoutManifest {
             };
             i += 1;
         }
-        !(first == Some(1) || self.total_size < 16)
+        self.has_short_header() || (first != Some(1) && self.total_size >= HEADER_LEN)
     }
 
     /// Whether the discriminator alone does not name this layout: it has
@@ -849,16 +955,18 @@ impl LayoutManifest {
         self.disc == SEEDED_DISC && self.is_headered()
     }
 
-    /// The first twelve bytes of every account of a headered layout: the
-    /// discriminator, the version, the two flag bytes, which the framework
-    /// writes as zero and leaves alone, and the fingerprint.
+    /// Creation prefix, zero-padded to the widest fingerprint end.
+    /// Use only the first [`Self::header_prefix_len`] bytes as a filter.
     pub fn header_prefix(&self) -> [u8; 12] {
         let mut prefix = [0u8; 12];
-        prefix[0] = self.disc;
-        prefix[1] = self.version;
+        prefix[0] = self.initial_tag();
+        prefix[1] = self.initial_version_byte();
+        if self.has_epoch8() || self.has_epoch16() {
+            prefix[2] = 1;
+        }
         let mut i = 0;
         while i < 8 {
-            prefix[4 + i] = self.layout_id[i];
+            prefix[self.layout_id_offset() + i] = self.layout_id[i];
             i += 1;
         }
         prefix
@@ -1029,7 +1137,12 @@ pub fn requires_migration(older: &LayoutManifest, newer: &LayoutManifest) -> boo
 /// compatibility of the prefix.
 #[inline]
 pub const fn is_backward_readable(older: &LayoutManifest, newer: &LayoutManifest) -> bool {
-    if older.disc != newer.disc {
+    if older.disc != newer.disc
+        || older.has_tag9() != newer.has_tag9()
+        || older.has_packed_epoch() != newer.has_packed_epoch()
+        || older.has_epoch8() != newer.has_epoch8()
+        || older.has_epoch16() != newer.has_epoch16()
+    {
         return false;
     }
     // All older fields must exist in newer at the same positions with same types.
@@ -1535,6 +1648,49 @@ pub fn decode_header(data: &[u8]) -> Option<DecodedHeader> {
     })
 }
 
+/// Read a header according to its manifest, including both fixed short formats.
+pub fn decode_layout_header(data: &[u8], layout: &LayoutManifest) -> Option<DecodedHeader> {
+    if !layout.is_headered()
+        || data.len() < layout.header_len()
+        || (if layout.has_tag9() && !layout.has_seeded_tag9() {
+            data[0] & 7
+        } else {
+            data[0]
+        }) != layout.disc
+        || (if layout.has_seeded_tag9() {
+            1
+        } else if layout.has_tag9() {
+            (data[0] >> 3) & 7
+        } else if layout.has_packed_epoch() {
+            data[1] & 0x3f
+        } else {
+            data[1]
+        }) != layout.version
+        || data[layout.layout_id_offset()..layout.header_prefix_len()] != layout.layout_id
+    {
+        return None;
+    }
+    if layout.has_short_header() {
+        Some(DecodedHeader {
+            disc: layout.disc,
+            version: layout.version,
+            flags: 0,
+            layout_id: layout.layout_id,
+            schema_epoch: if layout.has_tag9() {
+                u32::from(data[0] >> 6)
+            } else if layout.has_packed_epoch() {
+                u32::from(data[1] >> 6)
+            } else if layout.has_epoch8() {
+                u32::from(data[2])
+            } else {
+                u16::from_le_bytes([data[2], data[3]]) as u32
+            },
+        })
+    } else {
+        decode_header(data)
+    }
+}
+
 /// Try to identify which manifest matches an account's header.
 ///
 /// Scans a list of manifests for matching disc + layout_id.
@@ -1544,11 +1700,19 @@ pub fn identify_account<'a>(
     data: &[u8],
     manifests: &'a [LayoutManifest],
 ) -> Option<(usize, &'a LayoutManifest)> {
-    let header = decode_header(data)?;
+    let disc = *data.first()?;
     let mut i = 0;
     while i < manifests.len() {
         let m = &manifests[i];
-        if m.disc == header.disc && m.layout_id == header.layout_id {
+        if m.has_tag9() {
+            if decode_layout_header(data, m).is_some() {
+                return Some((i, m));
+            }
+        } else if m.disc == disc
+            && data.len() >= m.header_len()
+            && data.get(m.layout_id_offset()..m.header_prefix_len()) == Some(&m.layout_id[..])
+            && m.is_headered()
+        {
             return Some((i, m));
         }
         i += 1;
@@ -1877,7 +2041,12 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
         }
 
         // Different discriminators -- incompatible
-        if older.disc != newer.disc {
+        if older.disc != newer.disc
+            || older.has_tag9() != newer.has_tag9()
+            || older.has_packed_epoch() != newer.has_packed_epoch()
+            || older.has_epoch8() != newer.has_epoch8()
+            || older.has_epoch16() != newer.has_epoch16()
+        {
             plan.policy = MigrationPolicy::Incompatible;
             return plan;
         }
@@ -1891,8 +2060,19 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
             plan.policy = MigrationPolicy::AppendOnly;
         }
 
+        let header_len = if older.has_tag9() {
+            9
+        } else if older.has_packed_epoch() {
+            10
+        } else if older.has_epoch8() {
+            11
+        } else if older.has_epoch16() {
+            12
+        } else {
+            HEADER_LEN as u16
+        };
         // Step 1: Copy the compatible prefix (all Identical fields)
-        let mut compatible_end: u16 = HEADER_LEN as u16;
+        let mut compatible_end: u16 = header_len;
         let mut i = 0;
         while i < report.count {
             if matches!(report.entries[i].status, FieldCompat::Identical) {
@@ -1912,12 +2092,12 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
             i += 1;
         }
 
-        if compatible_end > HEADER_LEN as u16 && plan.step_count < N {
-            let copy_size = compatible_end - HEADER_LEN as u16;
+        if compatible_end > header_len && plan.step_count < N {
+            let copy_size = compatible_end - header_len;
             plan.steps[plan.step_count] = MigrationStep {
                 action: MigrationAction::CopyPrefix,
                 field: "",
-                offset: HEADER_LEN as u16,
+                offset: header_len,
                 size: copy_size,
             };
             plan.copy_bytes = copy_size as usize;
@@ -1965,7 +2145,7 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
                 action: MigrationAction::UpdateHeader,
                 field: "",
                 offset: 0,
-                size: HEADER_LEN as u16,
+                size: header_len,
             };
             plan.step_count += 1;
         }
@@ -3308,7 +3488,9 @@ pub fn seed_hex_bytes(digits: &str) -> impl Iterator<Item = u8> + '_ {
     }
     digits
         .as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| (nibble(pair[0]) << 4) | nibble(pair[1]))
 }
 
@@ -5082,10 +5264,13 @@ impl ProgramManifest {
 
     /// Find a layout that matches the given account data header.
     pub fn identify_from_data(&self, data: &[u8]) -> Option<&LayoutManifest> {
+        if let Some((_, m)) = identify_account(data, self.layouts) {
+            return Some(m);
+        }
         let header = decode_header(data)?;
         // Try layout_id match first (strongest)
         if let Some(m) = self.find_layout_by_id(&header.layout_id) {
-            return Some(m);
+            return (!m.has_tag9()).then_some(m);
         }
         // Layouts that declare seeds all carry one discriminator, so the
         // byte names one only when a single layout here has it. Their
@@ -5102,10 +5287,11 @@ impl ProgramManifest {
                 }
                 i += 1;
             }
-            return only;
+            return only.filter(|m| !m.has_tag9());
         }
         // Fall back to disc match
         self.find_layout_by_disc(header.disc)
+            .filter(|m| !m.has_tag9())
     }
 
     /// Find an instruction by tag.
@@ -6186,13 +6372,21 @@ pub trait SchemaExport: LayoutContract {
     #[inline]
     fn descriptor() -> AccountDescriptor {
         let m = Self::layout_manifest();
-        let body_size = (m.total_size as u32).saturating_sub(HEADER_LEN as u32);
+        let body_size = (m.total_size as u32).saturating_sub(m.header_len() as u32);
         let descriptor =
             AccountDescriptor::headered(m.name, m.disc, m.version as u16, body_size, m.layout_id);
         // A dynamic tail changes the cost profile (realloc growth risk) and
         // the loaded-data-size recommendation (tail headroom); the manifest
         // carries the flag, so the projection must too.
-        if m.has_dynamic_tail {
+        if m.has_tag9() {
+            descriptor.with_tag9()
+        } else if m.has_packed_epoch() {
+            descriptor.with_packed_epoch()
+        } else if m.has_epoch8() {
+            descriptor.with_epoch8()
+        } else if m.has_epoch16() {
+            descriptor.with_epoch16()
+        } else if m.has_dynamic_tail {
             descriptor.with_dynamic_tail()
         } else {
             descriptor

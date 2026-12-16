@@ -17,7 +17,7 @@ def main():
     env.update(CARGO_BUILD_JOBS="1", CARGO_INCREMENTAL="0", CARGO_PROFILE_DEV_DEBUG="0")
     records = []
     for case in ["honest", "pod", "verified", "collection", "event"]:
-        command = ["cargo", "+1.96.0", "build", "--manifest-path", "tests/fixtures/fixed-layout-rejections/Cargo.toml",
+        command = ["cargo", "+1.99.1", "build", "--manifest-path", "tests/fixtures/fixed-layout-rejections/Cargo.toml",
                    "--target-dir", str(out / "build"), "--locked", "--offline"]
         if case != "honest":
             command += ["--features", case]

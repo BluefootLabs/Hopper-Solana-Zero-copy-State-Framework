@@ -126,6 +126,132 @@ pub enum SeedPart {
     /// A value each account stores in its seed block, at this
     /// account-absolute offset and length.
     Stored { offset: usize, len: usize },
+    /// The final u64, encoded with a creation-time u64 before the fixed seed block.
+    Paired,
+}
+
+/// Two immutable words before a seeded layout's fixed block. The first
+/// always signs the PDA as eight little-endian bytes. The second is data,
+/// never a signer seed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeedPair {
+    /// Final PDA seed.
+    pub seed: u64,
+    /// Immutable value supplied at creation.
+    pub value: u64,
+}
+
+impl SeedPair {
+    /// Size of the short encoding.
+    pub const SHORT: usize = 6;
+    /// Size of the full encoding.
+    pub const WIDE: usize = 16;
+
+    /// Bytes to reserve at creation.
+    #[inline(always)]
+    pub const fn len_bytes(self) -> usize {
+        if self.seed <= u16::MAX as u64 && self.value <= u32::MAX as u64 {
+            Self::SHORT
+        } else {
+            Self::WIDE
+        }
+    }
+
+    /// Decode the suffix of an already authenticated account.
+    #[inline(always)]
+    pub fn decode(bytes: &[u8]) -> Result<Self, ProgramError> {
+        match *bytes {
+            [a, b, c, d, e, f] => Ok(Self {
+                seed: u16::from_le_bytes([a, b]) as u64,
+                value: u32::from_le_bytes([c, d, e, f]) as u64,
+            }),
+            [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] => Ok(Self {
+                seed: u64::from_le_bytes([a, b, c, d, e, f, g, h]),
+                value: u64::from_le_bytes([i, j, k, l, m, n, o, p]),
+            }),
+            _ => Err(ProgramError::AccountDataTooSmall),
+        }
+    }
+
+    /// Write the unique smallest representation. Neither word can truncate.
+    #[inline(always)]
+    pub fn encode(self, bytes: &mut [u8]) -> ProgramResult {
+        if bytes.len() != self.len_bytes() {
+            return ProgramError::err_data_too_small();
+        }
+        if bytes.len() == Self::SHORT {
+            bytes[..2].copy_from_slice(&self.seed.to_le_bytes()[..2]);
+            bytes[2..].copy_from_slice(&self.value.to_le_bytes()[..4]);
+        } else {
+            bytes[..8].copy_from_slice(&self.seed.to_le_bytes());
+            bytes[8..].copy_from_slice(&self.value.to_le_bytes());
+        }
+        Ok(())
+    }
+}
+
+/// Verify the header before decoding the immutable pair from account data.
+/// As with a layout header, ownership must be checked by the caller.
+#[inline(always)]
+pub fn read_seed_pair<T: LayoutContract>(data: &[u8]) -> Result<SeedPair, ProgramError> {
+    T::validate_header(data)?;
+    if !T::PAIRED {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    if !matches!(data.last(), Some(1..=255)) {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    let start = T::SEED_BLOCK.0.saturating_sub(SeedPair::SHORT);
+    let end = data.len().saturating_sub(T::SEED_BLOCK.1);
+    SeedPair::decode(
+        data.get(start..end)
+            .ok_or(ProgramError::AccountDataTooSmall)?,
+    )
+}
+
+#[inline(always)]
+fn compare_pair<T: LayoutContract>(
+    account: &crate::account::AccountView<'_>,
+    given: &[u8],
+) -> ProgramResult {
+    let data = account.try_borrow()?;
+    if read_seed_pair::<T>(&data)?.seed.to_le_bytes() == given {
+        Ok(())
+    } else {
+        Err(ProgramError::InvalidSeeds)
+    }
+}
+
+// Bind the length to the entire fingerprint. A zero extension, a cut or
+// a different layout must never change the interpretation of a live pair.
+#[inline(always)]
+fn tag9_identity<T: LayoutContract>(len: usize) -> Result<[u8; 8], ProgramError> {
+    if !T::PAIRED || len == T::SIZE {
+        return Ok(T::LAYOUT_ID);
+    }
+    if len.wrapping_sub(T::SIZE) != SeedPair::WIDE - SeedPair::SHORT {
+        return Err(ProgramError::AccountDataTooSmall);
+    }
+    Ok(T::WIDE_PAIR_ID)
+}
+
+/// Domain separation for the full-width form. All eight bytes are checked
+/// for either encoding, even if the other one would fit the same prefix.
+pub const fn wide_pair_id(short: [u8; 8]) -> [u8; 8] {
+    layout_id_with_seeds(short, &[SeedPart::Fixed(b"hopper:seed-pair:64x64")])
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn seed_pair_preserves_both_words() {
+    let pair = SeedPair {
+        seed: kani::any(),
+        value: kani::any(),
+    };
+    let mut buf = [0; SeedPair::WIDE];
+    let encoded = &mut buf[..pair.len_bytes()];
+    assert!(pair.encode(encoded).is_ok());
+    assert!(SeedPair::decode(encoded) == Ok(pair));
 }
 
 /// A layout that declares the seeds its address derives from and stores the
@@ -183,6 +309,9 @@ pub enum SeedPart {
 /// - `SEEDS_OFFSET + size_of::<Seeds>()` is at most the layout's
 ///   [`LayoutContract::SIZE`], and the block does not overlap the bytes the
 ///   layout's typed projection covers.
+/// - A [`SeedPart::Paired`] is the final derivation seed. Both words sit
+///   before the fixed seed block, whose bump is the last account byte.
+///   Offsets describe the short form. The wide block starts ten bytes later.
 /// - Every [`SeedPart::Stored`] in [`PARTS`](Self::PARTS) lies inside the
 ///   block and before its last byte.
 /// - The layout's [`LayoutContract::DISC`] is [`SEEDED_DISC`]. The
@@ -191,7 +320,8 @@ pub enum SeedPart {
 ///
 /// `#[hopper::state(seeds = [..])]` is the implementation to use.
 pub unsafe trait StoredSeeds {
-    /// The stored seeds and the bump, as they sit in the account.
+    /// The fixed seed block and bump. A paired final seed precedes it and
+    /// is read separately with `seed_pair()`.
     type Seeds: crate::Pod;
 
     /// The seeds, in derivation order, without the bump.
@@ -224,6 +354,18 @@ pub const fn seed_bump_offset<T: LayoutContract>() -> usize {
     (T::SEED_BLOCK.0 + T::SEED_BLOCK.1).wrapping_sub(1)
 }
 
+/// Extra bytes before the fixed block in a validated account. Leaving
+/// the bump last makes a cut followed by zero growth wipe the witness.
+#[doc(hidden)]
+#[inline(always)]
+pub fn seed_shift<T: LayoutContract>(len: usize) -> usize {
+    if T::PAIRED {
+        len.saturating_sub(T::SIZE)
+    } else {
+        0
+    }
+}
+
 /// Write the header of an account `T` that this instruction has just
 /// created: `T`'s discriminator, version and fingerprint, no flags, and
 /// the first schema epoch. The same bytes as `write_init_header` on a
@@ -231,7 +373,35 @@ pub const fn seed_bump_offset<T: LayoutContract>() -> usize {
 #[doc(hidden)]
 #[inline(always)]
 pub fn write_created_header<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
-    write_header(data, T::DISC, T::VERSION, &T::LAYOUT_ID)
+    if T::TAG9 {
+        write_tag9::<T>(data)
+    } else if T::PACKED_EPOCH {
+        write_packed::<T>(data)
+    } else if T::EPOCH8 {
+        write_epoch8::<T>(data)
+    } else if T::EPOCH16 {
+        write_epoch16::<T>(data)
+    } else {
+        write_header(data, T::DISC, T::VERSION, &T::LAYOUT_ID)
+    }
+}
+
+/// Stamp a freshly allocated account after storing its declared seeds.
+/// System allocation zeroed the body. When the seed block starts after
+/// the first field byte, that byte can join the last fingerprint store.
+#[doc(hidden)]
+#[inline(always)]
+pub fn write_created_seeded_header<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
+    if T::EPOCH8 && !T::SEED_PARTS.is_empty() && T::SEED_BLOCK.0 >= 12 && T::SCHEMA_EPOCH == 1 {
+        let Some(h) = data.first_chunk_mut::<12>() else {
+            return ProgramError::err_data_too_small();
+        };
+        let [a, b, c, d, e, f, g, last] = T::LAYOUT_ID;
+        h[..4].copy_from_slice(&[T::DISC, T::VERSION, 1, a]);
+        h[4..12].copy_from_slice(&[b, c, d, e, f, g, last, 0]);
+        return Ok(());
+    }
+    write_created_header::<T>(data)
 }
 
 /// The bump `account` stores with its seeds, refusing a wiped block.
@@ -245,7 +415,7 @@ pub fn stored_seed_bump<T: LayoutContract>(
 ) -> Result<u8, ProgramError> {
     // A seed block whose bump reads zero was cut off or zeroed after
     // creation.
-    match account.data_byte(seed_bump_offset::<T>())? {
+    match account.data_byte(seed_bump_offset::<T>() + seed_shift::<T>(account.data_len()))? {
         0 => Err(ProgramError::InvalidSeeds),
         bump => Ok(bump),
     }
@@ -257,7 +427,8 @@ pub fn stored_seed_bump<T: LayoutContract>(
 #[doc(hidden)]
 #[inline(always)]
 pub fn write_seed_bump<T: LayoutContract>(data: &mut [u8], bump: Option<u8>) -> ProgramResult {
-    match (bump, data.get_mut(seed_bump_offset::<T>())) {
+    let offset = seed_bump_offset::<T>() + seed_shift::<T>(data.len());
+    match (bump, data.get_mut(offset)) {
         (Some(0) | None, _) => Err(ProgramError::InvalidSeeds),
         (Some(bump), Some(slot)) => {
             *slot = bump;
@@ -274,7 +445,7 @@ pub const fn writes_every_stored_seed(parts: &[SeedPart], given: &[usize]) -> bo
     let mut next = 0;
     let mut i = 0;
     while i < parts.len() {
-        if matches!(parts[i], SeedPart::Stored { .. }) {
+        if seed_part_is_stored(parts, i) {
             if next >= given.len() || given[next] != i {
                 return false;
             }
@@ -314,7 +485,9 @@ pub const fn same_seeds(
                     && other_offset >= b_block.0
                     && offset - a_block.0 == other_offset - b_block.0
             }
-            (SeedPart::Stored { .. }, SeedPart::Fixed(_)) => false,
+            // A migration that copies just the fixed seed block would
+            // leave the pair behind.
+            _ => false,
         };
         if !same {
             return false;
@@ -355,13 +528,31 @@ pub const fn migration_keeps_seeds<Old: LayoutContract, New: LayoutContract>() -
         )
 }
 
+/// Header fields used to rule out an alias between two typed roles.
+/// The fourth element is the byte offset of the fingerprint.
+#[doc(hidden)]
+pub type AliasIdentity = (u8, u8, [u8; 8], usize);
+
 /// What a writable typed role contributes to an alias plan: the
 /// discriminator, version and layout id its header check pins, or `None`
 /// for a layout whose check is not the default one.
 #[doc(hidden)]
-pub const fn alias_identity<T: LayoutContract>() -> Option<(u8, u8, [u8; 8])> {
-    if T::HEADER_IDENTITY {
-        Some((T::DISC, T::VERSION, T::LAYOUT_ID))
+pub const fn alias_identity<T: LayoutContract>() -> Option<AliasIdentity> {
+    if T::HEADER_IDENTITY && !T::PAIRED {
+        Some((
+            T::DISC,
+            T::VERSION,
+            T::LAYOUT_ID,
+            if T::TAG9 {
+                1
+            } else if T::PACKED_EPOCH {
+                2
+            } else if T::EPOCH8 {
+                3
+            } else {
+                4
+            },
+        ))
     } else {
         None
     }
@@ -369,8 +560,21 @@ pub const fn alias_identity<T: LayoutContract>() -> Option<(u8, u8, [u8; 8])> {
 
 /// Whether two header identities differ, so no account passes both checks.
 #[doc(hidden)]
-pub const fn identities_differ(left: &(u8, u8, [u8; 8]), right: &(u8, u8, [u8; 8])) -> bool {
-    if left.0 != right.0 || left.1 != right.1 {
+pub const fn identities_differ(left: &AliasIdentity, right: &AliasIdentity) -> bool {
+    // A packed tag can equal the literal discriminator of another format.
+    if (left.3 == 1) != (right.3 == 1) {
+        return false;
+    }
+    if left.0 != right.0 {
+        return true;
+    }
+    // Different byte ranges can carry different IDs in the same account.
+    // Keep the dynamic alias check unless both validators read the same range.
+    if left.3 != right.3 {
+        // Packed and unpacked versions can encode the same byte.
+        return left.3 != 2 && right.3 != 2 && left.1 != right.1;
+    }
+    if left.1 != right.1 {
         return true;
     }
     let mut i = 0;
@@ -444,6 +648,7 @@ pub const fn layout_id_with_seeds(base: [u8; 8], parts: &[SeedPart]) -> [u8; 8] 
                 hash = word(hash, offset as u64);
                 hash = word(hash, len as u64);
             }
+            SeedPart::Paired => hash = step(hash, 3),
         }
         p += 1;
     }
@@ -470,14 +675,14 @@ pub const fn seed_part_is_fixed(parts: &[SeedPart], index: usize, bytes: &[u8]) 
             }
             true
         }
-        SeedPart::Stored { .. } => false,
+        SeedPart::Stored { .. } | SeedPart::Paired => false,
     }
 }
 
 /// Whether seed `index` of `parts` is one the account stores.
 #[doc(hidden)]
 pub const fn seed_part_is_stored(parts: &[SeedPart], index: usize) -> bool {
-    index < parts.len() && matches!(parts[index], SeedPart::Stored { .. })
+    index < parts.len() && matches!(parts[index], SeedPart::Stored { .. } | SeedPart::Paired)
 }
 
 /// Refuse a seed list whose constant at `index` is not `T`'s.
@@ -510,8 +715,9 @@ pub fn check_stored_seed<T: LayoutContract>(
     given: &[u8],
 ) -> ProgramResult {
     match T::SEED_PARTS.get(index) {
+        Some(SeedPart::Paired) => compare_pair::<T>(account, given),
         Some(SeedPart::Stored { offset, len }) if given.len() == *len => {
-            if account.data_matches(*offset, given)? {
+            if account.data_matches(*offset + seed_shift::<T>(account.data_len()), given)? {
                 Ok(())
             } else {
                 Err(ProgramError::InvalidSeeds)
@@ -532,8 +738,9 @@ pub fn check_stored_seed_reread<T: LayoutContract>(
     given: &[u8],
 ) -> ProgramResult {
     match T::SEED_PARTS.get(index) {
+        Some(SeedPart::Paired) => compare_pair::<T>(account, given),
         Some(SeedPart::Stored { offset, len }) if given.len() == *len => {
-            if account.data_matches_reread(*offset, given)? {
+            if account.data_matches_reread(*offset + seed_shift::<T>(account.data_len()), given)? {
                 Ok(())
             } else {
                 Err(ProgramError::InvalidSeeds)
@@ -554,7 +761,8 @@ pub fn write_stored_seed<T: LayoutContract>(
 ) -> ProgramResult {
     match T::SEED_PARTS.get(index) {
         Some(SeedPart::Stored { offset, len }) if seed.len() == *len => {
-            match data.get_mut(*offset..*offset + *len) {
+            let at = *offset + seed_shift::<T>(data.len());
+            match data.get_mut(at..at + *len) {
                 Some(slot) => {
                     slot.copy_from_slice(seed);
                     Ok(())
@@ -748,7 +956,8 @@ pub struct LayoutInfo {
 }
 
 impl LayoutInfo {
-    /// Read layout info from an account's raw data.
+    /// Read a wide header. For shorter headers use the typed validator
+    /// and read_layout_epoch, since bytes 12..16 belong to the body.
     #[inline(always)]
     pub fn from_data(data: &[u8]) -> Option<Self> {
         let hdr = HopperHeader::from_bytes(data)?;
@@ -769,10 +978,40 @@ impl LayoutInfo {
     /// Whether this account matches the given layout contract.
     #[inline(always)]
     pub fn matches<T: LayoutContract>(&self) -> bool {
-        let schema_epoch = effective_schema_epoch(self.schema_epoch);
+        if T::TAG9 {
+            let [a, b] = self.flags.to_le_bytes();
+            let [c, d, e, f, g, ..] = self.layout_id;
+            let prefix = [self.disc, self.version, a, b, c, d, e, f, g];
+            let Ok(id) = tag9_identity::<T>(self.data_len) else {
+                return false;
+            };
+            return self.data_len >= T::required_len()
+                && check_tag9(&prefix, T::DISC, T::VERSION, &id, T::SCHEMA_EPOCH).is_ok();
+        }
+        // The untyped snapshot stores bytes 2..4 in flags.
+        let (epoch, id) = if T::PACKED_EPOCH {
+            let mut id = [0; 8];
+            id[..2].copy_from_slice(&self.flags.to_le_bytes());
+            id[2..].copy_from_slice(&self.layout_id[..6]);
+            (u32::from(self.version >> 6), id)
+        } else if T::EPOCH8 {
+            let [epoch, first] = self.flags.to_le_bytes();
+            let mut id = [first; 8];
+            id[1..].copy_from_slice(&self.layout_id[..7]);
+            (u32::from(epoch), id)
+        } else if T::EPOCH16 {
+            (u32::from(self.flags), self.layout_id)
+        } else {
+            (self.schema_epoch, self.layout_id)
+        };
+        let schema_epoch = effective_schema_epoch(epoch);
         self.disc == T::DISC
-            && self.version == T::VERSION
-            && self.layout_id == T::LAYOUT_ID
+            && (if T::PACKED_EPOCH {
+                self.version & 0x3f
+            } else {
+                self.version
+            }) == T::VERSION
+            && id == T::LAYOUT_ID
             && schema_epoch == T::SCHEMA_EPOCH
             && self.data_len >= T::required_len()
     }
@@ -864,6 +1103,12 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     /// here to refuse a header write that would not store them.
     const SEED_PARTS: &'static [SeedPart] = &[];
 
+    /// Whether two immutable words precede the fixed seed block.
+    const PAIRED: bool = matches!(Self::SEED_PARTS.last(), Some(SeedPart::Paired));
+
+    /// Header identity used only when the pair occupies sixteen bytes.
+    const WIDE_PAIR_ID: [u8; 8] = wide_pair_id(Self::LAYOUT_ID);
+
     /// Where the stored seeds and the bump sit: account-absolute offset and
     /// length. `(0, 0)` for a layout that declares none.
     const SEED_BLOCK: (usize, usize) = (0, 0);
@@ -886,12 +1131,24 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     /// an account only when its discriminator, version and layout id are
     /// this layout's.
     ///
-    /// Two layouts that both say so and differ in any of the three never
+    /// Two such layouts with the same ID offset and distinct identities never
     /// describe the same account, so `#[derive(Accounts)]` leaves out the
     /// alias comparison between two writable roles typed with them.
     /// `#[hopper::state]` and the layout macros set it. An implementation
     /// that overrides `validate_header` must leave it `false`.
     const HEADER_IDENTITY: bool = false;
+
+    /// Fixed layouts with the schema epoch in bytes 2..4.
+    const EPOCH16: bool = false;
+
+    /// Fixed layouts with the epoch at byte two and the fingerprint at byte three.
+    const EPOCH8: bool = false;
+
+    /// Version in the low six bits of byte one, initial epoch in the high two.
+    const PACKED_EPOCH: bool = false;
+
+    /// Byte zero stores a three-bit discriminator, three-bit version and two-bit epoch.
+    const TAG9: bool = false;
 
     /// Number of reserved bytes at the end of the layout. Reserved bytes
     /// provide forward-compatible padding that future versions can claim
@@ -912,6 +1169,42 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     fn validate_header(data: &[u8]) -> ProgramResult {
         if data.len() < Self::required_len() {
             return ProgramError::err_data_too_small();
+        }
+        if Self::TAG9 {
+            return check_tag9(
+                data,
+                Self::DISC,
+                Self::VERSION,
+                &tag9_identity::<Self>(data.len())?,
+                Self::SCHEMA_EPOCH,
+            );
+        }
+        if Self::PACKED_EPOCH {
+            return check_packed_header(
+                data,
+                Self::DISC,
+                Self::VERSION,
+                &Self::LAYOUT_ID,
+                Self::SCHEMA_EPOCH,
+            );
+        }
+        if Self::EPOCH8 {
+            return check_header11(
+                data,
+                Self::DISC,
+                Self::VERSION,
+                &Self::LAYOUT_ID,
+                Self::SCHEMA_EPOCH,
+            );
+        }
+        if Self::EPOCH16 {
+            return check_header12(
+                data,
+                Self::DISC,
+                Self::VERSION,
+                &Self::LAYOUT_ID,
+                Self::SCHEMA_EPOCH,
+            );
         }
         // The discriminator and version occupy the first two consecutive bytes.
         if data.first_chunk::<2>() != Some(&[Self::DISC, Self::VERSION]) {
@@ -957,7 +1250,12 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     /// Check only the discriminator (fast path for dispatch).
     #[inline(always)]
     fn check_disc(data: &[u8]) -> ProgramResult {
-        match read_disc(data) {
+        let disc = if Self::TAG9 && Self::DISC != SEEDED_DISC {
+            data.first().map(|tag| tag & 7)
+        } else {
+            read_disc(data)
+        };
+        match disc {
             Some(d) if d == Self::DISC => Ok(()),
             _ => ProgramError::err_invalid_data(),
         }
@@ -966,7 +1264,16 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     /// Check only the version (for migration gates).
     #[inline(always)]
     fn check_version(data: &[u8]) -> ProgramResult {
-        match read_version(data) {
+        let version = if Self::TAG9 && Self::DISC == SEEDED_DISC {
+            (data.first() == Some(&SEEDED_DISC)).then_some(1)
+        } else if Self::TAG9 {
+            data.first().map(|tag| (tag >> 3) & 7)
+        } else if Self::PACKED_EPOCH {
+            read_version(data).map(|byte| byte & 0x3f)
+        } else {
+            read_version(data)
+        };
+        match version {
             Some(v) if v == Self::VERSION => Ok(()),
             _ => ProgramError::err_invalid_data(),
         }
@@ -1071,6 +1378,328 @@ pub const fn effective_schema_epoch(stored: u32) -> u32 {
     }
 }
 
+/// The packed tag and all eight fingerprint bytes.
+pub const TAG9_HEADER_LEN: usize = 9;
+
+#[inline(always)]
+const fn valid_tag9(disc: u8, version: u8, epoch: u32) -> bool {
+    disc != 0
+        && disc < 8
+        && version < 8
+        && epoch == 1
+        && (disc | version << 3 | 0x40) != SEEDED_DISC
+}
+
+#[inline(always)]
+pub(crate) fn write_tag9<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
+    let id = tag9_identity::<T>(data.len())?;
+    let Some(h) = data.first_chunk_mut::<TAG9_HEADER_LEN>() else {
+        return ProgramError::err_data_too_small();
+    };
+    h[0] = if T::SEED_PARTS.is_empty() {
+        if !valid_tag9(T::DISC, T::VERSION, T::SCHEMA_EPOCH) {
+            return ProgramError::err_invalid_data();
+        }
+        T::DISC | T::VERSION << 3 | 0x40
+    } else {
+        if !SEEDED_DISC_RESERVED
+            || T::DISC != SEEDED_DISC
+            || T::VERSION != 1
+            || T::SCHEMA_EPOCH != 1
+        {
+            return ProgramError::err_invalid_data();
+        }
+        SEEDED_DISC
+    };
+    h[1..].copy_from_slice(&id);
+    Ok(())
+}
+
+/// Validate the packed tag. Only unseeded accounts admit the epoch-zero alias.
+/// The reserved seed tag identifies exactly version one at epoch one.
+#[inline(always)]
+pub fn check_tag9(
+    data: &[u8],
+    disc: u8,
+    version: u8,
+    layout_id: &[u8; 8],
+    epoch: u32,
+) -> ProgramResult {
+    let Some(h) = data.first_chunk::<TAG9_HEADER_LEN>() else {
+        return ProgramError::err_data_too_small();
+    };
+    // Only the exact reserved byte proves this came from a seeded layout.
+    // Masking off the epoch here would admit compact accounts with tag 0x1d.
+    let matches = if disc == SEEDED_DISC {
+        SEEDED_DISC_RESERVED && version == 1 && epoch == 1 && h[0] == SEEDED_DISC
+    } else {
+        valid_tag9(disc, version, epoch) && h[0] & !0x40 == (disc | version << 3)
+    };
+    if !matches || h[1..] != *layout_id {
+        return ProgramError::err_invalid_data();
+    }
+    Ok(())
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn tag9_checks_each_component() {
+    let data: [u8; 10] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= data.len());
+    let disc: u8 = kani::any();
+    let version: u8 = kani::any();
+    let epoch: u32 = kani::any();
+    let id: [u8; 8] = kani::any();
+    let result = check_tag9(&data[..len], disc, version, &id, epoch);
+    if len < 9 {
+        assert_eq!(result, Err(ProgramError::AccountDataTooSmall));
+    } else if disc == SEEDED_DISC {
+        let valid = SEEDED_DISC_RESERVED
+            && data[0] == 0x5d
+            && version == 1
+            && epoch == 1
+            && data[1..9] == id;
+        assert_eq!(
+            result,
+            if valid {
+                Ok(())
+            } else {
+                Err(ProgramError::InvalidAccountData)
+            }
+        );
+    } else if disc == 0
+        || disc != data[0] & 7
+        || version != (data[0] >> 3) & 7
+        || (disc == 5 && version == 3)
+        || data[0] >> 6 > 1
+        || epoch != 1
+        || data[1..9] != id
+    {
+        assert_eq!(result, Err(ProgramError::InvalidAccountData));
+    } else {
+        assert_eq!(result, Ok(()));
+    }
+}
+
+/// Discriminator, version and epoch, then the complete layout ID.
+pub const PACKED_HEADER_LEN: usize = 10;
+
+#[inline(always)]
+pub(crate) fn write_packed<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
+    let Some(h) = data.first_chunk_mut::<PACKED_HEADER_LEN>() else {
+        return ProgramError::err_data_too_small();
+    };
+    if T::VERSION >= 64 || T::SCHEMA_EPOCH != 1 {
+        return ProgramError::err_invalid_data();
+    }
+    h[..2].copy_from_slice(&[T::DISC, T::VERSION | 0x40]);
+    h[2..].copy_from_slice(&T::LAYOUT_ID);
+    Ok(())
+}
+
+/// Check the tag and version while accepting the two encodings of epoch one.
+#[inline(always)]
+pub fn check_packed_header(
+    data: &[u8],
+    disc: u8,
+    version: u8,
+    layout_id: &[u8; 8],
+    schema_epoch: u32,
+) -> ProgramResult {
+    let Some(h) = data.first_chunk::<PACKED_HEADER_LEN>() else {
+        return ProgramError::err_data_too_small();
+    };
+    // Ignore only the difference between the legacy epoch zero and one.
+    let prefix = u16::from_le(crate::read_unaligned_value::<u16>(h, 0)?);
+    if version >= 64
+        || schema_epoch != 1
+        || prefix & !0x4000 != u16::from_le_bytes([disc, version])
+        || h[2..] != *layout_id
+    {
+        return ProgramError::err_invalid_data();
+    }
+    Ok(())
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn packed_header_checks_each_component() {
+    let data: [u8; 11] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= data.len());
+    let disc: u8 = kani::any();
+    let version: u8 = kani::any();
+    let schema_epoch: u32 = kani::any();
+    let id: [u8; 8] = kani::any();
+    let result = check_packed_header(&data[..len], disc, version, &id, schema_epoch);
+    let fingerprint = [
+        data[2], data[3], data[4], data[5], data[6], data[7], data[8], data[9],
+    ];
+    if len < 10 {
+        assert_eq!(result, Err(ProgramError::AccountDataTooSmall));
+    } else if data[0] != disc
+        || data[1] & 63 != version
+        || data[1] >> 6 > 1
+        || schema_epoch != 1
+        || fingerprint != id
+    {
+        assert_eq!(result, Err(ProgramError::InvalidAccountData));
+    } else {
+        assert!(result.is_ok());
+    }
+}
+
+/// Length of the fixed header with one byte for the initial schema epoch.
+pub const EPOCH8_HEADER_LEN: usize = 11;
+
+#[inline(always)]
+pub(crate) fn write_epoch8<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
+    let Some(h) = data.first_chunk_mut::<EPOCH8_HEADER_LEN>() else {
+        return ProgramError::err_data_too_small();
+    };
+    if T::SCHEMA_EPOCH == 0 {
+        return ProgramError::err_invalid_data();
+    }
+    let epoch = u8::try_from(T::SCHEMA_EPOCH).map_err(|_| ProgramError::InvalidAccountData)?;
+    // Byte three is the same in both stores. Neither touches the body.
+    h[..4].copy_from_slice(&[T::DISC, T::VERSION, epoch, T::LAYOUT_ID[0]]);
+    // Keep LLVM from splitting the prefix into a byte and a halfword.
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::Release);
+    h[3..11].copy_from_slice(&T::LAYOUT_ID);
+    Ok(())
+}
+
+/// Validate the identity encoded by a fixed 11-byte header.
+#[inline(always)]
+pub fn check_header11(
+    data: &[u8],
+    disc: u8,
+    version: u8,
+    layout_id: &[u8; 8],
+    schema_epoch: u32,
+) -> ProgramResult {
+    let Some(h) = data.first_chunk::<EPOCH8_HEADER_LEN>() else {
+        return ProgramError::err_data_too_small();
+    };
+    if h[..2] != [disc, version]
+        || h[3..11] != *layout_id
+        || effective_schema_epoch(h[2] as u32) != schema_epoch
+    {
+        return ProgramError::err_invalid_data();
+    }
+    Ok(())
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn header11_checks_all_identity_bytes() {
+    let data: [u8; 12] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= data.len());
+    let disc: u8 = kani::any();
+    let version: u8 = kani::any();
+    let id: [u8; 8] = kani::any();
+    let result = check_header11(&data[..len], disc, version, &id, 1);
+    let fingerprint = [
+        data[3], data[4], data[5], data[6], data[7], data[8], data[9], data[10],
+    ];
+    if len < 11 {
+        assert_eq!(result, Err(ProgramError::AccountDataTooSmall));
+    } else if data[0] != disc || data[1] != version || data[2] > 1 || fingerprint != id {
+        assert_eq!(result, Err(ProgramError::InvalidAccountData));
+    } else {
+        assert!(result.is_ok());
+    }
+}
+
+/// A fixed account can store a 16-bit schema epoch in the old flag word.
+pub const EPOCH16_HEADER_LEN: usize = 12;
+
+#[inline(always)]
+pub(crate) fn write_epoch16<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
+    let Some(h) = data.first_chunk_mut::<EPOCH16_HEADER_LEN>() else {
+        return ProgramError::err_data_too_small();
+    };
+    if T::SCHEMA_EPOCH == 0 {
+        return ProgramError::err_invalid_data();
+    }
+    let epoch = u16::try_from(T::SCHEMA_EPOCH).map_err(|_| ProgramError::InvalidAccountData)?;
+    h[0] = T::DISC;
+    h[1] = T::VERSION;
+    h[2..4].copy_from_slice(&epoch.to_le_bytes());
+    h[4..12].copy_from_slice(&T::LAYOUT_ID);
+    Ok(())
+}
+
+/// Check the complete identity of a fixed header. Callers check the body size.
+#[inline(always)]
+pub fn check_header12(
+    data: &[u8],
+    disc: u8,
+    version: u8,
+    layout_id: &[u8; 8],
+    schema_epoch: u32,
+) -> ProgramResult {
+    let Some(h) = data.first_chunk::<EPOCH16_HEADER_LEN>() else {
+        return ProgramError::err_data_too_small();
+    };
+    let epoch = u16::from_le_bytes([h[2], h[3]]) as u32;
+    if h[..2] != [disc, version]
+        || h[4..12] != *layout_id
+        || effective_schema_epoch(epoch) != schema_epoch
+    {
+        return ProgramError::err_invalid_data();
+    }
+    Ok(())
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn header12_checks_all_identity_bytes() {
+    let data: [u8; 13] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= data.len());
+    let disc: u8 = kani::any();
+    let version: u8 = kani::any();
+    let id: [u8; 8] = kani::any();
+    let result = check_header12(&data[..len], disc, version, &id, 1);
+    let fingerprint = [
+        data[4], data[5], data[6], data[7], data[8], data[9], data[10], data[11],
+    ];
+    if len < 12 {
+        assert_eq!(result, Err(ProgramError::AccountDataTooSmall));
+    } else if data[0] != disc
+        || data[1] != version
+        || data[2] > 1
+        || data[3] != 0
+        || fingerprint != id
+    {
+        assert_eq!(result, Err(ProgramError::InvalidAccountData));
+    } else {
+        assert!(result.is_ok());
+    }
+}
+
+/// Read the stored epoch of a typed account before applying migration rules.
+#[inline(always)]
+pub fn read_layout_epoch<T: LayoutContract>(data: &[u8]) -> Option<u32> {
+    if T::TAG9 {
+        Some(u32::from(data.first_chunk::<TAG9_HEADER_LEN>()?[0] >> 6))
+    } else if T::PACKED_EPOCH {
+        let h = data.first_chunk::<PACKED_HEADER_LEN>()?;
+        Some(u32::from(h[1] >> 6))
+    } else if T::EPOCH8 {
+        let h = data.first_chunk::<EPOCH8_HEADER_LEN>()?;
+        Some(u32::from(h[2]))
+    } else if T::EPOCH16 {
+        let h = data.first_chunk::<EPOCH16_HEADER_LEN>()?;
+        Some(u16::from_le_bytes([h[2], h[3]]) as u32)
+    } else {
+        read_schema_epoch(data)
+    }
+}
+
 /// Write a complete Hopper header to the beginning of `data`.
 ///
 /// Writes disc, version, flags (zeroed), layout_id, and the
@@ -1136,6 +1765,18 @@ pub fn init_header<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
     // look like one created at them.
     if !T::SEED_PARTS.is_empty() {
         return Err(ProgramError::InvalidSeeds);
+    }
+    if T::TAG9 {
+        return write_tag9::<T>(data);
+    }
+    if T::PACKED_EPOCH {
+        return write_packed::<T>(data);
+    }
+    if T::EPOCH8 {
+        return write_epoch8::<T>(data);
+    }
+    if T::EPOCH16 {
+        return write_epoch16::<T>(data);
     }
     write_header_with_epoch(data, T::DISC, T::VERSION, &T::LAYOUT_ID, T::SCHEMA_EPOCH)
 }

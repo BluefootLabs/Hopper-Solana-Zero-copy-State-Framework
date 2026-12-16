@@ -67,6 +67,7 @@ impl Index {
         name: &Ident,
         fields: &Punctuated<Field, Token![,]>,
         compact: bool,
+        packed: bool,
         layout_id: &mut [u8; 8],
     ) -> Result<TokenStream> {
         let field = &self.field;
@@ -171,6 +172,13 @@ impl Index {
         }
         hash.update(field.to_string().as_bytes());
         layout_id.copy_from_slice(&hash.finalize()[..8]);
+        let page_seed = if packed {
+            quote!(::hopper::hopper_core::placement::packed_page_seed(
+                Self::LAYOUT_ID
+            ))
+        } else {
+            quote!(Self::LAYOUT_ID)
+        };
         let elem = &array.elem;
         let select_field = format_ident!("__hopper_indexed_{}_mut", field);
         let borrow_records = format_ident!("__hopper_records_{}_mut", field);
@@ -280,6 +288,8 @@ impl Index {
             #(#page_visits)*
             #input_dependency
             #descriptor
+            /// Layout seed used for page PDAs, independent of header packing.
+            pub const INDEX_ADDRESS_ID: [u8;8] = #page_seed;
             /// Physical page number and slot for a logical ID.
             pub const fn index_location(id: u64) -> (u64, u8) {
                 #geometry
@@ -298,7 +308,7 @@ impl Index {
             fn __hopper_index_page_address(program: &::hopper::prelude::Address, namespace: &::hopper::prelude::Address, page: u64)
                 -> Result<(::hopper::prelude::Address, u8), ::hopper::__runtime::ProgramError> {
                 ::hopper::hopper_runtime::pda::try_find_program_address(&[
-                    ::hopper::hopper_core::placement::INDEX_SEED, &Self::LAYOUT_ID,
+                    ::hopper::hopper_core::placement::INDEX_SEED, &Self::INDEX_ADDRESS_ID,
                     namespace.as_array(), &page.to_le_bytes()
                 ], program)
             }

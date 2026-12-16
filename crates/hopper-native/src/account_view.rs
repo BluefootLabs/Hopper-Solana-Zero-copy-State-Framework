@@ -289,6 +289,14 @@ impl<'info> AccountView<'info> {
         }
     }
 
+    #[inline(always)]
+    fn borrow_state_ptr(&self) -> *mut u8 {
+        // SAFETY: each view points at a live record. Keep the original
+        // pointer's permissions so another view can inspect this byte
+        // while a guard holds the pointer for its eventual release.
+        unsafe { &raw mut (*self.raw).borrow_state }
+    }
+
     /// Acquire a shared data borrow, returning the borrow-state pointer for a
     /// [`Ref`] guard to release on drop.
     ///
@@ -299,9 +307,7 @@ impl<'info> AccountView<'info> {
     #[inline(always)]
     pub(crate) fn acquire_shared(&self) -> Result<*mut u8, ProgramError> {
         self.check_borrow()?;
-        // SAFETY: `self.raw` is a valid `RuntimeAccount`; `borrow_state` is its
-        // first byte. Taking a `*mut u8` to it creates no aliasing reference.
-        let state_ptr = unsafe { &mut (*self.raw).borrow_state as *mut u8 };
+        let state_ptr = self.borrow_state_ptr();
         // SAFETY: read/write of the borrow byte on the single-threaded SVM,
         // after `check_borrow` confirmed a shared borrow is compatible.
         let state = unsafe { *state_ptr };
@@ -365,10 +371,7 @@ impl<'info> AccountView<'info> {
     #[inline(always)]
     pub fn try_borrow(&self) -> Result<Ref<'_, [u8]>, ProgramError> {
         self.check_borrow()?;
-        // SAFETY: `self.raw` is a valid `RuntimeAccount` for this account
-        // (entrypoint invariant); `borrow_state` is its first byte. Taking a
-        // `*mut u8` to it does not create an aliasing reference.
-        let state_ptr = unsafe { &mut (*self.raw).borrow_state as *mut u8 };
+        let state_ptr = self.borrow_state_ptr();
         // SAFETY: `state_ptr` points at this account's borrow-state byte and is
         // only read after `check_borrow()` confirmed the borrow is compatible.
         let state = unsafe { *state_ptr };
@@ -397,9 +400,7 @@ impl<'info> AccountView<'info> {
     #[inline(always)]
     pub fn try_borrow_mut(&self) -> Result<RefMut<'_, [u8]>, ProgramError> {
         self.check_borrow_mut()?;
-        // SAFETY: `self.raw` is a valid `RuntimeAccount`; `borrow_state` is its
-        // first byte. The `*mut u8` does not create an aliasing reference.
-        let state_ptr = unsafe { &mut (*self.raw).borrow_state as *mut u8 };
+        let state_ptr = self.borrow_state_ptr();
         // SAFETY: `check_borrow_mut()` confirmed the account was NOT_BORROWED,
         // so writing the exclusive sentinel (0) cannot stomp a live borrow.
         unsafe {
@@ -425,10 +426,7 @@ impl<'info> AccountView<'info> {
     /// exist.
     #[inline(always)]
     pub unsafe fn borrow_mut_unborrowed(&self) -> RefMut<'_, [u8]> {
-        // SAFETY: `self.raw` points to this view's live `RuntimeAccount`
-        // header, whose leading byte is `borrow_state`; forming the raw
-        // pointer creates no aliasing reference.
-        let state_ptr = unsafe { &mut (*self.raw).borrow_state as *mut u8 };
+        let state_ptr = self.borrow_state_ptr();
         // SAFETY: By this function's contract `borrow_state` is `NOT_BORROWED`,
         // so storing the exclusive sentinel (`0`) overwrites no active borrow.
         unsafe {
@@ -463,10 +461,7 @@ impl<'info> AccountView<'info> {
         }
 
         self.check_borrow()?;
-        // SAFETY: Takes the address of the borrow-state byte inside the live
-        // header and reads it. The pointer is used by this function and by
-        // the guard that releases the borrow, nowhere else.
-        let state_ptr = unsafe { &mut (*self.raw).borrow_state as *mut u8 };
+        let state_ptr = self.borrow_state_ptr();
         // SAFETY: `state_ptr` is the borrow-state byte of the live header.
         let state = unsafe { *state_ptr };
         let new_state = if state == NOT_BORROWED { 1 } else { state + 1 };
@@ -537,10 +532,7 @@ impl<'info> AccountView<'info> {
         }
 
         self.check_borrow_mut()?;
-        // SAFETY: `check_borrow_mut` above proved no borrow is live. The
-        // borrow-state byte of the live header is set to 0 (exclusive); the
-        // pointer to it is kept only by the guard that restores it.
-        let state_ptr = unsafe { &mut (*self.raw).borrow_state as *mut u8 };
+        let state_ptr = self.borrow_state_ptr();
         // SAFETY: `state_ptr` is the borrow-state byte of the live header.
         unsafe {
             *state_ptr = 0;

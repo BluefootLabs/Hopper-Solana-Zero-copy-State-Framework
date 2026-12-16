@@ -19,8 +19,8 @@ fn lifecycle_and_segment_guards_preserve_complete_account_state() {
         &LOADER_V3,
         &std::fs::read(std::env::var("HOPPER_LIFECYCLE_SBF").unwrap()).unwrap(),
     );
-    let rent16 = svm.sysvars.rent.minimum_balance(16);
-    let rent32 = svm.sysvars.rent.minimum_balance(32);
+    let rent16 = svm.rent().minimum_balance(16);
+    let rent32 = svm.rent().minimum_balance(32);
     let mut cases: Vec<(Vec<u8>, bool, Result<(), InstructionError>)> = if runtime {
         (0..=6).map(|tag| (vec![tag], true, Ok(()))).collect()
     } else {

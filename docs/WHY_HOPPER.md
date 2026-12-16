@@ -36,77 +36,39 @@ The IDL's accounts are types too. `ExternalAccount<'info, bridge::accounts::Ledg
 
 ## What it costs
 
-On December 9 the development treasury used the fewest CU on eight of ten
-instructions, and the vault did so on all four. Both produced the smallest
-executables in the five-framework comparison. The default counter updated in
-335 CU and the canonical stored-seed counter in 170 CU. The tables below
-were measured again on December 13. [December 9 benchmarks](../audit/treasury-cu-2026-12-09/README.md)
+Measured on December 15, 2026 with Agave 4.5.0, Mollusk 0.18.1 and
+`cargo-build-sbf` 4.6.0. All programs use sBPF v3 and platform-tools v1.57.
+Each CU figure is one accepted call. Rent is the balance required at creation
+under the [observed network rate](../audit/network-2026-12-14/README.md) of
+2,575 lamports per byte, including 128 bytes of overhead.
 
-| Local Mollusk run, 2026-12-13 (sBPF v0) | Hand-written Pinocchio | Hopper raw | Hopper framework |
-|---|---:|---:|---:|
-| Hello world | 111 CU, 3,160 B | 105 CU, 1,232 B | 112 CU, 1,376 B |
-| PDA counter, create | 1,490 CU | 1,469 CU | 1,448 CU |
-| PDA counter, update | 1,720 CU | 336 CU | 328 CU |
-| PDA counter, program size | 6,520 B | 5,736 B | 4,344 B |
+| Hello, sBPF v3 | Program bytes | CU |
+|---|---:|---:|
+| Hopper (substrate) | 592 | 105 |
+| Hopper (macro) | 736 | 112 |
+| Pinocchio (pina reference, rebuilt here) | 2,520 | 111 |
 
-Both Hopper counters check the PDA with one hash from the bump stored in the
-account, which is why their update costs about a fifth of the hand-written
-program's. The framework counter also checks the signer, the owner, and the
-layout before its handler runs. One Mollusk run per instruction, built as sBPF
-v0 with one release recipe (cargo-build-sbf 4.4.0 platform-tools v1.57). The
-Hopper programs are Hopper's own, every program logs one line per instruction,
-and the Pinocchio column is pina's hand-written program, vendored unmodified
-and rebuilt by the same script. The [full table](../bench/framework-comparison/results/RESULTS.txt) carries the
-sBPF v3 rows and pina's published Pina, Quasar, and Anchor rows;
-`scripts/bench-framework-comparison.py` reproduces it. The September release has a separate set of on-chain measurements. [September devnet transactions](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/84fc445dbe20feb00554cb5a85881ed0cdf35402/audit/devnet-evidence-2026-09-30/framework-fixtures-round12).
+| PDA counter, sBPF v3 | Program bytes | Create CU | Update CU | Account bytes | Rent (lamports) |
+|---|---:|---:|---:|---:|---:|
+| Hopper (substrate) | 4,680 | 1,469 | 336 | 10 | 355,350 |
+| Hopper (macro) | 3,200 | 1,447 | 325 | 18 | 375,950 |
+| Hopper (macro, account walk) | 3,904 | 1,472 | 333 | 18 | 375,950 |
+| Hopper (macro, stored seeds) | 3,424 | 3,040 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump) | 3,008 | 1,457 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump, quoted rent) | 2,776 | 1,335 | 165 | 50 | 458,350 |
+| Pinocchio (pina reference, rebuilt here) | 5,336 | 1,489 | 1,719 | 10 | 355,350 |
 
-| PDA counter, sBPF v3 | Program size | Create | Update |
-|---|---:|---:|---:|
-| Hopper, seeds on the account, any bump, balance quoted | 2,928 B | 1,336 CU | 167 CU |
-| Hopper, seeds on the account, any bump | 3,160 B | 1,458 CU | 167 CU |
-| Hopper, seeds on the account, canonical bump | 3,560 B | 3,041 CU | 167 CU |
-| Hopper, address hashed | 3,360 B | 1,448 CU | 328 CU |
-| Hopper raw | 4,680 B | 1,469 CU | 336 CU |
-| Pina 0.25.1, published | 5,384 B | 1,496 CU | 346 CU |
-| Pina 0.25.1 with SIMD-0312, published | 5,056 B | 1,505 CU | 346 CU |
-| Quasar, published | 12,040 B | 3,471 CU | 338 CU |
-| Anchor v2 rc.4, published | 9,408 B | 3,557 CU | 640 CU |
-| Pinocchio 0.12.0 by hand, published | 6,504 B | 1,489 CU | 1,719 CU |
+The hashed and stored-authority counters both use `tag9`.
+The stored-authority layout requires the exact seed tag `0x5d`. The released 0.6.0 layout keeps its 16-byte header. Changing
+the layout of an existing account requires a migration.
+The macro hello checks the instruction tag, account count and signature.
+The raw hello and Pinocchio reference log without those checks.
+The default macro counter checks the owner, layout fingerprint, signer,
+borrow and write permissions. The 32-byte authority saves one hash
+per update. A quoted balance takes eight extra instruction bytes.
+The runtime rejects an underfunded new account.
 
-The Hopper framework rows are one counter. Every Hopper row takes its
-accounts from the table the loader writes, which is the default build. The
-published rows are pina's own measurements of each framework at the
-versions named, built as sBPF v3 with its toolchain.
-
-The update is the instruction a counter runs for the rest of its life, and
-it is the column [seeds stored on the account](WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
-change: 167 compute units, where the next lowest row is 328. Every check
-is still made. The owner, the 16-byte header with its layout fingerprint,
-the borrow and the write gate are tested on that path, and the address is
-proven by comparing the signer with the authority the account has stored
-since creation, where the other rows hash. That account is 57 bytes where
-Hopper's hashed one is 25.
-
-Creation is where the rows promise different things. Quasar and Anchor find
-the canonical bump on chain, and a Hopper layout that declares seeds
-requires it unless it says otherwise: 3,041 compute units here, against
-3,471 and 3,557. This benchmark's authority has a canonical bump of 250, so
-the five bumps above it are each hashed and tested against the curve. An
-authority whose canonical bump is 255, which is half of them, skips all of
-that: [on devnet](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/devnet-evidence-2026-12-03/framework-fixtures) one created this counter for 1,508.
-
-Pina and the hand-written Pinocchio program take whichever bump they are
-given, and create for 1,496 and 1,489. The three Hopper rows that
-do the same, with the same instruction data, create for less: 1,469 raw,
-1,448 with the framework and a hashed address, and 1,458 with the seeds
-stored. The framework rows also write the 16-byte header and pass the
-write gate, and the last one writes the 32-byte seed the update then never
-hashes. All three use the System instruction that lamports sent to the
-address beforehand cannot block, and all three are smaller than every
-published program. Told the balance by the caller, creation costs 1,336
-and the program is 2,928 bytes. That row takes eight more bytes of
-instruction data than the others, so read its create next to the row below
-it.
+[All 17 instructions and account sizes](../audit/member-storage-2026-12-15/scorecard.md) · [Reproduce the comparison](../audit/member-storage-2026-12-15/README.md)
 
 The escrow example, a real program against the real SPL Token program, took
 an offer for 7,836 CU and cancelled one for 3,586 in 33 finalized devnet

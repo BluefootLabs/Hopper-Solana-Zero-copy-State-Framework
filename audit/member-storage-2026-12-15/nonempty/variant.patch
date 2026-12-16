@@ -1,0 +1,128 @@
+--- a/crates/hopper-core/src/abi/mod.rs
++++ b/crates/hopper-core/src/abi/mod.rs
+@@ -11,11 +11,13 @@
+ mod boolean;
+ mod field_ref;
+ mod integers;
++mod permissions;
+ mod typed_address;
+ 
+ pub use boolean::WireBool;
+ pub use field_ref::{FieldMut, FieldRef};
+ pub use integers::{WireI128, WireI16, WireI32, WireI64, WireU128, WireU16, WireU32, WireU64};
++pub use permissions::PermissionByte;
+ pub use typed_address::{
+     Authority, Mint, Program, Token, TokenAccount, TypedAddress, UntypedAddress,
+ };
+--- /dev/null
++++ b/crates/hopper-core/src/abi/permissions.rs
+@@ -0,0 +1,38 @@
++//! A set of permissions with an independent enabled bit.
++
++/// Encode up to seven permission bits and an enabled flag in a single `u8`.
++///
++/// Disabling a set retains its bits. Use [`Self::allows`] to authorize an
++/// operation. [`Self::flags`] also returns the bits of disabled sets.
++pub struct PermissionByte;
++
++impl PermissionByte {
++    const ENABLED: u8 = 0x80;
++
++    /// Pack the flags, rejecting a value that would occupy the enabled bit.
++    #[inline(always)]
++    pub const fn encode(flags: u8, enabled: bool) -> Result<u8, hopper_runtime::ProgramError> {
++        if flags == 0 || flags >= Self::ENABLED {
++            return Err(hopper_runtime::ProgramError::InvalidArgument);
++        }
++        Ok(if enabled { flags | Self::ENABLED } else { flags })
++    }
++
++    /// Return the stored flags regardless of whether they are enabled.
++    #[inline(always)]
++    pub const fn flags(byte: u8) -> u8 {
++        byte & !Self::ENABLED
++    }
++
++    /// Return the stored enabled flag.
++    #[inline(always)]
++    pub const fn enabled(byte: u8) -> bool {
++        byte > Self::ENABLED
++    }
++
++    /// Require an enabled set and every requested bit. Reject empty or invalid masks.
++    #[inline(always)]
++    pub const fn allows(byte: u8, required: u8) -> bool {
++        required != 0 && required < Self::ENABLED && Self::enabled(byte) && byte & required == required
++    }
++}
+--- a/src/prelude.rs
++++ b/src/prelude.rs
+@@ -227,7 +227,7 @@
+ pub type Result<T = (), E = ProgramError> = core::result::Result<T, E>;
+ 
+ pub use hopper_core::abi::{
+-    WireBool, WireI128, WireI16, WireI32, WireI64, WireU128, WireU16, WireU32, WireU64,
++    PermissionByte, WireBool, WireI128, WireI16, WireI32, WireI64, WireU128, WireU16, WireU32, WireU64,
+ };
+ pub use hopper_runtime::{EnumByte, OptionByte, UnitEnum};
+ 
+--- a/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
++++ b/bench/framework-comparison/programs/treasury/hopper/src/lib.rs
+@@ -46,8 +46,7 @@
+ 
+ #[account(tag9, seeds = [MEMBER, treasury: Address, authority: Address], any_bump)]
+ pub struct Member {
+-    pub role: u8,
+-    pub active: u8,
++    pub permissions: u8,
+     pub spent: u64,
+     pub limit: u64,
+ }
+@@ -267,8 +266,7 @@
+             .ok_or(ProgramError::ArithmeticOverflow)?;
+ 
+         let member = &mut ctx.accounts.member;
+-        member.role = role;
+-        member.active = 1;
++        member.permissions = PermissionByte::encode(role, true)?;
+         member.limit.set(limit);
+         Ok(())
+     }
+@@ -282,9 +280,8 @@
+     ) -> ProgramResult {
+         require!((1..=3).contains(&role), ProgramError::InvalidArgument);
+         let member = &mut ctx.accounts.member;
+-        member.role = role;
++        member.permissions = PermissionByte::encode(role, active != 0)?;
+         member.limit.set(limit);
+-        member.active = u8::from(active != 0);
+         Ok(())
+     }
+ 
+@@ -306,7 +303,7 @@
+         let treasury = &mut ctx.accounts.treasury;
+         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
+         let member = &ctx.accounts.member;
+-        require!(member.active != 0, ProgramError::IncorrectAuthority);
++        require!(PermissionByte::enabled(member.permissions), ProgramError::IncorrectAuthority);
+         require!(amount <= member.limit.get(), ProgramError::InvalidArgument);
+         treasury.proposal_nonce.checked_add_assign(1)?;
+ 
+@@ -323,7 +320,7 @@
+         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
+         let voter = &ctx.accounts.voter_member;
+         require!(
+-            voter.active != 0 && voter.role & APPROVES != 0,
++            PermissionByte::allows(voter.permissions, APPROVES),
+             ProgramError::IncorrectAuthority
+         );
+         let voter = ctx.accounts.voter.key();
+@@ -347,7 +344,7 @@
+         require!(treasury.paused == 0, ProgramError::InvalidAccountData);
+         let member = &mut ctx.accounts.executor_member;
+         require!(
+-            member.active != 0 && member.role & EXECUTES != 0,
++            PermissionByte::allows(member.permissions, EXECUTES),
+             ProgramError::IncorrectAuthority
+         );
+         let proposal = &mut ctx.accounts.proposal;

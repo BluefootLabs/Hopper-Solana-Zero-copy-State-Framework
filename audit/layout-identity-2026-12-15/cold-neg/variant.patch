@@ -1,0 +1,15 @@
+--- a/crates/hopper-runtime/src/lib.rs
++++ b/crates/hopper-runtime/src/lib.rs
+@@ -1489,10 +1489,9 @@
+ pub fn entry_refusal(error: crate::ProgramError) -> u64 {
+     match error {
+         crate::ProgramError::Custom(code) => {
+-            // Subtract in u32 and restore in u64. Only zero wraps to 2^32.
+-            // Keep this arm off the fall-through path for builtin errors.
++            // A zero code has no offset from the first builtin page.
+             crate::utils::hint::cold_path();
+-            u64::from(code.wrapping_sub(1)) + 1
++            (1u64 << 32) - u64::from(code.wrapping_neg())
+         }
+         builtin => builtin.into(),
+     }

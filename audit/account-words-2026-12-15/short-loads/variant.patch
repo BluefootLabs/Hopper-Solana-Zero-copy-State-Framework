@@ -1,0 +1,298 @@
+--- a/tools/hopper-cli/src/cmd/pack.rs
++++ b/tools/hopper-cli/src/cmd/pack.rs
+@@ -11,17 +11,18 @@
+ use crate::sdk_dir::Staging;
+ 
+ const USAGE: &str =
+-    "Usage: hopper pack [--compact-headers] [--fold-returns] <built.so> <deployment.so>";
++    "Usage: hopper pack [--compact-headers] [--fold-returns] [--short-loads] <built.so> <deployment.so>";
+ 
+ #[derive(Clone, Copy, Default)]
+ struct PackOptions {
+     compact_headers: bool,
+     fold_returns: bool,
++    short_loads: bool,
+ }
+ 
+ pub fn cmd_pack(args: &[String]) {
+     if args == ["--help"] || args == ["-h"] {
+-        println!("{USAGE}\nWrite a compact deployment copy of an sBPF v3 program to a new file.\n--compact-headers removes trailing empty ELF program headers.\n--fold-returns replaces unconditional branches ending at an exit with direct exits.");
++        println!("{USAGE}\nWrite a compact deployment copy of an sBPF v3 program to a new file.\n--compact-headers removes trailing empty ELF program headers.\n--fold-returns replaces unconditional branches ending at an exit with direct exits.\n--short-loads narrows signed constants in direct-call programs.");
+         return;
+     }
+     let mut options = PackOptions::default();
+@@ -29,6 +30,7 @@
+     while let Some((flag, rest)) = paths.split_first() {
+         match flag.as_str() {
+             "--compact-headers" => options.compact_headers = true,
++            "--short-loads" => options.short_loads = true,
+             "--fold-returns" => options.fold_returns = true,
+             _ => break,
+         }
+@@ -77,12 +79,15 @@
+     if header.e_phoff(le) != 64 || header.e_ehsize(le) != 64 || header.e_phentsize(le) != 56 {
+         return Err("unsupported sBPF program header table".into());
+     }
+-    if options.compact_headers && usize::from(header.e_phnum(le)) != segments.len() {
++    if (options.compact_headers || options.short_loads)
++        && usize::from(header.e_phnum(le)) != segments.len()
++    {
+         return Err("unsupported extended sBPF program header count".into());
+     }
+     let mut end = table_end;
+     let mut code = Vec::new();
+-    for segment in segments {
++    let mut text_header = 0;
++    for (index, segment) in segments.iter().enumerate() {
+         match segment.p_type(le) {
+             PT_NULL if segment.p_filesz(le) == 0 => continue,
+             PT_LOAD => {}
+@@ -98,6 +103,7 @@
+         let start = end;
+         end += data.len();
+         if segment.p_flags(le) == PF_X && !data.is_empty() {
++            text_header = 64 + index * 56;
+             code.push(start..end);
+         }
+     }
+@@ -111,6 +117,14 @@
+         .any(|word| word == RELEASE_BINDING_MAGIC)
+     {
+         return Err("packing would truncate a Hopper release binding".into());
++    }
++    if options.short_loads {
++        if code.len() != 1 || code[0].end != end {
++            return Err("--short-loads requires a single final text segment".into());
++        }
++        shorten_loads(bytes, text_header, code[0].clone())?;
++        end = bytes.len();
++        code[0].end = end;
+     }
+     if options.fold_returns {
+         for segment in code {
+@@ -152,6 +166,109 @@
+         }
+     }
+     bytes.drain(new_end..table_end);
++}
++
++/// Shorten LDDW only when MOV64 produces all 64 bits, including the sign.
++/// A register call can carry a text address from anywhere in memory. Leave
++/// those programs to the linker, where the relocations are still available.
++fn shorten_loads(
++    bytes: &mut Vec<u8>,
++    header: usize,
++    text: std::ops::Range<usize>,
++) -> Result<(), String> {
++    const WIDE: u8 = 0x18;
++    const MOVE: u8 = 0xb7;
++    const CALL: u8 = 0x85;
++    const CALLX: u8 = 0x8d;
++    const EXIT: u8 = 0x95;
++    let start = text.start;
++    let address = u64::from_le_bytes(bytes[header + 16..header + 24].try_into().unwrap());
++    let entry = u64::from_le_bytes(bytes[24..32].try_into().unwrap());
++    let offset = entry.checked_sub(address).ok_or("entry precedes text")?;
++    if !offset.is_multiple_of(8) || offset >= text.len() as u64 || !text.len().is_multiple_of(8) {
++        return Err("invalid text size or entry offset".into());
++    }
++
++    let (words, _) = bytes[text].as_chunks::<8>();
++    let mut positions = vec![None; words.len()];
++    let mut output = Vec::with_capacity(words.len());
++    let mut pc = 0;
++    while pc < words.len() {
++        positions[pc] = Some(output.len());
++        let mut word = words[pc];
++        match word[0] {
++            CALLX => return Err("--short-loads cannot relocate indirect calls".into()),
++            WIDE => {
++                let high = words.get(pc + 1).ok_or("truncated LDDW")?;
++                if word[1] > 9 || word[2..4] != [0; 2] || high[..4] != [0; 4] {
++                    return Err("noncanonical LDDW".into());
++                }
++                let low = i32::from_le_bytes(word[4..].try_into().unwrap());
++                if high[4..] == (low >> 31).to_le_bytes() {
++                    word[0] = MOVE;
++                } else {
++                    output.push(word);
++                    word = *high;
++                }
++                pc += 1;
++            }
++            _ => {}
++        }
++        output.push(word);
++        pc += 1;
++    }
++
++    // Positions exist only for instruction starts. Both kinds of relative
++    // displacement are measured in slots from the instruction that follows.
++    let relocate = |old: usize| {
++        positions
++            .get(old)
++            .copied()
++            .flatten()
++            .ok_or("target outside text or inside LDDW")
++    };
++    let new_entry = address
++        .checked_add(relocate((offset / 8) as usize)? as u64 * 8)
++        .ok_or("entry address overflow")?;
++    for (pc, &position) in positions.iter().enumerate() {
++        let Some(at) = position else { continue };
++        let displacement = |delta: i32| -> Result<i32, String> {
++            let old = (pc + 1)
++                .checked_add_signed(delta as isize)
++                .ok_or("target precedes text")?;
++            let new = relocate(old)?;
++            i32::try_from(new as i64 - (at as i64 + 1))
++                .map_err(|_| "call displacement overflow".into())
++        };
++        let word = &mut output[at];
++        match word[0] {
++            EXIT => {}
++            CALL => match word[1] >> 4 {
++                0 => {} // syscall hash
++                1 => {
++                    let delta = i32::from_le_bytes(word[4..].try_into().unwrap());
++                    word[4..].copy_from_slice(&displacement(delta)?.to_le_bytes());
++                }
++                _ => return Err("unknown sBPF v3 call mode".into()),
++            },
++            // JMP64 and JMP32, including JA. CALL, CALLX and EXIT are
++            // handled above and never have a branch offset.
++            op if matches!(op & 7, 5 | 6) => {
++                let delta = i16::from_le_bytes([word[2], word[3]]);
++                let short = i16::try_from(displacement(i32::from(delta))?)
++                    .map_err(|_| "branch displacement overflow")?;
++                word[2..4].copy_from_slice(&short.to_le_bytes());
++            }
++            _ => {}
++        }
++    }
++    let size = (output.len() * 8) as u64;
++    bytes[24..32].copy_from_slice(&new_entry.to_le_bytes());
++    bytes[header + 32..header + 40].copy_from_slice(&size.to_le_bytes());
++    bytes[header + 40..header + 48].copy_from_slice(&size.to_le_bytes());
++    bytes.truncate(start);
++    bytes.extend_from_slice(output.as_flattened());
++    Ok(())
+ }
+ 
+ /// An unconditional branch to an exit returns with the same registers.
+@@ -204,10 +321,12 @@
+     const PLAIN: PackOptions = PackOptions {
+         compact_headers: false,
+         fold_returns: false,
++        short_loads: false,
+     };
+     const FOLD: PackOptions = PackOptions {
+         compact_headers: false,
+         fold_returns: true,
++        ..PLAIN
+     };
+ 
+     fn text_only_program() -> Vec<u8> {
+@@ -339,4 +458,90 @@
+             assert!(fold_return_branches(&mut bad).is_err());
+         }
+     }
+-}
++    const SHORT: PackOptions = PackOptions {
++        short_loads: true,
++        ..PLAIN
++    };
++
++    fn with_text(words: &[[u8; 8]], entry: usize) -> Vec<u8> {
++        let mut elf = text_only_program();
++        elf.truncate(120);
++        let size = (words.len() * 8) as u64;
++        elf[96..104].copy_from_slice(&size.to_le_bytes());
++        elf[104..112].copy_from_slice(&size.to_le_bytes());
++        elf[24..32].copy_from_slice(&((1u64 << 32) + entry as u64 * 8).to_le_bytes());
++        elf.extend_from_slice(words.as_flattened());
++        elf
++    }
++
++    #[test]
++    fn relocates_calls_branches_and_entry_across_signed_loads() {
++        let words = [
++            [0x85, 0x10, 0, 0, 4, 0, 0, 0], // call 5
++            [0x18, 1, 0, 0, 255, 255, 255, 127],
++            [0; 8],
++            [0x16, 1, 3, 0, 0, 0, 0, 0], // jeq32 to 7
++            [0x95, 0, 0, 0, 0, 0, 0, 0],
++            [0x18, 0, 0, 0, 0, 0, 0, 128],
++            [0, 0, 0, 0, 255, 255, 255, 255],
++            [0x85, 0, 0, 0, 3, 0, 0, 0],            // syscall
++            [0x55, 1, 248, 255, 0, 0, 0, 0],        // jne to 1
++            [0x85, 0x10, 0, 0, 251, 255, 255, 255], // call 5
++            [0x95, 0, 0, 0, 0, 0, 0, 0],
++        ];
++        let mut elf = with_text(&words, 5);
++        compact(&mut elf, SHORT).unwrap();
++        let expected = with_text(
++            &[
++                [0x85, 0x10, 0, 0, 3, 0, 0, 0],
++                [0xb7, 1, 0, 0, 255, 255, 255, 127],
++                [0x16, 1, 2, 0, 0, 0, 0, 0],
++                words[4],
++                [0xb7, 0, 0, 0, 0, 0, 0, 128],
++                words[7],
++                [0x55, 1, 250, 255, 0, 0, 0, 0],
++                [0x85, 0x10, 0, 0, 252, 255, 255, 255],
++                words[10],
++            ],
++            4,
++        );
++        assert_eq!(elf, expected);
++        compact(&mut elf, SHORT).unwrap();
++        assert_eq!(elf, expected);
++    }
++
++    #[test]
++    fn keeps_values_that_do_not_sign_extend() {
++        let mut elf = with_text(
++            &[
++                [0x18, 1, 0, 0, 0, 0, 0, 128],
++                [0; 8], // i32::MAX + 1
++                [0x18, 1, 0, 0, 255, 255, 255, 127],
++                [0, 0, 0, 0, 255, 255, 255, 255], // i32::MIN - 1
++                [0x95, 0, 0, 0, 0, 0, 0, 0],
++            ],
++            0,
++        );
++        let original = elf.clone();
++        compact(&mut elf, SHORT).unwrap();
++        assert_eq!(elf, original);
++    }
++
++    #[test]
++    fn refuses_unresolved_text_references_and_malformed_loads() {
++        let wide = [0x18, 1, 0, 0, 1, 0, 0, 0];
++        let end = [0x95, 0, 0, 0, 0, 0, 0, 0];
++        for mut elf in [
++            with_text(&[wide], 0),
++            with_text(&[wide, end], 0),
++            with_text(&[wide, [0; 8], end], 1),
++            with_text(&[[0x05, 0, 1, 0, 0, 0, 0, 0], wide, [0; 8], end], 0),
++            with_text(&[[0x85, 16, 0, 0, 1, 0, 0, 0], wide, [0; 8], end], 0),
++            with_text(&[[0x85, 16, 0, 0, 4, 0, 0, 0], end], 0),
++            with_text(&[[0x8d, 1, 0, 0, 0, 0, 0, 0], end], 0),
++            with_text(&[[0x85, 32, 0, 0, 0, 0, 0, 0], end], 0),
++        ] {
++            assert!(compact(&mut elf, SHORT).is_err());
++        }
++    }
++}
+--- a/tools/hopper-cli/src/main.rs
++++ b/tools/hopper-cli/src/main.rs
+@@ -2649,7 +2649,7 @@
+     println!("    hopper init [path]                 Create a Hopper project (wizard if no path)");
+     println!("    hopper add [-i|-s|-e <name>]       Scaffold an instruction, state, or error into the current project");
+     println!("    hopper build [--host|--sbf]        Build the current project (default: SBF)");
+-    println!("    hopper pack [--compact-headers] [--fold-returns] <built.so> <deploy.so> Write a smaller sBPF v3 deployment copy");
++    println!("    hopper pack [--compact-headers] [--fold-returns] [--short-loads] <built.so> <deploy.so> Write a smaller sBPF v3 deployment copy");
+     println!("    hopper test                        Run the current project's host-side tests");
+     println!("    hopper deploy [--dry-run] [--cluster <c>] [--keypair <p>] [--no-build]  Quote or deploy the current SBF program");
+     println!(

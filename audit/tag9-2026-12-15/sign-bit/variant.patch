@@ -1,0 +1,21 @@
+--- a/crates/hopper-runtime/src/rent.rs
++++ b/crates/hopper-runtime/src/rent.rs
+@@ -124,13 +124,13 @@
+         return product;
+     }
+     crate::utils::hint::cold_path();
+-    // Rotating the top bit into bit zero keeps the overflow check on
+-    // the doubled value. An exact double is always even.
+-    let doubled = product.rotate_left(1);
+-    if bits > THRESHOLD_TWO_BITS || doubled & 1 != 0 {
++    // Set the threshold's sign bit on overflow. Every such encoding
++    // sorts above 2.0 in the unsigned comparison.
++    let overflow = product & (1 << 63);
++    if (bits | overflow) > THRESHOLD_TWO_BITS {
+         u64::MAX
+     } else {
+-        doubled
++        product.wrapping_add(product)
+     }
+ }
+ 

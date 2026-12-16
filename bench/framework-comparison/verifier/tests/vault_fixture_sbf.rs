@@ -4,6 +4,9 @@
 //! for its `vault` case, so the compute printed here reads next to pina's
 //! published vault table. This suite also checks the vault's stored state
 //! after every step and what the program refuses.
+#[path = "support/layout_bits.rs"]
+mod layout_bits;
+
 use mollusk_svm::{
     program::{keyed_account_for_system_program, loader_keys::LOADER_V3},
     result::InstructionResult,
@@ -22,7 +25,18 @@ const FUNDS: u64 = 1_000_000_000;
 const AMOUNT: u64 = 500_000;
 
 /// Header, balance, deposits, then the stored authority and bump.
-const VAULT_LEN: usize = 16 + 8 + 8 + 32 + 1;
+const HEADER: usize = if cfg!(feature = "wide-header") {
+    16
+} else if cfg!(feature = "header12") {
+    12
+} else if cfg!(feature = "header11") {
+    11
+} else if cfg!(feature = "header10") {
+    10
+} else {
+    9
+};
+const VAULT_LEN: usize = HEADER + 8 + 8 + 32 + 1;
 
 struct Vault {
     svm: Mollusk,
@@ -84,7 +98,7 @@ impl Vault {
 }
 
 fn wallet(lamports: u64) -> Account {
-    Account::new(lamports, 0, &SYSTEM)
+    Account::empty(lamports, &SYSTEM)
 }
 
 fn with_amount(tag: u8, amount: u64) -> Vec<u8> {
@@ -105,7 +119,7 @@ fn account(result: &InstructionResult, key: &Pubkey) -> Account {
 /// The vault's balance and deposit count.
 fn state(vault: &Account) -> (u64, u64) {
     let word = |at: usize| u64::from_le_bytes(vault.data[at..at + 8].try_into().unwrap());
-    (word(16), word(24))
+    (word(HEADER), word(HEADER + 8))
 }
 
 #[test]
@@ -152,7 +166,7 @@ fn the_canonical_vault_runs_the_same_flow_and_refuses_other_bumps() {
 }
 
 fn published_flow(name: &str, vault: &Vault) {
-    let rent = vault.svm.sysvars.rent.minimum_balance(VAULT_LEN);
+    let rent = vault.svm.rent().minimum_balance(VAULT_LEN);
 
     let created = vault.initialize(Account::default());
     assert_eq!(created.raw_result, Ok(()));
@@ -165,8 +179,8 @@ fn published_flow(name: &str, vault: &Vault) {
     assert_eq!(held.lamports, rent);
     assert_eq!(authority.lamports, FUNDS - rent);
     assert_eq!(state(&held), (0, 0));
-    assert_eq!(&held.data[32..64], AUTHORITY.as_ref());
-    assert_eq!(held.data[64], vault.bump);
+    assert_eq!(&held.data[HEADER + 16..HEADER + 48], AUTHORITY.as_ref());
+    assert_eq!(held.data[HEADER + 48], vault.bump);
 
     let deposited = vault.run(
         &with_amount(1, AMOUNT),
@@ -222,9 +236,9 @@ fn published_flow(name: &str, vault: &Vault) {
 #[ignore = "requires the compiled vault fixture"]
 fn lamports_sent_ahead_do_not_block_creation() {
     let vault = Vault::new();
-    let rent = vault.svm.sysvars.rent.minimum_balance(VAULT_LEN);
+    let rent = vault.svm.rent().minimum_balance(VAULT_LEN);
     for ahead in [1, rent, rent + 42] {
-        let created = vault.initialize(Account::new(ahead, 0, &SYSTEM));
+        let created = vault.initialize(Account::empty(ahead, &SYSTEM));
         assert_eq!(created.raw_result, Ok(()), "{ahead} lamports ahead");
         let held = account(&created, &vault.address);
         assert_eq!(held.owner, PROGRAM);
@@ -356,7 +370,7 @@ fn a_vault_with_changed_seeds_header_or_owner_is_refused() {
 
     // The stored authority follows the header and the two fields. One
     // flipped bit anywhere in it is another authority.
-    for offset in 32..VAULT_LEN - 1 {
+    for offset in HEADER + 16..VAULT_LEN - 1 {
         let mut changed = held.clone();
         changed.data[offset] ^= 1;
         refused_by_all(
@@ -381,15 +395,21 @@ fn a_vault_with_changed_seeds_header_or_owner_is_refused() {
         InstructionError::IncorrectProgramId,
         "foreign owner",
     );
-    let mut other_layout = held.clone();
-    other_layout.data[4] ^= 1;
-    refused_by_all(
-        other_layout,
-        InstructionError::InvalidAccountData,
-        "another layout id",
-    );
+    for (byte, mask) in layout_bits::mutations(HEADER) {
+        let mut other_layout = held.clone();
+        other_layout.data[byte] ^= mask;
+        refused_by_all(
+            other_layout,
+            InstructionError::InvalidAccountData,
+            &format!("layout byte {byte}, mask {mask:#04x}"),
+        );
+    }
     let mut other_version = held.clone();
-    other_version.data[1] ^= 1;
+    if HEADER == 9 {
+        other_version.data[0] ^= 0x40;
+    } else {
+        other_version.data[1] ^= 1;
+    }
     refused_by_all(
         other_version,
         InstructionError::InvalidAccountData,
@@ -463,4 +483,186 @@ fn held_transfer_reduces_vault_deposit_cost_without_changing_state() {
         assert_eq!(after.raw_result, before.raw_result);
         assert_eq!(after.resulting_accounts, before.resulting_accounts);
     }
+}
+
+/// Compare both balance-changing exits, including every combination of
+/// authority signature, authority writability and vault writability.
+#[test]
+#[ignore = "requires the control and candidate vault ELFs"]
+fn vault_exit_permissions_and_balances_match() {
+    let before = Vault::from_env("HOPPER_VAULT_CONTROL_SBF");
+    let after = Vault::new();
+    let created = before.initialize(Account::default());
+    assert_eq!(created.raw_result, Ok(()));
+    let held = account(&created, &before.address);
+    let authority = account(&created, &AUTHORITY);
+
+    let check = |name: &str, data: &[u8], vault: Account, flags: u8, valid: bool| {
+        let accounts = [(AUTHORITY, authority.clone()), (before.address, vault)];
+        let ix = Instruction::new_with_bytes(
+            PROGRAM,
+            data,
+            vec![
+                AccountMeta {
+                    pubkey: AUTHORITY,
+                    is_signer: flags & 1 != 0,
+                    is_writable: flags & 2 != 0,
+                },
+                AccountMeta {
+                    pubkey: before.address,
+                    is_signer: false,
+                    is_writable: flags & 4 != 0,
+                },
+            ],
+        );
+        let old = before.svm.process_instruction(&ix, &accounts);
+        let new = after.svm.process_instruction(&ix, &accounts);
+        assert_eq!(old.raw_result, new.raw_result, "{name}");
+        assert_eq!(new.raw_result.is_ok(), valid, "{name}");
+        assert_eq!(old.resulting_accounts, new.resulting_accounts, "{name}");
+        if !valid {
+            assert_eq!(new.resulting_accounts, accounts, "{name}");
+        } else if data[0] == 3 {
+            assert_eq!(account(&new, &before.address).lamports, 0);
+            assert_eq!(
+                account(&new, &AUTHORITY).lamports,
+                authority.lamports + accounts[1].1.lamports
+            );
+        }
+        println!(
+            "vault-exit {}",
+            serde_json::json!({
+                "case": name, "result": format!("{:?}", new.raw_result),
+                "controlCu": old.compute_units_consumed, "candidateCu": new.compute_units_consumed
+            })
+        );
+        assert!(
+            new.compute_units_consumed <= old.compute_units_consumed,
+            "{name}: CU increased from {} to {}",
+            old.compute_units_consumed,
+            new.compute_units_consumed
+        );
+    };
+    let mut funded = held.clone();
+    funded.lamports += AMOUNT;
+    funded.data[HEADER..HEADER + 8].copy_from_slice(&AMOUNT.to_le_bytes());
+    let withdraw = with_amount(2, AMOUNT);
+    for flags in 0..8 {
+        check(
+            &format!("close flags {flags}"),
+            &[3],
+            held.clone(),
+            flags,
+            flags == 7,
+        );
+        check(
+            &format!("withdraw flags {flags}"),
+            &withdraw,
+            funded.clone(),
+            flags,
+            flags == 7,
+        );
+    }
+    for surplus in [1, AMOUNT, 1u64 << 32] {
+        let mut extra = held.clone();
+        extra.lamports += surplus;
+        check(&format!("close surplus {surplus}"), &[3], extra, 7, true);
+    }
+    check("close with balance", &[3], funded.clone(), 7, false);
+    check(
+        "zero withdrawal",
+        &with_amount(2, 0),
+        funded.clone(),
+        7,
+        false,
+    );
+    check(
+        "excess withdrawal",
+        &with_amount(2, AMOUNT + 1),
+        funded.clone(),
+        7,
+        false,
+    );
+    check("short amount", &withdraw[..8], funded, 7, false);
+    check("trailing bytes", &[3, 1, 2], held.clone(), 7, true);
+    let mut other = held.clone();
+    other.owner = SYSTEM;
+    check("other owner", &[3], other, 7, false);
+    for offset in [0, HEADER - 1, HEADER + 16, VAULT_LEN - 1] {
+        let mut bad = held.clone();
+        if offset == VAULT_LEN - 1 {
+            bad.data[offset] = 0;
+        } else {
+            bad.data[offset] ^= 1;
+        }
+        check(&format!("close byte {offset}"), &[3], bad, 7, false);
+    }
+}
+
+/// A direct transfer increases spendable lamports without crediting the
+/// depositor. Splitting a deposit changes the count without changing funds.
+#[test]
+#[ignore = "requires the compiled vault fixture"]
+fn vault_lamports_cannot_reconstruct_either_state_word() {
+    let v = Vault::new();
+    let init = v.initialize(Account::default());
+    assert_eq!(init.raw_result, Ok(()));
+    let accounts = |r: &InstructionResult| {
+        [
+            (AUTHORITY, account(r, &AUTHORITY)),
+            (v.address, account(r, &v.address)),
+        ]
+    };
+    let deposit = |r: &InstructionResult, amount| {
+        let next = v.run(&with_amount(1, amount), AUTHORITY, true, &accounts(r));
+        assert_eq!(next.raw_result, Ok(()));
+        next
+    };
+    let full = deposit(&init, AMOUNT);
+    let half = deposit(&init, AMOUNT / 2);
+    let split = deposit(&half, AMOUNT / 2);
+    // SystemInstruction::Transfer uses a u32 selector and a u64 amount.
+    let mut data = 2u32.to_le_bytes().to_vec();
+    data.extend_from_slice(&(AMOUNT / 2).to_le_bytes());
+    let transfer = Instruction::new_with_bytes(
+        SYSTEM,
+        &data,
+        vec![
+            AccountMeta::new(AUTHORITY, true),
+            AccountMeta::new(v.address, false),
+        ],
+    );
+    let gift = v.svm.process_instruction(&transfer, &accounts(&half));
+    assert_eq!(gift.raw_result, Ok(()));
+    let baseline = account(&full, &v.address);
+    assert_eq!(state(&baseline), (AMOUNT, 1));
+    for (other, expected, offset, withdraw) in [
+        (&split, (AMOUNT, 2), HEADER + 8, Ok(())),
+        (
+            &gift,
+            (AMOUNT / 2, 1),
+            HEADER,
+            Err(InstructionError::InsufficientFunds),
+        ),
+    ] {
+        assert_eq!(account(other, &AUTHORITY), account(&full, &AUTHORITY));
+        let mut held = account(other, &v.address);
+        assert_eq!(state(&held), expected);
+        held.data[offset..offset + 8].copy_from_slice(&baseline.data[offset..offset + 8]);
+        assert_eq!(held, baseline);
+        let result = v.run(&with_amount(2, AMOUNT), AUTHORITY, false, &accounts(other));
+        assert_eq!(result.raw_result, withdraw);
+    }
+    assert_eq!(
+        v.run(&with_amount(2, AMOUNT), AUTHORITY, false, &accounts(&full))
+            .raw_result,
+        Ok(())
+    );
+    println!(
+        "vault histories: {} lamports, states {:?}, {:?}, {:?}",
+        baseline.lamports,
+        state(&baseline),
+        state(&account(&split, &v.address)),
+        state(&account(&gift, &v.address))
+    );
 }

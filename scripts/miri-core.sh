@@ -43,3 +43,7 @@ MIRIFLAGS='-Zmiri-tree-borrows' cargo +nightly miri test \
   context::write_policy_tests \
   native_boundary \
   borrow_registry::tests
+
+# Check the table and the walk against the same records, including aliases.
+MIRIFLAGS='-Zmiri-tree-borrows -Zmiri-strict-provenance' cargo +nightly miri test \
+  -p hopper-native --lib -- account_pair_ project::tests

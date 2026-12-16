@@ -842,6 +842,17 @@ fn write_manifest(
             write_json_str(f, index.layout)?;
             write!(f, ",\"field\":")?;
             write_json_str(f, index.field)?;
+            if let Some(layout) = p
+                .layouts
+                .iter()
+                .find(|l| l.name == index.layout && l.has_packed_epoch())
+            {
+                write!(f, ",\"addressId\":")?;
+                write_hex_json(
+                    f,
+                    &hopper_core::placement::packed_page_seed(layout.layout_id),
+                )?;
+            }
             let scheme = if let Some(bits) = banks {
                 write!(f, ",\"bankBits\":[")?;
                 for (i, byte) in bits.iter().enumerate() {
@@ -1814,10 +1825,13 @@ impl<'a> fmt::Display for CodamaJsonFromManifest<'a> {
                 writeln!(f, "\"discriminator\": {},", l.disc)?;
                 if l.named_by_fingerprint() {
                     // Layouts that declare seeds share the byte above. The
-                    // first twelve header bytes name the type.
+                    // prefix through the layout ID names the type.
                     write_indent(f, 3)?;
                     write!(f, "\"discriminatorPrefix\": [")?;
-                    for (index, byte) in l.header_prefix().iter().enumerate() {
+                    for (index, byte) in l.header_prefix()[..l.header_prefix_len()]
+                        .iter()
+                        .enumerate()
+                    {
                         if index != 0 {
                             write!(f, ", ")?;
                         }

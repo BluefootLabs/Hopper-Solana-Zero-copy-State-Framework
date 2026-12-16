@@ -1,0 +1,92 @@
+[
+  {
+    "candidateCu": 34,
+    "case": "close flags 0",
+    "controlCu": 40,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 29,
+    "case": "withdraw flags 0",
+    "controlCu": 35,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 35,
+    "case": "close flags 1",
+    "controlCu": 41,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 30,
+    "case": "withdraw flags 1",
+    "controlCu": 36,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 34,
+    "case": "close flags 2",
+    "controlCu": 40,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 29,
+    "case": "withdraw flags 2",
+    "controlCu": 35,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 35,
+    "case": "close flags 3",
+    "controlCu": 41,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 30,
+    "case": "withdraw flags 3",
+    "controlCu": 36,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 34,
+    "case": "close flags 4",
+    "controlCu": 40,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 29,
+    "case": "withdraw flags 4",
+    "controlCu": 35,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 35,
+    "case": "close flags 5",
+    "controlCu": 41,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 30,
+    "case": "withdraw flags 5",
+    "controlCu": 36,
+    "result": "Err(Immutable)"
+  },
+  {
+    "candidateCu": 34,
+    "case": "close flags 6",
+    "controlCu": 40,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 29,
+    "case": "withdraw flags 6",
+    "controlCu": 35,
+    "result": "Err(MissingRequiredSignature)"
+  },
+  {
+    "candidateCu": 131,
+    "case": "close flags 7",
+    "controlCu": 118,
+    "result": "Ok(())"
+  }
+]
