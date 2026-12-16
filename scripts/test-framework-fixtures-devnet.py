@@ -382,23 +382,6 @@ def main() -> None:
             # requires the canonical bump creates nothing there.
             refusal(f"{name}-create-below-canonical", program_id, ["payer:sw", f"{lower}:w", SYSTEM],
                     create_data(lower_bump), lower, {"InstructionError": [0, "InvalidSeeds"]})
-            # Lamports sent to the address first do not block the creation.
-            prefund = rpc("getMinimumBalanceForRentExemption", [0])
-            if prefund >= minimum:
-                raise RuntimeError("the prefund has to be below the counter's minimum")
-            sent = run(["solana", "transfer", counter, f"{prefund / 1e9:.9f}", "--allow-unfunded-recipient",
-                        "--url", RPC, "--keypair", str(args.payer), "--commitment", "finalized"])
-            signature = re.search(r"Signature:\s*(\w+)", sent)
-            if signature is None:
-                raise RuntimeError(f"{name}: the prefund transfer returned no signature")
-            tx = finalize(signature[1])
-            write(f"{name}-prefund.transaction.json", tx)
-            transactions.append({"name": f"{name}-prefund", "signature": signature[1], "slot": tx["slot"],
-                                 "error": tx["meta"]["err"],
-                                 "computeUnits": tx["meta"].get("computeUnitsConsumed")})
-            last_slot = max(last_slot, tx["slot"])
-            checks.append(f"{name}: {prefund} lamports sent to the counter's address before it exists, "
-                          f"{minimum - prefund} left for the payer to add")
 
         if quoted:
             # Zero is refused by the program. One lamport short is accepted by
@@ -436,6 +419,26 @@ def main() -> None:
         if layout.get("any_bump"):
             # `any_bump` takes the caller's bump: a second counter for the
             # same authority at the next lower bump that derives an address.
+            # Lamports sent to that address first do not block the creation.
+            # This counter's creation is not compared with Mollusk, so the
+            # prefunded path is exercised here and the compared creations
+            # all start from an empty address.
+            prefund = rpc("getMinimumBalanceForRentExemption", [0])
+            if prefund >= minimum:
+                raise RuntimeError("the prefund has to be below the counter's minimum")
+            sent = run(["solana", "transfer", lower, f"{prefund / 1e9:.9f}", "--allow-unfunded-recipient",
+                        "--url", RPC, "--keypair", str(args.payer), "--commitment", "finalized"])
+            signature = re.search(r"Signature:\s*(\w+)", sent)
+            if signature is None:
+                raise RuntimeError(f"{name}: the prefund transfer returned no signature")
+            tx = finalize(signature[1])
+            write(f"{name}-prefund.transaction.json", tx)
+            transactions.append({"name": f"{name}-prefund", "signature": signature[1], "slot": tx["slot"],
+                                 "error": tx["meta"]["err"],
+                                 "computeUnits": tx["meta"].get("computeUnitsConsumed")})
+            last_slot = max(last_slot, tx["slot"])
+            checks.append(f"{name}: {prefund} lamports sent to the second counter's address before it exists, "
+                          f"{minimum - prefund} left for the payer to add")
             tx = send(f"{name}-create-lower-bump", program_id, ["payer:sw", f"{lower}:w", SYSTEM],
                       create_data(lower_bump))
             expect(lower, lower_bump, tx["slot"], 0, "create at a lower bump", minimum)
