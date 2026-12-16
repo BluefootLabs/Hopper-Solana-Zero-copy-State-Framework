@@ -1,0 +1,45 @@
+{
+  "schema": "network-rent.v1",
+  "commitment": "finalized",
+  "clusters": {
+    "mainnet-beta": {
+      "rpc": "https://api.mainnet-beta.solana.com",
+      "getGenesisHash": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+      "getSlot": 481590957,
+      "getVersion": {
+        "feature-set": 1114245175,
+        "solana-core": "4.5.0"
+      },
+      "getMinimumBalanceForRentExemption": {
+        "0": 329600,
+        "1000": 2904600
+      }
+    },
+    "devnet": {
+      "rpc": "https://api.devnet.solana.com",
+      "getGenesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+      "getSlot": 533146113,
+      "getVersion": {
+        "feature-set": 1114245175,
+        "solana-core": "4.5.0"
+      },
+      "getMinimumBalanceForRentExemption": {
+        "0": 329600,
+        "1000": 2904600
+      }
+    },
+    "testnet": {
+      "rpc": "https://api.testnet.solana.com",
+      "getGenesisHash": "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY",
+      "getSlot": 476368990,
+      "getVersion": {
+        "feature-set": 1114245175,
+        "solana-core": "4.5.0"
+      },
+      "getMinimumBalanceForRentExemption": {
+        "0": 329600,
+        "1000": 2904600
+      }
+    }
+  }
+}

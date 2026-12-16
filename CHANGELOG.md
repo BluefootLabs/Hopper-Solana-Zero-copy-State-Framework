@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## Unreleased
 
+- `hopper deploy` and `hopper upgrade` stop before the upload when the target cluster would refuse the binary's format. Mainnet-beta, devnet and testnet have all refused sBPF v0, v1 and v2 for a new program or an upgrade since SIMD-0500 activated, and Solana CLI releases before 4.5.0 upload the whole buffer before the loader says so. The command reads the version from the binary and, for an older one, the feature account from the cluster, then names the slot and the rebuild. A cluster without the restriction, such as a local validator started without it, still takes the older formats.
+- `hopper doctor` names the current build tool when it is missing: `cargo install cargo-build-sbf --locked`. It named `solana-cargo-build-sbf`, which stopped at 4.0.0, and the Solana installer, which has not included the tool since Agave 4.5.0.
+- [Solana network compatibility](docs/SOLANA_NETWORK.md) has a December 14 feature check: the deployment restriction on all three clusters, the SHA-512 syscall on mainnet-beta, rent at 2,575 lamports per byte, and upgrades that resize the program data account. It also lists what changed for a project in the Agave 4.5.0 tools, and the getting-started guides name the build tool to install.
 - Record the 0.6.0 upload. All 29 archives on crates.io are the ones packaged from the release commit, byte for byte. The seeded counter built from the registry alone is the 3,160 byte program the comparison measured, with the same SHA-256, and the CLI installed from the registry writes the same clients as the one built here. `scripts/check-published-archives.py` downloads the archives and compares them again. [Hopper 0.6 validation](docs/RELEASE_0_6_VALIDATION.md)
 
 ## 0.6.0 - 2026-12-14: checked wire contracts

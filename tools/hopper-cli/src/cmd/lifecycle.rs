@@ -3,6 +3,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 
+use crate::cmd::cluster::ClusterArgs;
+use crate::cmd::feature_gate::{self, GateStatus, SIMD_0500_GATE};
 use crate::config::{GlobalConfig, HopperToml};
 use crate::workspace;
 use solana_client::rpc_client::RpcClient;
@@ -660,6 +662,10 @@ pub fn cmd_deploy(args: &[String]) {
             eprintln!("hopper deploy failed: {err}");
             process::exit(1);
         });
+    check_artifact_format(&artifact, &cluster).unwrap_or_else(|err| {
+        eprintln!("hopper deploy failed: {err}");
+        process::exit(1);
+    });
 
     if dry_run {
         let artifact_len = fs::metadata(&artifact)
@@ -714,6 +720,59 @@ pub fn cmd_deploy(args: &[String]) {
     run_external_command("solana", &workspace_root, &command_args);
 }
 
+/// The sBPF version an ELF declares. The loader reads it from `e_flags`,
+/// the 32-bit field at byte 48 of a 64-bit header, and from nowhere else.
+/// `None` for bytes that are not a little-endian 64-bit ELF.
+fn elf_sbpf_version(bytes: &[u8]) -> Option<u32> {
+    if bytes.get(..6)? != [0x7f, b'E', b'L', b'F', 2, 1] {
+        return None;
+    }
+    Some(u32::from_le_bytes(bytes.get(48..52)?.try_into().ok()?))
+}
+
+/// Why the cluster's loader would turn this artifact away, when it would.
+/// Once SIMD-0500 is active the loader refuses sBPF v0, v1 and v2 for a new
+/// program and for an upgrade alike.
+fn format_refusal(version: u32, restriction: &GateStatus, cluster: &str) -> Option<String> {
+    match restriction {
+        GateStatus::Active(slot) if version < 3 => Some(format!(
+            "the artifact is built as sBPF v{version}. {cluster} has refused sBPF v0, v1 and v2 \
+             for a new program or an upgrade since slot {slot} (SIMD-0500). Build it as sBPF v3 \
+             with `hopper build --arch v3`, then run this command again with `--no-build`"
+        )),
+        _ => None,
+    }
+}
+
+/// Refuse, before anything is uploaded, an artifact the target cluster's
+/// loader would turn away at the last step. Solana CLI releases before
+/// 4.5.0 upload the whole buffer first.
+fn check_artifact_format(artifact: &Path, cluster: &ClusterArgs) -> Result<(), String> {
+    let bytes = fs::read(artifact)
+        .map_err(|err| format!("could not read {}: {err}", artifact.display()))?;
+    let Some(version) = elf_sbpf_version(&bytes) else {
+        return Ok(());
+    };
+    if version >= 3 {
+        return Ok(());
+    }
+    // One read of one feature account. A cluster that does not answer is
+    // left to the deploy itself, which needs the same endpoint.
+    match feature_gate::gate_status(&cluster.url, "SIMD-0500", SIMD_0500_GATE) {
+        Ok(status) => match format_refusal(version, &status, &cluster.label) {
+            Some(reason) => Err(reason),
+            None => Ok(()),
+        },
+        Err(err) => {
+            eprintln!(
+                "note: the artifact is sBPF v{version} and the SIMD-0500 feature account \
+                 could not be read ({err}); continuing"
+            );
+            Ok(())
+        }
+    }
+}
+
 /// `hopper upgrade`, redeploy the current SBF program against an
 /// existing program id using the BPF Loader Upgradeable upgrade path.
 pub fn cmd_upgrade(args: &[String]) {
@@ -759,6 +818,10 @@ pub fn cmd_upgrade(args: &[String]) {
             eprintln!("hopper upgrade failed: {err}");
             process::exit(1);
         });
+    check_artifact_format(&artifact, &cluster).unwrap_or_else(|err| {
+        eprintln!("hopper upgrade failed: {err}");
+        process::exit(1);
+    });
 
     cluster.confirm_destructive("upgrade a program", &program_id);
 
@@ -2382,6 +2445,49 @@ mod tests {
             quote.permanent_rent(),
             Err("permanent deployment rent overflowed u64".to_string())
         );
+    }
+
+    fn elf_header(flags: u32) -> Vec<u8> {
+        let mut header = vec![0u8; 64];
+        header[..6].copy_from_slice(&[0x7f, b'E', b'L', b'F', 2, 1]);
+        header[48..52].copy_from_slice(&flags.to_le_bytes());
+        header
+    }
+
+    #[test]
+    fn the_format_is_read_from_the_header_flags() {
+        assert_eq!(elf_sbpf_version(&elf_header(0)), Some(0));
+        assert_eq!(elf_sbpf_version(&elf_header(3)), Some(3));
+        // Cut short of the field, a 32-bit class, and bytes that are no ELF.
+        assert_eq!(elf_sbpf_version(&elf_header(3)[..51]), None);
+        let mut narrow = elf_header(3);
+        narrow[4] = 1;
+        assert_eq!(elf_sbpf_version(&narrow), None);
+        assert_eq!(elf_sbpf_version(b"not a program"), None);
+        assert_eq!(elf_sbpf_version(&[]), None);
+    }
+
+    #[test]
+    fn only_an_active_restriction_refuses_an_older_format() {
+        let active = GateStatus::Active(479_952_000);
+        for version in 0..3 {
+            let reason = format_refusal(version, &active, "mainnet-beta").unwrap();
+            assert!(reason.contains(&format!("sBPF v{version}.")));
+            assert!(reason.contains("mainnet-beta has refused"));
+            assert!(reason.contains("slot 479952000"));
+            assert!(reason.contains("--arch v3"));
+        }
+        assert_eq!(format_refusal(3, &active, "mainnet-beta"), None);
+        assert_eq!(format_refusal(4, &active, "mainnet-beta"), None);
+        // A key that is absent, pending, or held by another program has
+        // restricted nothing.
+        for open in [
+            GateStatus::NotPresent,
+            GateStatus::Pending,
+            GateStatus::Unowned,
+        ] {
+            assert_eq!(format_refusal(0, &open, "localnet"), None);
+        }
     }
 
     #[test]

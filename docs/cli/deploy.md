@@ -27,17 +27,26 @@ hopper deploy [-p <package>] [--no-build] [--dry-run] \
 See the [shared cluster flags](README.md#shared-cluster-flags) for the mainnet
 guard. Unconsumed args are forwarded to `solana program deploy` (e.g.
 `--program-id <keypair.json>` to fix the program id, `--max-len` for headroom).
+Without `--program-id`, Solana CLI 4.5.0 reads `<artifact>-keypair.json` next
+to the `.so` and stops when it is missing; earlier releases deployed to a
+throwaway id instead.
 
 ## Behavior
 
 1. Builds the SBF artifact (unless `--no-build`).
 2. Resolves the `.so` for the selected package.
-3. With `--dry-run`, records the starting RPC slot and reads rent exemptions at
+3. Reads the sBPF version from the `.so`. For a v0, v1 or v2 binary it
+   reads the SIMD-0500 feature account on the target cluster, and stops
+   here when the restriction is active: the loader would refuse the
+   program after the whole buffer was uploaded. Mainnet-beta, devnet and
+   testnet all have it active. Build with `hopper build --arch v3` and
+   deploy with `--no-build`.
+4. With `--dry-run`, records the starting RPC slot and reads rent exemptions at
    the requested commitment for the Program, ProgramData, and Buffer
    allocations, prints the permanent and recycled balances separately, then
    exits without confirmation or a transaction.
-4. Otherwise, confirms the operation (mainnet only, unless `--yes`).
-5. Runs `solana program deploy <artifact> --use-rpc --url <cluster> ...`.
+5. Otherwise, confirms the operation (mainnet only, unless `--yes`).
+6. Runs `solana program deploy <artifact> --use-rpc --url <cluster> ...`.
 
 `--use-rpc` is added automatically unless you pass it yourself, so deploys work
 against public RPC endpoints without a local validator.

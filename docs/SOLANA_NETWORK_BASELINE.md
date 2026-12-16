@@ -1,5 +1,9 @@
 # Solana compatibility baseline
 
+## December 14 network update
+
+On December 14, 2026 mainnet-beta, devnet and testnet all ran Agave 4.5.0. All three refuse a new sBPF v0, v1 or v2 program, at deployment and at upgrade. Rent is 2,575 lamports per byte on each, so an empty account needs 329,600 lamports. The SHA-512 syscall is active on all three. [Network compatibility](SOLANA_NETWORK.md) has the activation slots and what changed in the Agave 4.5.0 tools. The sections below are dated and keep the figures they were written with.
+
 ## November 29 devnet execution
 
 The public devnet RPC reported Agave `4.5.0-beta.0` and feature set `1591744305` during the two-builder release test. A wallet linked two policy reviews to one signed memo. The sBPF v3 publisher recorded the digest at slot 527829988 using 3,981 CU. Two byte-identical memos at different indices were rejected. [Finalized publication](https://explorer.solana.com/tx/JKQYqFyoJJo9dQEzRxfPYAAkNcNxvaVTBdB5Eu5mFDeb3pBXJAYfrBLRQotMkW7pYihnXL3t7eLV3DCorGnqK3X?cluster=devnet) · [Signatures, compute and initializer](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/tree/main/audit/quorum-facts-2026-11-29)

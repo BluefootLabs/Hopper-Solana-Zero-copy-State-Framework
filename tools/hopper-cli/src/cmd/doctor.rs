@@ -100,9 +100,15 @@ fn check_cargo_build_sbf() -> Result<String, String> {
         .arg("build-sbf")
         .arg("--version")
         .output()
-        .map_err(|e| format!("not installed: {e}. run `cargo install solana-cargo-build-sbf` or use the solana CLI installer."))?;
+        .map_err(|e| format!("cargo did not run: {e}"))?;
     if !out.status.success() {
-        return Err("exited non-zero".into());
+        // cargo answers for a subcommand it cannot find, so a missing build
+        // tool arrives here and not as a spawn error.
+        return Err(
+            "not installed. run `cargo install cargo-build-sbf --locked`; the Solana installer \
+             has not included it since Agave 4.5.0."
+                .into(),
+        );
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }

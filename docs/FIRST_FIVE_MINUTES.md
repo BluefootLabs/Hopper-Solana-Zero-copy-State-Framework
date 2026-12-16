@@ -4,7 +4,7 @@ Build a Solana program that creates a config account and stores its authority. T
 
 ## Create, test and build
 
-With Rust, Cargo and the Solana SBF build tools installed, run the following in an empty project directory or its parent.
+With Rust, Cargo and `cargo-build-sbf` 4.4.0 or later installed (`cargo install cargo-build-sbf --locked`), run the following in an empty project directory or its parent.
 
 ```sh
 cargo install hopper-cli --version 0.6.0 --locked

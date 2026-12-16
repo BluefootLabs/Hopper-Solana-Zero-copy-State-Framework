@@ -11,7 +11,8 @@ but they are not where a new Hopper program should begin.
 ## Prerequisites
 
 - Rust stable
-- Solana CLI with `cargo-build-sbf` for SBF builds and deploys
+- `cargo-build-sbf` 4.4.0 or later for SBF builds: `cargo install cargo-build-sbf --locked`. The Solana installer has not included it since Agave 4.5.0. From 4.4.0 it builds sBPF v3 by default, the only format the public clusters deploy.
+- Solana CLI for deploys
 - A funded Solana keypair when deploying to a live cluster
 
 ## Install Hopper
@@ -250,6 +251,8 @@ built program with the Solana CLI:
 ```bash
 solana program deploy target/deploy/my_vault.so
 ```
+
+The program id comes from `target/deploy/my_vault-keypair.json`, which the build writes. Solana CLI 4.5.0 stops when that file is missing; pass `--program-id` to name another.
 
 Inside this framework repository, the corresponding host checks are:
 

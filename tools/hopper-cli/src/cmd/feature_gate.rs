@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 pub const SIMD_0321_GATE: &str = "5xXZc66h4UdB6Yq7FzdBxBiRAFMMScMLwHxk2QZDaNZL";
 pub const SIMD_0339_GATE: &str = "H6iVbVaDZgDphcPbcZwc5LoznMPWQfnJ1AM7L1xzqvt5";
 pub const SIMD_0449_GATE: &str = "ptr9umikaeAS7ZBBp2fsfRhie16F1V2jCKA2y6gXNAK";
+pub const SIMD_0500_GATE: &str = "B8JJXCy5amZyWG9r7EnUYLwzXSXTxG7GZ1qZ1qggo83g";
 const FEATURE_PROGRAM: &str = "Feature111111111111111111111111111111111111";
 
 /// Keys checked against Agave c17c5962 on 2026-09-23, and SIMD-0312 against
@@ -69,7 +70,7 @@ pub const KNOWN_GATES: &[(&str, &str, &str)] = &[
     ),
     (
         "SIMD-0500",
-        "B8JJXCy5amZyWG9r7EnUYLwzXSXTxG7GZ1qZ1qggo83g",
+        SIMD_0500_GATE,
         "disable deployment of SBPF v0/v1/v2",
     ),
     (
@@ -301,6 +302,27 @@ fn parse_snapshot(
     Ok((slot, observations))
 }
 
+/// The state of one feature key in a `getMultipleAccounts` result that
+/// asked for that key alone.
+fn single_gate(result: &Value, name: &str, key: &str) -> Result<GateStatus, String> {
+    let (_, mut observed) = parse_snapshot(result, &[(name, key, "")])?;
+    observed
+        .pop()
+        .map(|gate| gate.state)
+        .ok_or_else(|| "feature response is empty".to_string())
+}
+
+/// One feature key's state on the cluster at `url`, read at finalized
+/// commitment. For a command that needs one answer before it acts.
+pub(crate) fn gate_status(url: &str, name: &str, key: &str) -> Result<GateStatus, String> {
+    let result = request(
+        url,
+        "getMultipleAccounts",
+        json!([[key], {"encoding": "base64", "commitment": "finalized"}]),
+    )?;
+    single_gate(&result, name, key)
+}
+
 fn run(args: &GateArgs) -> Result<GateReport, String> {
     let (url, label, _) = cluster_url(&args.cluster).ok_or("unknown cluster")?;
     let gates: Vec<_> = if let Some(explicit) = &args.explicit {
@@ -469,6 +491,25 @@ mod tests {
         invalid = feature(&bytes);
         invalid["data"][1] = json!("base64+zstd");
         assert!(parse_feature_account(&invalid, 123).is_err());
+    }
+
+    #[test]
+    fn one_key_read_returns_that_keys_state() {
+        let mut active = vec![1];
+        active.extend_from_slice(&479_952_000u64.to_le_bytes());
+        let result = json!({"context": {"slot": 481_589_486u64}, "value": [feature(&active)]});
+        assert_eq!(
+            single_gate(&result, "SIMD-0500", SIMD_0500_GATE).unwrap(),
+            GateStatus::Active(479_952_000)
+        );
+        let absent = json!({"context": {"slot": 1u64}, "value": [null]});
+        assert_eq!(
+            single_gate(&absent, "SIMD-0500", SIMD_0500_GATE).unwrap(),
+            GateStatus::NotPresent
+        );
+        // Two accounts for one key is not an answer about that key.
+        let two = json!({"context": {"slot": 1u64}, "value": [null, null]});
+        assert!(single_gate(&two, "SIMD-0500", SIMD_0500_GATE).is_err());
     }
 
     #[test]

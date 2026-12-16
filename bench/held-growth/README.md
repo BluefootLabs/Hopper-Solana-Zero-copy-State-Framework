@@ -102,10 +102,11 @@ gains exactly the rent of the bytes dropped, 5,000 lamports sent to the
 tally on the side stay in it, and a tally that was nine lamports above its
 new minimum gives back nine.
 
-The refund is checked again under the rent the public clusters store
-today, 5,080 lamports a byte at threshold 1.0. The compiled code has a path
-of its own for that threshold and the harness default, 3,480 at 2.0, never
-takes it. Under a threshold no cluster has stored, 3.0, a `realloc` is
+The refund is checked again under rent stored the way the public clusters
+store it, at threshold 1.0. The test uses 5,080 lamports a byte, the rate
+the clusters held when it was written; they read 2,575 on December 14,
+2026. The compiled code has a path of its own for that threshold and the
+harness default, 3,480 at 2.0, never takes it. Under a threshold no cluster has stored, 3.0, a `realloc` is
 refused and a trim changes the length and moves no lamports.
 
 Refused: a keeper that did not sign, a tally that is not writable, a wallet

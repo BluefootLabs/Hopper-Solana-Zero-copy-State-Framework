@@ -28,8 +28,11 @@ See the [shared cluster flags](README.md#shared-cluster-flags).
 ## Behavior
 
 1. Builds the SBF artifact (unless `--no-build`).
-2. Confirms the operation (mainnet only, unless `--yes`).
-3. Runs `solana program deploy <artifact> --program-id <id> --use-rpc --url <cluster> ...`.
+2. Reads the sBPF version from the `.so` and stops when the target cluster
+   refuses that format for an upgrade, as [`hopper deploy`](deploy.md)
+   does.
+3. Confirms the operation (mainnet only, unless `--yes`).
+4. Runs `solana program deploy <artifact> --program-id <id> --use-rpc --url <cluster> ...`.
 
 The loader requires the program's configured upgrade-authority signer. Pass it
 through `--upgrade-authority <signer>` when it differs from the client keypair.

@@ -1,5 +1,37 @@
 # Solana network compatibility
 
+## December 14 feature check
+
+Read from finalized public RPC on December 14, 2026. All three clusters reported Agave 4.5.0. Each cell is the activation slot stored in the feature account. [Raw responses](../audit/network-2026-12-14/README.md)
+
+| Feature | Mainnet-beta | Devnet | Testnet |
+|---|---|---|---|
+| SIMD-0500 restriction on new sBPF v0 to v2 deployments | 479,952,000 | 528,768,000 | 468,380,256 |
+| SHA-512 syscall | 476,496,000 | 471,744,000 | 416,540,256 |
+| SIMD-0437 rent of 2,575 lamports per byte | 479,520,000 | 527,904,000 | 466,652,256 |
+| SIMD-0437 rent of 1,322 lamports per byte | Unowned | Absent | Absent |
+| SIMD-0433 program data sized to the ELF | 480,384,000 | 528,336,000 | 467,084,260 |
+| SIMD-0049 remaining compute units | Unowned | Absent | Absent |
+
+Four things changed since the December 1 table below.
+
+- **No public cluster takes a new sBPF v0, v1 or v2 program.** The loader refuses one at deployment and at upgrade, and it refuses to make one that is already deployed immutable. Programs deployed in those formats keep running. cargo-build-sbf 4.4.0 builds v3 by default; with an older toolchain, pass `--arch v3`. `hopper deploy` and `hopper upgrade` read the format from the binary and the feature account from the cluster, and stop before the upload when the cluster would refuse it. Solana CLI releases before 4.5.0 upload the whole buffer and fail at the last instruction.
+- **The SHA-512 syscall is active on mainnet-beta**, so a `sha512-syscall` build can target all three clusters.
+- **Rent is 2,575 lamports per byte**, down from 5,080. An empty account needs 329,600 lamports. Hopper reads the Rent sysvar, so a deployed program needs no change. The next step, 1,322 lamports per byte, is not active on any cluster.
+- **An upgrade resizes the program data account to the new ELF** (SIMD-0433). Before, a binary larger than the account needed `solana program extend` first. The account's balance and the buffer's must together cover rent at the new length.
+
+The comparison tables in [BENCHMARKS.md](../BENCHMARKS.md) that are marked sBPF v0 keep that format so they can be read next to earlier runs. The sBPF v3 rows in the [full table](../bench/framework-comparison/results/RESULTS.txt) are the binaries a new deployment uses.
+
+### Agave 4.5.0 tools
+
+Agave 4.5.0 was released on December 8, 2026. Five changes in it reach a Hopper project. [Agave changelog](https://github.com/anza-xyz/agave/blob/v4.5.0/CHANGELOG.md)
+
+- **`cargo-build-sbf` is installed on its own.** The Solana installer no longer includes it or `cargo-test-sbf`. Run `cargo install cargo-build-sbf --locked`, then `cargo build-sbf --version` to see which copy is on your path. `hopper doctor` prints the version it finds.
+- **There are no prebuilt Windows or Intel macOS releases.** Build the Solana CLI from source there, or deploy from Linux or WSL.
+- **`solana program deploy` no longer makes up a program id.** It reads `<program>-keypair.json` next to the `.so`, which `cargo build-sbf` writes, and stops when that file is missing. Pass `--program-id`, or `--generate-ephemeral-program-id` for the earlier behavior. `hopper deploy` forwards both.
+- **The `solana` CLI signs version 1 transactions.** A hardware wallet that cannot parse them cannot sign a deploy.
+- **The account-scan RPC methods are deprecated**: `getProgramAccounts`, `getTokenAccountsByOwner`, `getTokenAccountsByDelegate`, `getLargestAccounts`, `getTokenLargestAccounts` and `getSupply`. They still answer. `hopper manager accounts list` finds a program's accounts with `getProgramAccounts`.
+
 ## December 1 feature check
 
 Read from finalized public RPC on December 1, 2026. Each cell is the activation slot stored in the feature account. [Raw responses](../audit/network-2026-12-01/README.md)
@@ -11,7 +43,7 @@ Read from finalized public RPC on December 1, 2026. Each cell is the activation 
 | SIMD-0312 `CreateAccountAllowPrefund` | 422,928,004 | 454,464,000 | 406,604,256 |
 | SHA-512 syscall | Pending | 471,744,000 | 416,540,256 |
 
-Two things changed since the November 30 table below. SIMD-0449 activated on mainnet-beta at slot 476,064,000, so a `simd-0449` build can now target all three clusters, and Hopper builds that way by default. A program built with it reads the account-pointer table without checking that it is there, and a local validator or test runtime without the feature serializes none. For one of those, enable `account-walk`. The SHA-512 key on mainnet-beta is a feature account that has not activated yet, so keep `sha512-syscall` builds off mainnet-beta until it does.
+Two things changed since the November 30 table below. SIMD-0449 activated on mainnet-beta at slot 476,064,000, so a `simd-0449` build can now target all three clusters, and Hopper builds that way by default. A program built with it reads the account-pointer table without checking that it is there, and a local validator or test runtime without the feature serializes none. For one of those, enable `account-walk`. On December 1 the SHA-512 key on mainnet-beta was a feature account that had not activated. The December 14 check above has the current state.
 
 ### Version 1 transactions
 
