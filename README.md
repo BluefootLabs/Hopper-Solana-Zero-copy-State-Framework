@@ -196,6 +196,11 @@ names in the manifest and the Anchor IDL projection.
 [Moving to 0.6](docs/MIGRATION_0_6.md) covers the program and client
 changes, and [moving to 0.5](docs/MIGRATION_0_5.md) the release before it.
 
+This checkout is the 0.7.0 workspace. It is not on crates.io yet, so
+`cargo add` gives 0.6.0. The [changelog](CHANGELOG.md) lists what main
+adds since then, and a program can build against it by path or by git
+revision.
+
 ## Start with ordinary Rust
 
 0.6 adds recursively checked borrowed arguments and execution receipts that

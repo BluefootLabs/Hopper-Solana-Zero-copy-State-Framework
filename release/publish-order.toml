@@ -1,5 +1,5 @@
 schema = "hopper.publish-train.v1"
-default_version = "0.6.0"
+default_version = "0.7.0"
 
 # This is the machine-readable crates.io publication order.  The validation
 # script rejects missing public workspace packages, non-public packages, and
@@ -37,7 +37,7 @@ packages = [
 ]
 
 [version_overrides]
-grillo-manifest = "0.2.0"
+grillo-manifest = "0.2.1"
 grillo-verifier = "0.2.0"
-hopper-builtins = "0.4.1"
-hopper-topology = "0.2.0"
+hopper-builtins = "0.4.2"
+hopper-topology = "0.3.0"

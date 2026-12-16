@@ -1,6 +1,6 @@
 [package]
 name = "hopper-builtins"
-version = "0.4.1"
+version = "0.4.2"
 publish = ["crates-io"]
 edition = "2021"
 license = "Apache-2.0"
