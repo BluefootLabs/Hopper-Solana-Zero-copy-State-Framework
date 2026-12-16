@@ -1,6 +1,6 @@
 # Framework comparison
 
-2026-12-16 12:24 UTC · sBPF v3 · Agave 4.5.0 · Mollusk 0.18.1
+2026-12-16 15:37 UTC · sBPF v3 · Agave 4.5.0 · Mollusk 0.18.1
 cargo-build-sbf 4.6.0 · platform-tools v1.57 · rustc 1.99.1 (58cf8f9c3 2026-10-13)
 Rent uses 2,575 lamports per byte including 128 bytes of overhead.
 

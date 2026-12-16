@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-16 12:24 UTC",
+  "generated": "2026-12-16 15:37 UTC",
   "toolchain": {
     "cargo-build-sbf": "cargo-build-sbf 4.6.0",
     "platform-tools": "v1.57",
@@ -18,10 +18,10 @@
     "hello": "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
     "counter": "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS"
   },
-  "source_commit": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
-  "source_tree_clean": false,
+  "source_commit": "e71f34313c736b044d446ca5796fa08d1cafd537",
+  "source_tree_clean": true,
   "build_mode": "rebuilt",
-  "lockfile_sha256": "122db5532acb42288955a91510cf530b0eb11545d290465bd9ba17078525b278",
+  "lockfile_sha256": "b71a12fec1e450d3548d66234f3dccfdd4086b22ee57fc3b517ed42cbe950f78",
   "hello": [
     {
       "label": "Hopper (substrate, sBPFv3)",
@@ -68,7 +68,7 @@
       "label": "Hopper (macro, sBPFv3)",
       "bytes": 3128,
       "so": "counter_hopper.so",
-      "elf_sha256": "31f2dd472eeae0370c45b823b6ac3384d823bc2e2ab35f42c87011b54d1fd79f",
+      "elf_sha256": "5919a413dd2efc89d9f4374c8482501c099f09d4f71e010972f72bd83cdaefc5",
       "initialize": 1444,
       "increment": 320,
       "account_size": 9,
@@ -92,7 +92,7 @@
       "label": "Hopper (macro, stored seeds, sBPFv3)",
       "bytes": 3424,
       "so": "counter_hopper_seeded.so",
-      "elf_sha256": "a0b2f74158254a06018f8d1e09d7c83827d2ab64be5269ea3eb8187be0d6d10b",
+      "elf_sha256": "7c624c383333076eafe7d51c85786bd97b2f38a7a8040ec26f3d6b2dc0be4c7e",
       "initialize": 3040,
       "increment": 165,
       "account_size": 50,
@@ -140,6 +140,6 @@
   "peer_grid": {
     "fixture_commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
     "flows": "flows.json",
-    "flows_sha256": "1595fdf4469dfbd83943f41f638395dcb32312040c3bf4cc722214ae7d6c2d8c"
+    "flows_sha256": "b99a530cb03378b67f2626038c95f862c1ea57ff341a4bf518efcd0c93d3708b"
   }
 }

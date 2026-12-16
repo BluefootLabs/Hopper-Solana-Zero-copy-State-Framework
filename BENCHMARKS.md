@@ -128,29 +128,29 @@ bytes on its fingerprint.
 
 ### Deployment copies on Agave 4.5
 
-Each deployment uses compact headers and folded returns. The previous
-comparison added short loads on direct-call programs. This run also shares
-identical return paths and relocates Hopper write checkers on links with
-verified relocation records. Thirteen images still use the folded copy.
+Each deployment uses compact headers and folded returns. Direct-call
+programs also take short loads and shared return paths, and Hopper write
+checkers are relocated on links with verified relocation records.
+Thirteen images still use the folded copy.
 The [method and limits](audit/gate-calls-2026-12-15/README.md) explain which
 links qualify. The packing comparison uses the same source on both sides. The
-treasury row below compares the previous and current proposals, both packed.
-The three proposal operations now take 1,548, 172 and 251 CU.
+table compares the nine-byte-header builds with the builds that store no
+header, both packed. The three proposal operations now take 1,538, 165
+and 229 CU.
 
-| Program | Previous bytes | New bytes | Lowest peer bytes | Previous CU | New CU |
+| Program | Nine-byte header bytes | No header bytes | Lowest peer bytes | Nine-byte header CU | No header CU |
 |---|---:|---:|---:|---|---|
 | Checked hello | 384 | 384 | 240 (log only) | 112 | 112 |
-| Counter | 2,768 | 2,752 | 2,760 | 1,444 / 322 | 1,444 / 322 |
-| Vault | 5,616 | 5,400 | 5,520 | 1,353 / 1,231 / 84 / 105 | 1,351 / 1,230 / 84 / 105 |
-| Treasury deposit | 17,000 | 17,432 | 18,920 | 1,212 | 1,212 |
+| Counter | 2,752 | 2,680 | 2,760 | 1,444 / 322 | 1,441 / 317 |
+| Vault | 5,400 | 5,400 | 5,520 | 1,351 / 1,230 / 84 / 105 | 1,348 / 1,227 / 80 / 102 |
+| Treasury deposit | 17,432 | 16,904 | 18,920 | 1,212 | 1,211 |
 
-Hopper leads on three deployment sizes and 16 instructions. The checked r2
-hello takes 119 CU in 648 bytes. These rows were packed from the
-nine-byte-header builds, whose counter used 18 data bytes
-and 375,950 lamports. Storing the authority with any valid nonzero bump
-and live rent gave a 2,576-byte program and 164 CU updates at 50 data
-bytes and 458,350 lamports. The builds with no header have not been
-packed yet. [All deployment rows](audit/account-tail-2026-12-15/packed.md)
+Hopper leads on three deployment sizes, 16 instructions and all five
+accounts. The checked r2 hello takes 119 CU in 648 bytes. The packed
+counter stores 9 data bytes and 352,775 lamports. Storing the authority
+with any valid nonzero bump and live rent gives a 2,552-byte program and
+160 CU updates at 41 data bytes and 435,175 lamports.
+[All deployment rows](audit/header-forms-2026-12-16/packed.md)
 
 ### Why the binary ranking changed
 

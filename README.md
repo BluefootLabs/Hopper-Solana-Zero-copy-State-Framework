@@ -31,17 +31,16 @@ header. [Accounts with no header](audit/header-forms-2026-12-16/README.md)
 
 The default Hopper counter compiles to **3,128 bytes** against 3,200 for
 Pinocchio r2. An update takes 320 CU in Hopper and 1,703 CU in Pinocchio r2.
-A [deployment copy](audit/account-tail-2026-12-15/packed.md) of the
-nine-byte-header counter uses **2,752 bytes and 322 CU** with
+A [deployment copy](audit/header-forms-2026-12-16/packed.md) of the
+counter uses **2,680 bytes and 317 CU** with
 `hopper pack --compact-headers --fold-returns --short-loads --share-tails` from this checkout.
-Pinocchio r2 packs to 2,760 bytes. The builds with no header have not
-been packed yet.
+Pinocchio r2 packs to 2,760 bytes.
 
 The SOL vault now uses **5,928 bytes** and a 49-byte account, and closes
 in **104 CU**. It is 64 bytes smaller than Pinocchio r2, whose account
 takes 50 bytes. With the [write checker
-relocations](audit/gate-calls-2026-12-15/README.md), the nine-byte-header vault deployed
-in **5,400 bytes** against 5,520 for packed r2 and closed in 105 CU.
+relocations](audit/gate-calls-2026-12-15/README.md), the vault deploys
+in **5,400 bytes** against 5,520 for packed r2 and closes in 102 CU.
 [Vault measurements and safety checks](audit/vault-dispatch-2026-12-15/README.md)
 
 The [treasury example](audit/member-storage-2026-12-15/README.md) uses

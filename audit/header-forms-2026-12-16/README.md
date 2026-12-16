@@ -1,6 +1,6 @@
 # Accounts with no header, December 16, 2026
 
-[Results](results.json) · [Grid flows](flows.json) · [Builds](builds.json) · [Devnet run](devnet.json)
+[Results](results.json) · [Grid flows](flows.json) · [Builds](builds.json) · [Deployment copies](packed.md) · [Devnet run](devnet.json)
 
 The five fixture accounts stopped storing a header. Each is now one byte
 smaller than the smallest account any measured peer uses for the same
@@ -59,14 +59,16 @@ header in the [previous record](../account-tail-2026-12-15/README.md).
 The treasury columns run in the order of the grid below. Hello stores
 no account and is unchanged at 736 bytes and 112 CU.
 
-The driver's regression check still reads the run of
-[December 15](../member-storage-2026-12-15/README.md), where a proposal
-was 156 bytes. Against that run three proposal steps are higher: create
-1,531 to 1,542, approve 166 to 167 and execute 212 to 230. They rose
-when the proposal took its packed pair, which the previous record
-measured at 1,552, 174 and 252. This run lowers all three from there
-and was recorded with `--allow-regression` for that reason. The driver
-compares the next run with this one.
+When these builds were first measured, the driver's regression check
+still read the run of [December 15](../member-storage-2026-12-15/README.md),
+where a proposal was 156 bytes. Against that run three proposal steps
+are higher: create 1,531 to 1,542, approve 166 to 167 and execute 212
+to 230. They rose when the proposal took its packed pair, which the
+previous record measured at 1,552, 174 and 252. These builds lower all
+three from there, and their first run was recorded with
+`--allow-regression` for that reason. The run in this record was made
+from the commit that holds the source, with `--require-clean` and
+without that flag. Every figure is the one the first run gave.
 
 ## The grid
 
@@ -129,6 +131,37 @@ the account count and the signature first. The Pina option's hello is
 also 112 CU, in 704 bytes against Hopper's 736. Every other ELF column
 is Hopper's.
 
+## Deployment copies
+
+Every image of the run was packed again with `hopper pack` from this
+checkout: the seven grid builds of each program, the optional peer
+builds the earlier records name by hash, and the local rows. Of 58
+images, 51 are images the
+[earlier record](../account-tail-2026-12-15/packed.md) packed, and each
+packs to the same copy now. The seven that changed are Hopper's.
+
+| Program | Packed, nine-byte header | Packed, no header | Lowest packed peer | CU, no header |
+|---|---:|---:|---:|---|
+| Hello | 384 | 384 | 240 (log only) | 112 |
+| Counter | 2,752 | 2,680 | 2,760 | 1,441 / 317 |
+| Vault | 5,400 | 5,400 | 5,520 | 1,348 / 1,227 / 80 / 102 |
+| Treasury | 17,432 | 16,904 | 18,920 | 1,381 / 67 / 57 / 1,211 / 1,442 / 111 / 1,538 / 165 / 229 / 165 |
+
+The lowest packed peer is Pinocchio r2 in every row. For the treasury
+it is the r2 control with packed permissions. Packed, Hopper has the
+smallest counter, vault and treasury and the lowest figure for all 16
+of their instructions. The any-bump counter packs to 2,552 bytes and
+updates in 160 CU. [Every row](packed.md)
+
+[deploy.py](deploy.py) measured the copies, and `deploy.py check` holds
+[the file](deployments.json) and the table to this run's results and to
+the earlier record.
+
+The two r2 controls with matching packing were built again from the
+pinned checkout and the patches in the earlier record. Both ELFs have
+the hashes that record names, at 19,728 and 20,336 bytes, and both pack
+to the copies it names, at 18,920 and 19,496 bytes.
+
 ## The stipend
 
 The [stipend](../../bench/framework-comparison/programs/stipend/hopper/src/lib.rs)
@@ -166,6 +199,7 @@ layouts only, so a manifest written before this change reads the same.
 | Rust client under `clippy -D warnings`, run | Passed |
 | Codama IDL read by the Codama library, rendered, compiled, and its decoders compared with Hopper's Kit client | Passed, 5 of 5 accounts |
 | Every client of 28 manifests without the form against an earlier round's output | Same bytes, but for three comment lines reworded before this change |
+| Anchor IDL read by Anchor's TypeScript library, `@coral-xyz/anchor` 0.32.1 and `@anchor-lang/core` 1.2.2 | Passed, 12 IDLs, 44 instructions built, 4 of 4 accounts with no header decoded |
 
 The checks found two faults, both fixed. A bound layout has no tag to
 compare, so its generated C assert left a parameter unused and the
@@ -173,48 +207,59 @@ strict build stopped. The generator now marks it used. The Codama IDL
 listed the closing tag as a field the caller had to supply. It now
 carries its value as a default, and the rendered encoder writes it.
 
-The Anchor IDL output passed the schema crate's own validator and was
-not read by Anchor's tools. The test program for these checks has no
-instructions, so its Rust client was linted with the two unused
-instruction imports allowed.
+The Anchor IDL output was read by both versions of Anchor's TypeScript
+library. Of 29 manifests in the workspace, `hopper schema export
+--anchor-idl` writes a complete IDL for 12. It refuses the other 17,
+which use remaining-account contracts, Hopper wire encodings, or seeds
+and addresses an Anchor IDL cannot state. For the 12, the library
+builds all 44 instructions with the data bytes, account metas, fixed
+addresses and derived addresses the manifest gives. In the test program
+for these layouts it decodes the four accounts with no header from
+their bytes. The fifth account there keeps a 16-byte header, which
+Anchor's decoder does not read.
+
+The test program for these checks has no instructions, so its Rust
+client was linted with the two unused instruction imports allowed.
 
 ## Devnet
 
-The same ELFs ran on public devnet at finalized commitment. Each lane
-deploys fresh programs, compares the deployed bytes with the local ELF
-before and after, and reads every account back.
+The ELFs of this run ran on public devnet at finalized commitment. Each
+lane deploys fresh programs, compares the deployed bytes with the local
+ELF before and after, and reads every account back.
 
 | Lane | Transactions | Checks | CU compared with the test VM |
 |---|---:|---:|---|
-| Hello and five counters | 32 | 52 | 18 compared, 17 equal |
+| Hello and five counters | 32 | 53 | 18 compared, 18 equal |
 | Vault and treasury | 7 | 19 | 6 compared, 6 equal |
 | Stipend | 12 | 15 | open, draw and the token share, all equal |
 
-The one difference is the canonical counter's creation: 2,421 CU on
-devnet and 3,040 in the test VM. That program searches for the
-canonical bump, and the two addresses have different bumps. Every other
-compared instruction costs on the cluster what it costs in the test VM.
+Every compared instruction costs on the cluster what it costs in the
+test VM. The canonical counter searches for its bump, so the cost of
+its creation depends on where the bump lands. Its program was deployed
+at an address where the payer's canonical bump is 250, the bump the
+test VM run searches to, and the creation is 3,040 CU in both.
 
 | Program | Devnet address | ELF bytes |
 |---|---|---:|
-| Hello, raw | `9LUHStU5mSDXmSexFWhY9EnHKkQGdtrUx4GEyochGsV5` | 592 |
-| Hello | `ESzZcneSba1A4zWeDpy2fquzdDMzNVTJonNFhQdYGyVC` | 736 |
-| Counter, raw | `7fTjoNmFZiYZdbefAAbBdRUVcA7stKRUcSALGpn29XQZ` | 4,680 |
-| Counter | `FhWGnik8bxeP5CJUGwHUn7emaKJKNooE2nrjYw7VvP7R` | 3,128 |
-| Counter, canonical bump | `5fDxkbPL9Yz5yRHE9VMquxNgXo7SMPHJHCfF5cV9f3M3` | 3,424 |
-| Counter, any bump | `422DhJh5a8yPKE86r6KJKhXKsBh6xTRGyKGCdET8ef5W` | 2,952 |
-| Counter, quoted rent | `CLZMK5t4CW1fCAgNCRoMMCCxUDyEXcL5u4DsMFjQPRXd` | 2,776 |
-| Vault | `BWW1ChW9bCRrdeHYJNXsU7RmBXgdcVV3av4mFrMoeCQk` | 5,928 |
-| Treasury | `8iqLutiyhJ2wV5m7kasRzNVzbN5YFvLJCg1Hc5kMB5r6` | 17,416 |
-| Stipend | `6dopnMFAvQbXkzjoQXYc5SJyNDFJrVAW87BxD4rNX7Wf` | 5,272 |
+| Hello, raw | `5DfbWfD2LJEVpnr6ZsvLw97NbHzcqyPR564tSriAFdXE` | 592 |
+| Hello | `HGK4kecHEW9FpTEWPkNTLaywmeWm5461rFLkLnYBDVHv` | 736 |
+| Counter, raw | `9sAHrgQt6gxPZJQxDU79Xggi8Xok72c8LoKMgMgJTRmC` | 4,680 |
+| Counter | `2y1NRfBnqzmWt7ZChx5FwBMpqdfENw3oPhgh4MRefiJf` | 3,128 |
+| Counter, canonical bump | `FXV42FXYkLXy2ygYAJWzni3grGxCYuZevwa1yQg8AswJ` | 3,424 |
+| Counter, any bump | `EAkj8H4G8uQ9nabeJiEVUiYrQ4xHkCW9DtiNttagf2bq` | 2,952 |
+| Counter, quoted rent | `62rZz8ZbAWnFDLoMmvj2a1qQgkueasGV7v2JBexUHM3Q` | 2,776 |
+| Vault | `B4rYeBkdJFSWN3ynzDatEBiczGmLkM4Y6fV5We2K2vGy` | 5,928 |
+| Treasury | `BLdbngqE7dCsT8uKEJ7WyyNNESWZCY5tC7gJzikm4Hwp` | 17,416 |
+| Stipend | `DvWeh9KBktXRgSzhDSoLbUvUqnP5VhnEdAEE7iobN9ku` | 5,272 |
 
 The counter account is 9 bytes and holds 352,775 lamports. The any-bump
-counter is 41 bytes with final tag `0x9e`, and was also created at a
-lower bump and incremented by a version 1 transaction. The vault is 49
-bytes and 455,775 lamports, the treasury 84 bytes and 545,900.
+counter is 41 bytes with final tag `0x9e`. A second one was created at
+a lower bump, at an address that had been sent 329,600 lamports first,
+and the first was incremented by a version 1 transaction. The vault is
+49 bytes and 455,775 lamports, the treasury 84 bytes and 545,900.
 
 The stipend lane used the cluster's own SPL Token program. It opened a
-stipend at bump 255 and one at bump 253 and drew from both. Seven
+stipend at bump 253 and one at bump 251 and drew from both. Seven
 refusals left the stipend, the purse and the wallet unchanged: a zero
 draw, a draw over the limit, a draw when spent, another signer, a
 missing signature, a purse under another authority, and a creation at
@@ -222,16 +267,15 @@ an address the seeds do not give.
 
 ## What this run is not
 
-The source was not committed when the run was made. `results.json`
-names the base commit and says the tree was not clean, and the devnet
-receipts say the same. A run from the commit that holds this record
-replaces both.
+The builds, the grid and the compiled suites ran with a clean tree from
+commit `e71f34313c736b044d446ca5796fa08d1cafd537`. The devnet lanes ran from
+`295b22e5207d18363d81b0491bfa91e84f289225`, which changed only the fixtures
+runner. `results.json` and `devnet.json` name both.
 
-The packed deployment copies were not rebuilt. The deployment sizes in
-the guides are those of the nine-byte header builds.
+The optional peer builds were not built again. They are the images the
+earlier records name by hash, packed again here.
 
-The r2 controls with matching packing were not rebuilt. Their cells
-come from the earlier record.
+Anchor's Rust `declare_program!` was not run on the exported IDL.
 
 The comparison covers the layouts a program's typed contexts name. A
 handler that loads an account by hand is outside it. Nothing yet stops
@@ -267,6 +311,15 @@ cargo test --locked -p hopper-framework-verifier --features header0 \
 `STIPEND_ELF` is the `stipend_hopper.so` the build writes. The vault
 and treasury suites take the same feature and their own variable. Some
 of their tests compare against an older build and need its ELF as well.
+
+```sh
+python audit/header-forms-2026-12-16/deploy.py check
+```
+
+`deploy.py measure` packs and measures the copies again. It takes the
+CLI, the observer and verifier binaries, the run folder, the links
+`../gate-calls-2026-12-15/link.py` builds and the folders of optional
+images, and prints the order with no arguments.
 
 The three devnet runners are `scripts/test-framework-fixtures-devnet.py`,
 `scripts/test-vault-treasury-devnet.py` and
