@@ -18,8 +18,10 @@ same instruction for the same compute units.
 
 Compute units are recorded next to the Mollusk figure for the same ELF.
 The hello and increment instructions have to match it. Creation is
-recorded with its difference: it reads the cluster's Rent sysvar and, for
-the canonical row, depends on the payer's canonical bump.
+recorded with its difference, because it reads the cluster's Rent sysvar.
+The canonical row searches for its bump, so its program is deployed at an
+address where the payer's canonical bump is the one the Mollusk run
+searched to, and its creation has to match as well.
 
 Build the ELFs first with `scripts/bench-framework-comparison.py` (they land
 in `bench/framework-comparison/results/sbf/v3`). Keypairs and output stay
@@ -43,6 +45,8 @@ RPC, GENESIS, SYSTEM = (H[k] for k in ("RPC", "GENESIS", "SYSTEM"))
 
 HELLO_LOG = "Program log: Hello, Solana!"
 SEED = b"counter"
+# The authority the benchmark verifier creates its counter for.
+VM_AUTHORITY = bytes([1] * 32)
 # The discriminator every layout that declares its seeds carries.
 SEEDED_DISC = 0x5D
 
@@ -103,6 +107,11 @@ FIXTURES = [
 B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 P = 2**255 - 19
 D = (-121665 * pow(121666, P - 2, P)) % P
+
+
+def canonical_bump(seeds: list[bytes], program: bytes) -> int:
+    """The highest bump at which `seeds` derive an address under `program`."""
+    return next(bump for bump in range(255, 0, -1) if derive(seeds, bump, program) is not None)
 
 
 def b58decode(text: str) -> bytes:
@@ -194,7 +203,7 @@ def main() -> None:
 
     def keypair(name: str) -> tuple[Path, str]:
         path = keys / f"{name}.json"
-        run(["solana-keygen", "new", "--no-bip39-passphrase", "--silent", "--outfile", str(path)])
+        run(["solana-keygen", "new", "--no-bip39-passphrase", "--silent", "--force", "--outfile", str(path)])
         return path, run(["solana-keygen", "pubkey", str(path)]).strip()
 
     def account(address: str, slot: int) -> dict | None:
@@ -252,7 +261,7 @@ def main() -> None:
             if exact:
                 mismatches.append(line)
             else:
-                checks.append(line + " (creation reads the cluster's rent and bump)")
+                checks.append(line + " (creation reads the cluster's rent)")
         else:
             checks.append(f"{name} {step}: {units} CU, the Mollusk figure")
 
@@ -262,6 +271,21 @@ def main() -> None:
         elf_path = args.sbf_dir / f"{stem}.so"
         elf = elf_path.read_bytes()
         key_path, program_id = keypair(name)
+        if layouts.get(name, {}).get("canonical"):
+            # Creation searches down from bump 255. At an address where the
+            # payer's canonical bump is the one the Mollusk run searched to,
+            # the two creations do the same work.
+            seed = layouts[name].get("seed", SEED)
+            wanted = canonical_bump([seed, VM_AUTHORITY], b58decode(results["program_ids"]["counter"]))
+            tries = 1
+            while canonical_bump([seed, payer_bytes], b58decode(program_id)) != wanted:
+                if tries == 4096:
+                    raise RuntimeError(f"{name}: no program address with canonical bump {wanted} in {tries} tries")
+                key_path, program_id = keypair(name)
+                tries += 1
+            layouts[name]["matched_bump"] = wanted
+            checks.append(f"{name}: program address {tries} of the ones tried gives the payer canonical bump "
+                          f"{wanted}, the bump the Mollusk run searched to")
         deploy = json.loads(run(["solana", "program", "deploy", str(elf_path), "--program-id", str(key_path),
                                  "--url", RPC, "--keypair", str(args.payer), "--commitment", "finalized",
                                  "--use-rpc", "--max-len", str(len(elf)), "--output", "json"]))
@@ -392,7 +416,8 @@ def main() -> None:
         else:
             tx = send(f"{name}-create", program_id, create_accounts, create_data(bump))
         expect(counter, bump, tx["slot"], 0, "create", minimum)
-        compare(name, "create", "initialize", tx["meta"]["computeUnitsConsumed"], exact=False)
+        compare(name, "create", "initialize", tx["meta"]["computeUnitsConsumed"],
+                exact="matched_bump" in layout)
 
         for n in (1, 2):
             tx = send(f"{name}-increment-{n}", program_id, ["payer:s", f"{counter}:w"], b"\x01")
