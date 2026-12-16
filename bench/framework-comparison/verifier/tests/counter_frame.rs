@@ -179,7 +179,7 @@ fn checked_creation_and_counter_refusals_match() {
     }
     let next = check("update", &update, current, true);
     assert_eq!(&next[1].1.data[COUNT_AT..], &1u64.to_le_bytes());
-    for (byte, mask) in layout_bits::mutations(HEADER) {
+    for (byte, mask) in layout_bits::header_mutations(HEADER) {
         let mut changed = current.to_vec();
         changed[1].1.data[byte] ^= mask;
         let before = control.process_instruction(&update, &changed);

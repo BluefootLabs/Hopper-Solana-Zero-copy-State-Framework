@@ -1835,6 +1835,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     }
     let alias_role_summary = alias_plan::leaf_summary(&ctx_fields, &local_offsets);
     let cross_alias_validator = alias_plan::cross_validator(name, &ctx_fields, &local_offsets)?;
+    let (layout_table, bound_seed_rules) =
+        alias_plan::layout_table(&ctx_fields, &groups::layout_rows(&group_fields))?;
     if has_composite {
         let cross_check = quote! { Self::__hopper_validate_cross_aliases(ctx)?; };
         validation_stmts.push(cross_check.clone());
@@ -8544,6 +8546,8 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
         #creator_items
 
+        #bound_seed_rules
+
         #vis struct #receipt_scope_name<const SNAP: usize> {
             #(#receipt_scope_fields)*
         }
@@ -8597,6 +8601,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
 
             #alias_role_summary
             #cross_alias_validator
+            #layout_table
 
             /// Touch-map support: whether this context opts into
             /// self-describing transactions (`#[hopper::context(emit_touch_map)]`).

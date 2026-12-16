@@ -15,6 +15,14 @@ for their output buffers and strings.
 ## Recent additions
 
 Use `LayoutManifest::header_len()` for the start of an account's body.
+It is zero for a `tag0` layout, which stores no header. `has_tag0()`
+reads the form from the first field's offset, and `final_tag()` gives
+the byte that closes a layout which stores its seeds.
+`matches_tag0(data)` holds an account to the exact length and that byte,
+and `identify_account` falls back to it after every fingerprint. Client
+generators, the Codama IDL and the manifest JSON (`headerLen`,
+`finalTag`) follow the same reading. Such a layout has no migration
+plan: `MigrationPlan::generate` answers `Incompatible`.
 For `tag9`, `initial_tag()` combines the discriminator, version and epoch.
 `has_seeded_tag9()` selects the exact reserved tag `0x5d`. The generated
 decoders reject `0x1d`, which can identify a compact account.

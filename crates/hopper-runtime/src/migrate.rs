@@ -131,6 +131,10 @@ where
     if current_epoch == target_epoch {
         return Ok(0);
     }
+    if T::TAG0 {
+        // No epoch is stored, so there is none to move.
+        return Err(ProgramError::InvalidAccountData);
+    }
     if current_epoch > target_epoch {
         // Account is from a FUTURE epoch. forward-compatibility is
         // out of scope for in-place migration. Caller must refuse
@@ -272,6 +276,12 @@ impl SavedSeedBlock {
 /// compiles to nothing.
 #[inline(always)]
 fn check_layout_step<Old: LayoutContract, New: LayoutContract>() -> Result<(), ProgramError> {
+    // A layout with no header is named by its address or by a final tag
+    // that holds no version. Its accounts move to a new layout by being
+    // created again, not by a change in place.
+    if New::TAG0 || Old::TAG0 {
+        return Err(ProgramError::InvalidAccountData);
+    }
     // An in-place version migration preserves the header format and flags.
     if New::TAG9 != Old::TAG9
         || New::PACKED_EPOCH != Old::PACKED_EPOCH
@@ -660,6 +670,10 @@ pub fn validate_header_for_epoch_migration<T: LayoutContract>(
     };
     if data.len() < T::required_len() {
         return Err(ProgramError::AccountDataTooSmall);
+    }
+    if T::TAG0 {
+        crate::layout::check_tag0::<T>(data)?;
+        return Ok(1);
     }
     if T::TAG9 {
         crate::layout::check_tag9(data, T::DISC, T::VERSION, &T::LAYOUT_ID, T::SCHEMA_EPOCH)?;
@@ -1294,6 +1308,33 @@ mod tests {
             const SIZE: usize = HopperHeader::SIZE + core::mem::size_of::<Self>();
         }
 
+        /// The next version of the kind, with no header.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct BareV2 {
+            count: [u8; 8],
+        }
+        // SAFETY: repr(C), byte-array field, every bit pattern valid,
+        // align 1, no padding.
+        unsafe impl crate::Zeroable for BareV2 {}
+        // SAFETY: as above.
+        unsafe impl crate::Pod for BareV2 {}
+        // SAFETY: test-local layout upholding the sealed overlay contract.
+        unsafe impl crate::zerocopy::__sealed::HopperZeroCopySealed for BareV2 {}
+        impl crate::field_map::FieldMap for BareV2 {
+            const FIELDS: &'static [crate::field_map::FieldInfo] =
+                &[crate::field_map::FieldInfo::new("count", 0, 8)];
+        }
+        impl LayoutContract for BareV2 {
+            const DISC: u8 = KIND;
+            const VERSION: u8 = 2;
+            const LAYOUT_ID: [u8; 8] = [0x44; 8];
+            const SIZE: usize = core::mem::size_of::<Self>();
+            const TAG9: bool = true;
+            const TAG0: bool = true;
+            const TYPE_OFFSET: usize = 0;
+        }
+
         /// Same kind, same version as V1 (non-forward target).
         #[repr(C)]
         #[derive(Clone, Copy)]
@@ -1460,6 +1501,27 @@ mod tests {
             let data = account.try_borrow().expect("read back");
             assert_eq!(read_version(&data), Some(1), "refused before any write");
             assert_eq!(&data[16..20], &7u32.to_le_bytes());
+        }
+
+        /// Nothing in a layout with no header holds a version, so there
+        /// is no step into one or out of one, whatever the versions say.
+        #[test]
+        fn a_layout_with_no_header_is_not_a_migration_step() {
+            assert_eq!(
+                check_layout_step::<VaultV1, BareV2>(),
+                Err(ProgramError::InvalidAccountData)
+            );
+            assert_eq!(
+                check_layout_step::<BareV2, VaultV3>(),
+                Err(ProgramError::InvalidAccountData)
+            );
+            let (_b, account) = seeded_v1(HopperHeader::SIZE + 16);
+            assert_eq!(
+                migrate_layout::<VaultV1, BareV2, _>(&account, &pid(), |_, _| Ok(())),
+                Err(ProgramError::InvalidAccountData)
+            );
+            let data = account.try_borrow().expect("read back");
+            assert_eq!(read_version(&data), Some(1), "refused before any write");
         }
 
         #[test]

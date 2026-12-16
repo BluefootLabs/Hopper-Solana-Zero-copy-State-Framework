@@ -14,7 +14,7 @@ surface and become explicit only when the program opts into systems mode.
 
 Use a `u8` field when a role has up to seven permission bits and must
 survive being disabled. `PermissionByte::encode` requires a nonzero mask
-between 1 and 127. Bit 7 enables the set. Check your program’s allowed
+between 1 and 127. Bit 7 enables the set. Check your program's allowed
 roles before encoding. Require a nonempty set of permissions when
 authorizing a specific action.
 
@@ -56,9 +56,9 @@ pub struct Counter {
 }
 ```
 
-Byte zero stores the discriminator in bits 0–2, the version in bits 3–5
-and the epoch in bits 6–7. The example writes `0x49` and also reads
-`0x09` for legacy epoch zero. The fingerprint occupies bytes 1–8. The bump
+Byte zero stores the discriminator in bits 0 to 2, the version in bits 3 to 5
+and the epoch in bits 6 and 7. The example writes `0x49` and also reads
+`0x09` for legacy epoch zero. The fingerprint occupies bytes 1 to 8. The bump
 is byte 9 and the count starts at byte 10. Use `Counter::INIT_SPACE`
 and the generated offsets. `Counter::DISC` is the logical discriminator.
 Use `Counter::LAYOUT_MANIFEST.initial_tag()` for the first byte at creation.
@@ -87,7 +87,7 @@ pub struct Vault {
 
 This layout uses 50 bytes. Byte zero must equal `0x5d`. Masking the epoch
 bit would also admit `0x1d`, which a compact account can carry. The layout
-ID at bytes 1–8 incorporates the version, epoch and seed recipe. The
+ID at bytes 1 to 8 incorporates the version, epoch and seed recipe. The
 balance starts at 9, authority at 17 and bump at 49. Creation still
 signs for the same PDA. Existing `fixed_header` accounts use a different
 fingerprint and body offset. Keep that declaration until migration.
@@ -114,6 +114,110 @@ that use flags, keep the standard 16-byte header. Hopper 0.6.0 and existing
 declarations use that format. Adding the attribute to an existing type changes
 its fingerprint and field offsets. Existing accounts require an explicit
 migration. [Sizes, rent and refusal checks](../audit/seeded-tag-2026-12-15/README.md)
+
+### Leave the header out
+
+A fixed account whose address already says what it is needs no header.
+`tag0` stores none. The first field is byte zero and the account is
+exactly as long as its fields.
+
+```rust
+#[account(tag0, discriminator = 1, bind = b"counter")]
+pub struct Counter {
+    #[bump]
+    pub bump: u8,
+    pub count: u64,
+}
+```
+
+This counter is 9 bytes: the bump, then the count. Under `tag9` it is 18.
+Nothing stored names the layout. The address does. `bind` gives the type
+one seed, `Counter::BOUND_SEED`: the word, then the eight fingerprint
+bytes of the layout. The word is 1 to 24 bytes. Every context field of
+the type derives its address from that seed.
+
+```rust
+#[account(init, payer = authority, seeds = [Counter::BOUND_SEED, authority], bump = bump)]
+pub counter: InitAccount<'info, Counter>,
+```
+
+```rust
+#[account(seeds = [Counter::BOUND_SEED, authority], bump = stored)]
+pub counter: StateMut<'info, Counter>,
+```
+
+A field of the type that spells other seeds does not build. Loading
+checks the length. The address hash, made with the bump the account
+keeps, proves the rest. Change a field and the fingerprint changes, so
+the program derives other addresses and never opens an account it wrote
+under the old layout. A layout with no seeds still takes an explicit
+`discriminator`, as `tag9` does. It is not stored.
+
+A layout that declares its seeds needs no bound seed. It closes with one
+tag byte.
+
+```rust
+#[account(tag0, seeds = [b"vault", authority: Address], any_bump)]
+pub struct Vault {
+    pub balance: u64,
+}
+```
+
+This vault is 41 bytes: the balance, the stored authority, the tag.
+Under `tag9` it is 50. The tag is `0x80 | (layout_id[0] & 0x3f)`. It is
+never zero, so a wiped account does not load. Loading takes the exact
+length and that byte. Contexts spell the seeds as they do for any layout
+that declares them. Do not name a field `tag`: clients read the last
+byte under that name.
+
+This form keeps no bump, so the account cannot sign for its own address
+later. Add `keep_bump` when it has to.
+
+```rust
+#[account(tag0, keep_bump, seeds = [b"stipend", payee: Address], any_bump)]
+pub struct Stipend {
+    pub limit: u64,
+    pub drawn: u64,
+}
+```
+
+The account is 50 bytes: limit, drawn, payee, bump, tag. `seeds()?.bump`
+reads the bump the creation was signed with, and a handler signs a CPI
+with it.
+
+```rust
+let bump = [stipend.seeds()?.bump];
+let seeds = hopper::seeds!(b"stipend", ctx.accounts.payee.key().as_array(), &bump);
+let signers = [hopper::cpi::Signer::from(&seeds)];
+```
+
+Without `keep_bump`, `seeds()?.bump` does not compile, and `ctx.bumps`
+holds no bump for the field. A signature made from it is refused.
+[The stipend program](../bench/framework-comparison/programs/stipend/hopper/src/lib.rs)
+signs a token transfer this way.
+
+`#[program]` compares every layout its contexts name when the program
+builds. Two layouts that one account's bytes could satisfy stop the
+build. Two tagged layouts of one length collide once in 64. Give one of
+them `salt = 1` and its tag moves. A layout with no header and a layout
+with a leading header share a program only when their lengths cannot
+meet. Raw handlers and manual loads are outside this comparison.
+
+`tag0` is for a fixed layout at schema epoch one. It has no dynamic
+tail, no index and no flags. It does not migrate in place:
+`migrate_layout` and the epoch migrations refuse it, because nothing in
+the account holds a version. Move such an account by creating the new
+one and closing the old one. Accounts that exist under any header keep
+their declaration. Hopper 0.6.0 does not have `tag0`. Until the next
+release, build against the source workspace.
+
+Tools read the form from the manifest, which marks such a layout with
+`"headerLen": 0` and its `finalTag`. Generated clients hold an account
+to its exact length and its final tag. `hopper manager accounts list`
+filters on the size and the tag, and `hopper manager decode` reads the
+fields from byte zero. The Codama IDL tells these accounts by size and
+by the constant in the last byte. The Anchor IDL lists them as types,
+since Anchor names an account by its first bytes and these have none.
 
 ### Pair a number with an immutable value
 
@@ -143,7 +247,7 @@ pub bid: StateMut<'info, Bid>,
 
 The field expression copies the existing account's wire bytes through
 a checked borrow before creation. The source must be a required typed
-account available at bind. A field seed occupies 1–32 bytes. The paired
+account available at bind. A field seed occupies 1 to 32 bytes. The paired
 seed must occupy eight. The signer takes all eight little-endian number
 bytes even if the number fits in two. `price` never signs. Later generated
 CPI signers use the saved number, so advancing `market.next_bid` is safe.

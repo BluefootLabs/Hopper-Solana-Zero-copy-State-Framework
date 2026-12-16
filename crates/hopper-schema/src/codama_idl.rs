@@ -459,14 +459,17 @@ fn field_discriminator(name: &str, offset: usize) -> Json {
 /// The fields of a body, in the order of their bytes, with the bytes no
 /// field names between them as padding. `names` holds the name of each
 /// field, `first` is where the body starts and `shift` what a field's
-/// offset is counted from. `None` when two fields share a byte: a struct
-/// has no way to say so.
+/// offset is counted from. `constant` is a byte the layout fixes, as its
+/// place and its value: the field there takes the value as its default,
+/// so an encoder writes it and never asks for it. `None` when two fields
+/// share a byte: a struct has no way to say so.
 fn body_fields(
     fields: &[FieldDescriptor],
     names: &[String],
     first: usize,
     shift: usize,
     end: Option<usize>,
+    constant: Option<(usize, u8)>,
     taken: &mut Vec<String>,
 ) -> Option<Vec<Json>> {
     let mut order: Vec<(&FieldDescriptor, &String)> = fields.iter().zip(names).collect();
@@ -484,7 +487,14 @@ fn body_fields(
             out.push(struct_field(&name, fixed_bytes(offset - at), None));
         }
         let size = usize::from(field.size);
-        out.push(struct_field(name, type_of(field.value_type(), size), None));
+        let default = constant
+            .filter(|(place, _)| *place == offset && size == 1)
+            .map(|(_, value)| number_value(u64::from(value)));
+        out.push(struct_field(
+            name,
+            type_of(field.value_type(), size),
+            default,
+        ));
         at = offset + size;
     }
     match end {
@@ -510,14 +520,43 @@ fn account_node(layout: &LayoutManifest, name: &str) -> Json {
     let mut head = Vec::new();
     let mut discriminators = Vec::new();
 
-    let disc = free_name("discriminator", "", &mut taken);
-    head.push(struct_field(
-        &disc,
-        number("u8", false),
-        Some(number_value(u64::from(layout.initial_tag()))),
-    ));
-    discriminators.push(field_discriminator(&disc, 0));
-    let first = if headered {
+    let bare = layout.has_tag0();
+    if !bare {
+        let disc = free_name("discriminator", "", &mut taken);
+        head.push(struct_field(
+            &disc,
+            number("u8", false),
+            Some(number_value(u64::from(layout.initial_tag()))),
+        ));
+        discriminators.push(field_discriminator(&disc, 0));
+    }
+    let first = if bare {
+        // Nothing leads the fields. The exact size tells the account,
+        // and a layout that stores its seeds closes with a constant.
+        discriminators.push(node(
+            "sizeDiscriminatorNode",
+            vec![("size", Json::Number(layout.total_size as u64))],
+        ));
+        if let Some(tag) = layout.final_tag() {
+            discriminators.push(node(
+                "constantDiscriminatorNode",
+                vec![
+                    ("offset", Json::Number(layout.total_size as u64 - 1)),
+                    (
+                        "constant",
+                        node(
+                            "constantValueNode",
+                            vec![
+                                ("type", number("u8", false)),
+                                ("value", number_value(u64::from(tag))),
+                            ],
+                        ),
+                    ),
+                ],
+            ));
+        }
+        0
+    } else if headered {
         let version = free_name(
             if layout.has_packed_epoch() {
                 "versionAndEpoch"
@@ -568,8 +607,12 @@ fn account_node(layout: &LayoutManifest, name: &str) -> Json {
 
     let end = (layout.total_size >= first).then_some(layout.total_size);
     let known = layout.fields.len() == layout.field_count;
+    // The byte that closes a layout with no header is one of its rows.
+    let closing = layout
+        .final_tag()
+        .map(|tag| (layout.total_size.saturating_sub(1), tag));
     let body = known
-        .then(|| body_fields(layout.fields, &names, first, 0, end, &mut taken))
+        .then(|| body_fields(layout.fields, &names, first, 0, end, closing, &mut taken))
         .flatten();
     let mut fields = head;
     match body {
@@ -607,7 +650,7 @@ fn layout_is_sequential(layout: &LayoutManifest) -> bool {
     let first = layout.header_len();
     let mut taken = Vec::new();
     let names = names_of(layout.fields, |f| f.name, &mut taken);
-    body_fields(layout.fields, &names, first, 0, None, &mut taken).is_some()
+    body_fields(layout.fields, &names, first, 0, None, None, &mut taken).is_some()
 }
 
 fn event_node(event: &EventDescriptor, name: &str) -> Json {
@@ -621,7 +664,7 @@ fn event_node(event: &EventDescriptor, name: &str) -> Json {
     )];
     // An event's fields are counted from the byte after its tag.
     let body: usize = event.fields.iter().map(|f| usize::from(f.size)).sum();
-    match body_fields(event.fields, &names, 1, 1, None, &mut taken) {
+    match body_fields(event.fields, &names, 1, 1, None, None, &mut taken) {
         Some(body) => fields.extend(body),
         None => {
             let name = free_name("body", "", &mut taken);

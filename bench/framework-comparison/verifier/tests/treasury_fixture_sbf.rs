@@ -39,23 +39,73 @@ const HEADER: usize = if cfg!(feature = "wide-header") {
     11
 } else if cfg!(feature = "header10") {
     10
+} else if cfg!(feature = "header0") {
+    0
 } else {
     9
 };
+
+/// The identity byte closes the account and no bump is stored.
+const TAIL: bool = cfg!(feature = "header0");
+
+/// The member's flags share one byte and the proposal's terms are packed:
+/// the layouts with a nine-byte header or with none.
+const PACKED: bool = !cfg!(any(
+    feature = "wide-header",
+    feature = "header12",
+    feature = "header11",
+    feature = "header10"
+));
+
+/// Where the fingerprint of a leading header ends.
+const FINGERPRINT_END: usize = if cfg!(feature = "wide-header") {
+    12
+} else {
+    HEADER
+};
+
+/// The bytes of an account of `len` bytes that say which layout it is.
+fn identity(len: usize) -> std::ops::Range<usize> {
+    if TAIL {
+        len - 1..len
+    } else {
+        FINGERPRINT_END.saturating_sub(8)..FINGERPRINT_END
+    }
+}
+
+/// What a zeroed last byte is refused with: a missing bump, or a missing tag.
+fn wiped_error() -> InstructionError {
+    if TAIL {
+        InstructionError::InvalidAccountData
+    } else {
+        InstructionError::InvalidSeeds
+    }
+}
+
+/// The last byte is the bump creation was given, or the tag of a layout
+/// that stores none.
+fn closes_with(data: &[u8], bump: u8) -> bool {
+    let last = *data.last().unwrap();
+    if TAIL {
+        (0x80..0xc0).contains(&last)
+    } else {
+        last == bump
+    }
+}
 const TREASURY_LEN: usize = HEADER + 3 + 32 + 8 + 8 + 32 + 1;
-const MEMBER_FIELDS: usize = if HEADER == 9 { 1 } else { 2 };
+const MEMBER_FIELDS: usize = if PACKED { 1 } else { 2 };
 const SPENT: usize = HEADER + MEMBER_FIELDS;
 const MEMBER_TREASURY: usize = SPENT + 16;
 const MEMBER_WALLET: usize = MEMBER_TREASURY + 32;
 const MEMBER_LEN: usize = MEMBER_WALLET + 32 + 1;
-const APPROVER: usize = HEADER + 66 + if HEADER == 9 { 0 } else { 8 };
+const APPROVER: usize = HEADER + 66 + if PACKED { 0 } else { 8 };
 const TERMS: usize = APPROVER + 32;
-const PROPOSAL_TREASURY: usize = TERMS + if HEADER == 9 { 6 } else { 0 };
-const PROPOSAL_BUMP: usize = PROPOSAL_TREASURY + 32 + if HEADER == 9 { 0 } else { 8 };
+const PROPOSAL_TREASURY: usize = TERMS + if PACKED { 6 } else { 0 };
+const PROPOSAL_BUMP: usize = PROPOSAL_TREASURY + 32 + if PACKED { 0 } else { 8 };
 const PROPOSAL_LEN: usize = PROPOSAL_BUMP + 1;
 
 fn proposal_terms(a: &Account) -> (u64, u64) {
-    if HEADER != 9 {
+    if !PACKED {
         return (word(a, PROPOSAL_TREASURY + 32), word(a, HEADER + 66));
     }
     let start = TERMS;
@@ -303,7 +353,7 @@ fn run_to_creation(t: &Treasury, fields: usize) -> (Flow, Vec<(&'static str, u64
     assert_eq!(&treasury.data[HEADER..HEADER + 3], &[0, 0, 1]);
     assert_eq!(&treasury.data[HEADER + 3..HEADER + 35], GUARDIAN.as_ref());
     assert_eq!(&treasury.data[HEADER + 51..HEADER + 83], ADMIN.as_ref());
-    assert_eq!(treasury.data[HEADER + 83], treasury_bump);
+    assert!(closes_with(&treasury.data, treasury_bump));
 
     // set_guardian(new_guardian)
     let mut data = vec![1];
@@ -402,7 +452,8 @@ fn run_to_creation(t: &Treasury, fields: usize) -> (Flow, Vec<(&'static str, u64
         assert_eq!((word(&member, spent), word(&member, spent + 8)), (0, limit));
         assert_eq!(&member.data[stored..stored + 32], treasury_key.as_ref());
         assert_eq!(&member.data[stored + 32..stored + 64], wallet_key.as_ref());
-        assert_eq!(member.data[stored + 64], bump);
+        assert_eq!(stored + 65, member.data.len());
+        assert!(closes_with(&member.data, bump));
         members.push(member);
     }
     assert_eq!(treasury.data[HEADER + 1], 2);
@@ -455,7 +506,8 @@ fn run_to_creation(t: &Treasury, fields: usize) -> (Flow, Vec<(&'static str, u64
         &proposal.data[PROPOSAL_TREASURY..PROPOSAL_TREASURY + 32],
         treasury_key.as_ref()
     );
-    assert_eq!(proposal.data[PROPOSAL_BUMP], t.proposal.1);
+    assert_eq!(PROPOSAL_BUMP + 1, proposal.data.len());
+    assert!(closes_with(&proposal.data, t.proposal.1));
 
     (
         Flow {
@@ -745,7 +797,7 @@ fn the_treasury_refuses_what_it_should() {
     // The number is the `_` seed: a proposal of this treasury with any
     // number stored is approved.
     let mut renumbered = flow.proposal.clone();
-    if HEADER == 9 {
+    if PACKED {
         renumbered.data[TERMS..TERMS + 2].copy_from_slice(&7u16.to_le_bytes());
     } else {
         renumbered.data[PROPOSAL_LEN - 9..PROPOSAL_LEN - 1].copy_from_slice(&7u64.to_le_bytes());
@@ -802,7 +854,7 @@ fn a_member_with_changed_seeds_header_or_owner_cannot_execute() {
     // program created.
     let mut wiped = flow.member_one.clone();
     wiped.data[MEMBER_LEN - 1] = 0;
-    refused(wiped, InstructionError::InvalidSeeds, "zero bump");
+    refused(wiped, wiped_error(), "zero last byte");
 
     // The stored seeds prove nothing in an account this program does not
     // own, or one that does not carry the member layout's header.
@@ -838,27 +890,26 @@ fn execution_checks_each_layout_before_writing() {
     };
     let layouts = [&flow.treasury, &flow.member_one, &flow.proposal];
     for (index, name) in ["treasury", "member", "proposal"].iter().enumerate() {
+        let spot = identity(layouts[index].data.len());
         let replace = |id: &[u8]| {
             let mut bad = clone(&flow);
             let target = [&mut bad.treasury, &mut bad.member_one, &mut bad.proposal];
-            target[index].data[..HEADER].copy_from_slice(id);
+            target[index].data[spot.clone()].copy_from_slice(id);
             bad
         };
-        for (byte, mask) in layout_bits::mutations(HEADER) {
-            let mut header = layouts[index].data[..HEADER].to_vec();
-            header[byte] ^= mask;
+        for (byte, mask) in layout_bits::mutations(spot.len()) {
+            let mut id = layouts[index].data[spot.clone()].to_vec();
+            id[byte] ^= mask;
             refused(
-                replace(&header),
+                replace(&id),
                 &format!("{name} byte {byte}, mask {mask:#04x}"),
             );
         }
-        // An intact fingerprint from a second type owned by this same program.
-        let end = HEADER.min(12);
+        // An intact identity from a second type owned by this same program.
         for (other, source) in layouts.iter().enumerate() {
             if other != index {
-                let mut header = layouts[index].data[..HEADER].to_vec();
-                header[end - 8..end].copy_from_slice(&source.data[end - 8..end]);
-                refused(replace(&header), &format!("{name} with layout {other}"));
+                let id = &source.data[identity(source.data.len())];
+                refused(replace(id), &format!("{name} with layout {other}"));
             }
         }
     }
@@ -980,7 +1031,7 @@ fn set_paused_covers_admin_guardian_and_refusal_paths() {
             (treasury_key, false, true, zero_bump.clone()),
         ],
     );
-    assert_eq!(bad_bump.raw_result, Err(InstructionError::InvalidSeeds));
+    assert_eq!(bad_bump.raw_result, Err(wiped_error()));
     assert_eq!(account(&bad_bump, &treasury_key), zero_bump);
 }
 
@@ -1072,7 +1123,12 @@ fn compare_member_permissions() {
     assert_eq!(a.treasury, b.treasury);
     assert_eq!(a.proposal, b.proposal);
     assert_eq!(a.member_one.data.len(), b.member_one.data.len() + 1);
-    assert_ne!(&a.member_one.data[1..HEADER], &b.member_one.data[1..HEADER]);
+    // Everything in the header after its first byte.
+    let after_first = |data: &[u8]| data[..HEADER].split_first().map(|(_, rest)| rest.to_vec());
+    assert_ne!(
+        after_first(&a.member_one.data),
+        after_first(&b.member_one.data)
+    );
 
     // The two programs share every address. Neither may accept the other's member.
     for (t, original, other) in [(&new, &b, &a), (&old, &a, &b)] {
@@ -1352,11 +1408,11 @@ fn proposal_numbers_preserve_the_full_nonce_and_bump() {
         );
         assert_eq!(
             len,
-            PROPOSAL_LEN + 10 * usize::from(HEADER == 9 && id > u16::MAX as u64)
+            PROPOSAL_LEN + 10 * usize::from(PACKED && id > u16::MAX as u64)
         );
         assert_eq!(proposal_terms(stored), (id, 250_000));
-        assert_eq!(*stored.data.last().unwrap(), bump);
-        if HEADER == 9 {
+        assert!(closes_with(&stored.data, bump));
+        if PACKED {
             assert_eq!(&stored.data[len - 33..len - 1], t.treasury.0.as_ref());
         }
 
@@ -1381,7 +1437,7 @@ fn proposal_numbers_preserve_the_full_nonce_and_bump() {
 #[test]
 #[ignore = "requires the paired treasury fixture"]
 fn proposal_amount_boundaries_and_width_authentication() {
-    if HEADER != 9 {
+    if !PACKED {
         return;
     }
     let mut t = Treasury::new();
@@ -1415,7 +1471,9 @@ fn proposal_amount_boundaries_and_width_authentication() {
                 )
             };
             let mut wrong = f.treasury.clone();
-            wrong.data[1] ^= 1;
+            // An identity byte: the first fingerprint byte, or the tag.
+            let at = identity(wrong.data.len()).start;
+            wrong.data[at] ^= 1;
             let refused = create(wrong.clone());
             assert_eq!(
                 refused.raw_result,
@@ -1438,7 +1496,7 @@ fn proposal_amount_boundaries_and_width_authentication() {
             let size = PROPOSAL_LEN + 10 * usize::from(wide);
             assert_eq!(f.proposal.data.len(), size);
             assert_eq!(proposal_terms(&f.proposal), (id, amount));
-            assert_eq!(f.proposal.data[size - 1], bump);
+            assert!(closes_with(&f.proposal.data, bump));
             assert_eq!(&f.proposal.data[size - 33..size - 1], t.treasury.0.as_ref());
             // A raw truncate followed by a zero-filled regrow preserves the
             // header, but must never turn a missing seed into a zero seed.
@@ -1446,11 +1504,7 @@ fn proposal_amount_boundaries_and_width_authentication() {
                 let mut wrong = clone(&f);
                 wrong.proposal.data[cut..].fill(0);
                 let refused = vote(&t, &wrong, MEMBER_TWO);
-                assert_eq!(
-                    refused.raw_result,
-                    Err(InstructionError::InvalidSeeds),
-                    "cut {cut}"
-                );
+                assert_eq!(refused.raw_result, Err(wiped_error()), "cut {cut}");
                 assert_eq!(account(&refused, &key), wrong.proposal);
             }
             let rent = t.svm.rent().minimum_balance(size);
@@ -1481,9 +1535,11 @@ fn proposal_amount_boundaries_and_width_authentication() {
                 assert_eq!(refused.raw_result, Err(expected), "length {len}");
                 assert_eq!(account(&refused, &key), wrong.proposal);
             }
-            for bit in 0..64 {
+            // Every stored identity bit: the fingerprint, or the final tag.
+            let spot = identity(f.proposal.data.len());
+            for bit in 0..spot.len() * 8 {
                 let mut wrong = clone(&f);
-                wrong.proposal.data[1 + bit / 8] ^= 1 << (bit % 8);
+                wrong.proposal.data[spot.start + bit / 8] ^= 1 << (bit % 8);
                 let refused = vote(&t, &wrong, MEMBER_TWO);
                 assert_eq!(
                     refused.raw_result,

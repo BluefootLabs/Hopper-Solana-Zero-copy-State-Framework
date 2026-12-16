@@ -1,4 +1,7 @@
 //! Bounded dynamic-tail port scaffold: fixed vault + dynamic multisig tail.
+//!
+//! The vault shows the form for an account of fixed size, which stores no
+//! header. The multisig grows, so it keeps the header that says how.
 
 #![cfg_attr(target_os = "solana", no_std)]
 #![allow(dead_code)]
@@ -13,18 +16,14 @@ mod __hopper_sbf {
     hopper::nostd_panic_handler!();
 }
 
-#[derive(Clone, Copy)]
-#[repr(C)]
-#[hopper::state(disc = 1, version = 1)]
+/// A fixed account in its smallest form. The original leads a vault with
+/// a discriminator byte. This one has no header: the authority it is
+/// derived from is part of the account, the bump is kept so the vault can
+/// sign, and one tag byte closes it. 42 bytes in all.
+#[account(tag0, keep_bump, seeds = [b"vault", authority: Address])]
 pub struct Vault {
-    #[role(authority)]
-    pub authority: Address,
-
     #[role(balance)]
-    pub balance: WireU64,
-
-    #[role(bump)]
-    pub bump: u8,
+    pub balance: u64,
 }
 
 #[hopper::account(discriminator = 7, version = 1)]

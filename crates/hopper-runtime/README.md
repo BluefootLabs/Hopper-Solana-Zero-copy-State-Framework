@@ -15,6 +15,13 @@ The alias planner keeps the dynamic check across tag formats because
 a packed tag can equal a literal discriminator.
 [Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
 
+`layout::check_tag0` validates an account with no header: the exact
+length, and for a layout that stores its seeds the final tag
+`seeded_tag(LAYOUT_ID)`. `layout::assert_told_apart` is the compile-time
+comparison `#[program]` runs over the layouts of its contexts.
+`migrate_layout` and the epoch migrations refuse a layout with no header.
+[No header](../../docs/WRITING_HOPPER_PROGRAMS.md#leave-the-header-out)
+
 When a tiny instruction checks exactly two accounts and uses the owner
 address in a PDA hash, the entrypoint can hold the two views locally.
 Both views refer to the original account records. Duplicates still share

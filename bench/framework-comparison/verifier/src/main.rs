@@ -16,13 +16,18 @@
 //!                    [--initialize-takes-bump] [--initialize-quotes-rent]
 //!                    [--account-size <N>] [--account-discriminator <HEX>]
 //!                    [--bump-offset <N>] [--count-offset <N>]
+//!                    [--counter-seed <HEX>] [--bump-absent] [--final-tag]
 //! ```
 //!
 //! The counter's account layout is described on the command line rather than
 //! assumed, because the frameworks disagree: Pina, Pinocchio, Quasar and the
 //! Hopper substrate store a one-byte discriminator then the bump then the
 //! count; Anchor prefixes an eight-byte discriminator and pads for alignment;
-//! Hopper's fixed macro fixtures carry a nine-byte header with the full layout ID.
+//! Hopper's macro fixtures carry a nine-byte header with the full layout
+//! ID, or no header at all. A counter with no header that is bound to its
+//! address derives from a first seed that ends in the layout ID
+//! (`--counter-seed`). One that stores its seeds keeps no bump
+//! (`--bump-absent`) and closes with a tag byte (`--final-tag`).
 //!
 //! Output is one JSON object on stdout. A non-zero exit means the program
 //! failed functionally, which the driver treats as a measurement error rather
@@ -93,8 +98,15 @@ fn main() {
             require_ok(&result, "hello");
         }
         "counter" => {
+            // A program whose address carries its layout fingerprint ends the
+            // seed word with it; the row passes the whole first seed.
+            let first_seed: &[u8] = if arguments.counter_seed.is_empty() {
+                COUNTER_SEED
+            } else {
+                &arguments.counter_seed
+            };
             let (counter, bump) =
-                Pubkey::find_program_address(&[COUNTER_SEED, AUTHORITY_SEED.as_ref()], &program_id);
+                Pubkey::find_program_address(&[first_seed, AUTHORITY_SEED.as_ref()], &program_id);
             let authority = Pubkey::new_from_array(AUTHORITY_SEED);
 
             // `initialize` takes the bump as its only argument after the
@@ -223,6 +235,9 @@ struct Arguments {
     account_discriminator: Vec<u8>,
     bump_offset: usize,
     count_offset: usize,
+    counter_seed: Vec<u8>,
+    bump_absent: bool,
+    final_tag: bool,
 }
 
 impl Arguments {
@@ -242,6 +257,9 @@ impl Arguments {
             account_discriminator: Vec::new(),
             bump_offset: 0,
             count_offset: 0,
+            counter_seed: Vec::new(),
+            bump_absent: false,
+            final_tag: false,
         };
 
         let mut argv = std::env::args().skip(1);
@@ -271,6 +289,9 @@ impl Arguments {
                 "--account-discriminator" => arguments.account_discriminator = decode_hex(&value()),
                 "--bump-offset" => arguments.bump_offset = parse_usize(&value(), flag.as_str()),
                 "--count-offset" => arguments.count_offset = parse_usize(&value(), flag.as_str()),
+                "--counter-seed" => arguments.counter_seed = decode_hex(&value()),
+                "--bump-absent" => arguments.bump_absent = true,
+                "--final-tag" => arguments.final_tag = true,
                 other => fail(&format!("unknown flag {other:?}")),
             }
         }
@@ -401,10 +422,18 @@ fn verify_counter_state(account: &Account, arguments: &Arguments, bump: u8) {
             account.data
         ));
     }
-    if account.data[arguments.bump_offset] != bump {
+    if !arguments.bump_absent && account.data[arguments.bump_offset] != bump {
         fail(&format!(
             "counter account stores bump {:02x}, expected {bump:02x}; {expected}",
             account.data[arguments.bump_offset]
+        ));
+    }
+    // The tag is the high bit and six bits of the layout ID, so the
+    // byte before the top is clear whatever the ID is.
+    if arguments.final_tag && account.data.last().map(|tag| tag & 0xc0) != Some(0x80) {
+        fail(&format!(
+            "counter account does not close with a final tag: {:02x?}; {expected}",
+            account.data.last()
         ));
     }
     if stored_count(account, arguments) != 0 {

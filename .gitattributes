@@ -73,3 +73,5 @@ audit/account-tail-2026-12-15/*.json -text
 audit/account-tail-2026-12-15/**/*.json -text
 audit/seed-boundary-2026-12-16/*.json -text
 audit/seed-boundary-2026-12-16/**/*.json -text
+audit/header-forms-2026-12-16/*.json -text
+audit/header-forms-2026-12-16/**/*.json -text

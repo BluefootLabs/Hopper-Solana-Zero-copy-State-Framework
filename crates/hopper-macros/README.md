@@ -12,6 +12,10 @@ The derive requires version one and schema epoch one.
 Use the generated field offsets when reading a bump or writing state.
 [Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
 
+The `tag0` option stores no header at all. The first field starts at
+byte zero and the account has exactly the layout's length.
+[No header](../../docs/WRITING_HOPPER_PROGRAMS.md#leave-the-header-out)
+
 For a derived PDA with a dedicated creation call, `hopper_init!` computes the rent
 shortfall beside the signed creation call. Contexts that share the creation code also
 share the out-of-line calculation. Both accept a prefunded account and transfer

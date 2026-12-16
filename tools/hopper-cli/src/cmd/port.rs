@@ -10,6 +10,11 @@ use std::path::Path;
 
 const USAGE: &str = "hopper port --idl <anchor.json> --out <new-directory> [--crate <anchor-directory>] [--local-hopper <directory>] [--pda-bumps canonical]";
 
+/// What the replacement is told about the accounts it adds. The accounts
+/// the original created are read as they are, so the smaller forms are for
+/// new state only.
+const NEW_ACCOUNTS_NOTE: &str = "// Accounts the original created keep the bytes it gave them, with the\n// eight-byte discriminator first: read them through `original`. An\n// account this program adds needs no discriminator.\n// `#[account(tag0, seeds = [..])]` stores no header and closes with one\n// tag byte, and `keep_bump` keeps the bump before it so the account can\n// sign.\n\n";
+
 /// The return types a handler publishes as return data by declaring them.
 fn return_type(ty: &Value) -> Option<String> {
     if let Some(atom) = ty.as_str() {
@@ -409,6 +414,7 @@ fn generate(args: &[String]) -> Result<usize, String> {
     } else {
         "hopper::declare_program!(original, \"idl/original.json\");\n\n"
     });
+    source.push_str(NEW_ACCOUNTS_NOTE);
     let mut handlers = String::from("#[program(discriminators = \"idl/original.json\", require_all_instructions, unknown_discriminator_error = 101)]\nmod replacement {\n    use super::*;\n");
     if decoded {
         handlers.push_str(
@@ -615,6 +621,7 @@ mod tests {
         );
         for item in [
             "hopper::declare_program!(original, \"idl/original.json\");",
+            "// account this program adds needs no discriminator.\n// `#[account(tag0, seeds = [..])]` stores no header and closes with one\n",
             "    #[instruction]\n    pub fn settle_fee(_ctx: Ctx<SettleFeeAccounts>) -> ProgramResult {",
             "#[account(mut)]\n    pub book_payer: Signer",
             "pub tip: Option<UncheckedAccount",

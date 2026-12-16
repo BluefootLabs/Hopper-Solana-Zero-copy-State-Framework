@@ -9,10 +9,16 @@ const hopper_core::account::FixedLayout::SIZE: usize
 const hopper_core::accounts::HopperAccounts::ACCOUNT_COUNT: usize
 const hopper_core::manifest::LayoutDescriptor::DESCRIPTOR: hopper_core::manifest::AccountDescriptor
 const hopper_core::prelude::HopperLayout::DISC: u8
+const hopper_core::prelude::HopperLayout::HEADER0: bool = false
+const hopper_core::prelude::HopperLayout::HEADER10: bool = false
+const hopper_core::prelude::HopperLayout::HEADER11: bool = false
+const hopper_core::prelude::HopperLayout::HEADER12: bool = false
+const hopper_core::prelude::HopperLayout::HEADER9: bool = false
 const hopper_core::prelude::HopperLayout::LAYOUT_ID: [u8; 8]
 const hopper_core::prelude::HopperLayout::LEN_WITH_HEADER: usize
 const hopper_core::prelude::HopperLayout::OVERLAY_OFFSET: usize = 0
 const hopper_core::prelude::HopperLayout::VERSION: u8
+const hopper_core::prelude::HopperLayout::WIDE_PAIR_ID: core::option::Option<[u8; 8]> = None
 const hopper_core::prelude::SegmentMap::SEGMENTS: &'static [hopper_core::prelude::StaticSegment]
 fn hopper_core::accounts::AccountMetaProvider::account_kind() -> &'static str;
 fn hopper_core::accounts::AccountMetaProvider::account_name() -> &'static str;
@@ -81,6 +87,7 @@ hopper_core::manifest::LayoutChange::NameOnly
 hopper_core::manifest::LayoutChange::ShapeFlipped
 hopper_core::manifest::LayoutChange::Unchanged
 hopper_core::manifest::LayoutChange::VersionBump
+hopper_core::manifest::LayoutKind::Bare
 hopper_core::manifest::LayoutKind::Compact
 hopper_core::manifest::LayoutKind::Headered
 hopper_core::manifest::ManifestProfile::Governed
@@ -539,6 +546,7 @@ impl core::marker::Freeze for hopper_core::abi::Authority [auto]
 impl core::marker::Freeze for hopper_core::abi::FingerprintTransition [auto]
 impl core::marker::Freeze for hopper_core::abi::LayoutFingerprint [auto]
 impl core::marker::Freeze for hopper_core::abi::Mint [auto]
+impl core::marker::Freeze for hopper_core::abi::PermissionByte [auto]
 impl core::marker::Freeze for hopper_core::abi::Program [auto]
 impl core::marker::Freeze for hopper_core::abi::TokenAccount [auto]
 impl core::marker::Freeze for hopper_core::abi::UntypedAddress [auto]
@@ -628,6 +636,7 @@ impl core::marker::Send for hopper_core::abi::Authority [auto]
 impl core::marker::Send for hopper_core::abi::FingerprintTransition [auto]
 impl core::marker::Send for hopper_core::abi::LayoutFingerprint [auto]
 impl core::marker::Send for hopper_core::abi::Mint [auto]
+impl core::marker::Send for hopper_core::abi::PermissionByte [auto]
 impl core::marker::Send for hopper_core::abi::Program [auto]
 impl core::marker::Send for hopper_core::abi::TokenAccount [auto]
 impl core::marker::Send for hopper_core::abi::UntypedAddress [auto]
@@ -770,6 +779,7 @@ impl core::marker::Sync for hopper_core::abi::Authority [auto]
 impl core::marker::Sync for hopper_core::abi::FingerprintTransition [auto]
 impl core::marker::Sync for hopper_core::abi::LayoutFingerprint [auto]
 impl core::marker::Sync for hopper_core::abi::Mint [auto]
+impl core::marker::Sync for hopper_core::abi::PermissionByte [auto]
 impl core::marker::Sync for hopper_core::abi::Program [auto]
 impl core::marker::Sync for hopper_core::abi::TokenAccount [auto]
 impl core::marker::Sync for hopper_core::abi::UntypedAddress [auto]
@@ -859,6 +869,7 @@ impl core::marker::Unpin for hopper_core::abi::Authority [auto]
 impl core::marker::Unpin for hopper_core::abi::FingerprintTransition [auto]
 impl core::marker::Unpin for hopper_core::abi::LayoutFingerprint [auto]
 impl core::marker::Unpin for hopper_core::abi::Mint [auto]
+impl core::marker::Unpin for hopper_core::abi::PermissionByte [auto]
 impl core::marker::Unpin for hopper_core::abi::Program [auto]
 impl core::marker::Unpin for hopper_core::abi::TokenAccount [auto]
 impl core::marker::Unpin for hopper_core::abi::UntypedAddress [auto]
@@ -948,6 +959,7 @@ impl core::marker::UnsafeUnpin for hopper_core::abi::Authority [auto]
 impl core::marker::UnsafeUnpin for hopper_core::abi::FingerprintTransition [auto]
 impl core::marker::UnsafeUnpin for hopper_core::abi::LayoutFingerprint [auto]
 impl core::marker::UnsafeUnpin for hopper_core::abi::Mint [auto]
+impl core::marker::UnsafeUnpin for hopper_core::abi::PermissionByte [auto]
 impl core::marker::UnsafeUnpin for hopper_core::abi::Program [auto]
 impl core::marker::UnsafeUnpin for hopper_core::abi::TokenAccount [auto]
 impl core::marker::UnsafeUnpin for hopper_core::abi::UntypedAddress [auto]
@@ -1133,6 +1145,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::Authority [au
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::FingerprintTransition [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::LayoutFingerprint [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::Mint [auto]
+impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::PermissionByte [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::Program [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::TokenAccount [auto]
 impl core::panic::unwind_safe::RefUnwindSafe for hopper_core::abi::UntypedAddress [auto]
@@ -1222,6 +1235,7 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_core::abi::Authority [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::abi::FingerprintTransition [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::abi::LayoutFingerprint [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::abi::Mint [auto]
+impl core::panic::unwind_safe::UnwindSafe for hopper_core::abi::PermissionByte [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::abi::Program [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::abi::TokenAccount [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_core::abi::UntypedAddress [auto]
@@ -1963,6 +1977,10 @@ pub const fn hopper_core::abi::LayoutFingerprint::as_bytes(&self) -> &[u8; 8]
 pub const fn hopper_core::abi::LayoutFingerprint::differs_from(&self, other: &hopper_core::abi::LayoutFingerprint) -> bool
 pub const fn hopper_core::abi::LayoutFingerprint::from_bytes(bytes: [u8; 8]) -> Self
 pub const fn hopper_core::abi::LayoutFingerprint::matches(&self, other: &hopper_core::abi::LayoutFingerprint) -> bool
+pub const fn hopper_core::abi::PermissionByte::allows(byte: u8, required: u8) -> bool
+pub const fn hopper_core::abi::PermissionByte::enabled(byte: u8) -> bool
+pub const fn hopper_core::abi::PermissionByte::encode(flags: u8, enabled: bool) -> core::result::Result<u8, hopper_runtime::error::ProgramError>
+pub const fn hopper_core::abi::PermissionByte::flags(byte: u8) -> u8
 pub const fn hopper_core::abi::TypedAddress::as_bytes(&self) -> &[u8; 32]
 pub const fn hopper_core::abi::TypedAddress::cast<U>(self) -> hopper_core::abi::TypedAddress<U>
 pub const fn hopper_core::abi::TypedAddress::new(bytes: [u8; 32]) -> Self
@@ -2059,6 +2077,7 @@ pub const fn hopper_core::manifest::AccountDescriptor::cost_lint(self, current_d
 pub const fn hopper_core::manifest::AccountDescriptor::cost_profile(self, current_data_len: u32) -> hopper_core::manifest::CostProfile
 pub const fn hopper_core::manifest::AccountDescriptor::deprecated(self) -> Self
 pub const fn hopper_core::manifest::AccountDescriptor::expect_owned_by(self, owner: [u8; 32]) -> hopper_core::manifest::AccountExpectation
+pub const fn hopper_core::manifest::AccountDescriptor::final_tag(&self) -> core::option::Option<u8>
 pub const fn hopper_core::manifest::AccountDescriptor::fingerprint(self) -> hopper_core::manifest::LayoutFingerprint
 pub const fn hopper_core::manifest::AccountDescriptor::has_dynamic_tail(self) -> bool
 pub const fn hopper_core::manifest::AccountDescriptor::headered(name: &'static str, disc: u8, version: u16, body_size: u32, layout_id: [u8; 8]) -> Self
@@ -2066,6 +2085,12 @@ pub const fn hopper_core::manifest::AccountDescriptor::idl_node(self) -> hopper_
 pub const fn hopper_core::manifest::AccountDescriptor::is_compact(self) -> bool
 pub const fn hopper_core::manifest::AccountDescriptor::is_headered(self) -> bool
 pub const fn hopper_core::manifest::AccountDescriptor::with_dynamic_tail(self) -> Self
+pub const fn hopper_core::manifest::AccountDescriptor::with_epoch16(self) -> Self
+pub const fn hopper_core::manifest::AccountDescriptor::with_epoch8(self) -> Self
+pub const fn hopper_core::manifest::AccountDescriptor::with_final_tag(self) -> Self
+pub const fn hopper_core::manifest::AccountDescriptor::with_packed_epoch(self) -> Self
+pub const fn hopper_core::manifest::AccountDescriptor::with_tag0(self) -> Self
+pub const fn hopper_core::manifest::AccountDescriptor::with_tag9(self) -> Self
 pub const fn hopper_core::manifest::DescriptorGroup::fingerprint(&self) -> hopper_core::manifest::LayoutFingerprint
 pub const fn hopper_core::manifest::DescriptorGroup::is_empty(&self) -> bool
 pub const fn hopper_core::manifest::DescriptorGroup::len(&self) -> usize
@@ -2101,6 +2126,8 @@ pub const fn hopper_core::placement::PageGeometry::locate(self, id: u64) -> (u64
 pub const fn hopper_core::placement::PageGeometry::new(slots: u16, lanes: u16) -> core::option::Option<Self>
 pub const fn hopper_core::placement::PageGeometry::page_mask(self) -> u8
 pub const fn hopper_core::placement::PageGeometry::with_mask(slots: u16, page_mask: u8) -> core::option::Option<Self>
+pub const fn hopper_core::placement::packed_page_fingerprint(seed: [u8; 8]) -> [u8; 8]
+pub const fn hopper_core::placement::packed_page_seed(fingerprint: [u8; 8]) -> [u8; 8]
 pub const fn hopper_core::policy::Capability::mask(self) -> u32
 pub const fn hopper_core::policy::Capability::name(self) -> &'static str
 pub const fn hopper_core::policy::CapabilitySet::bits(&self) -> u32
@@ -2250,7 +2277,13 @@ pub const hopper_core::manifest::AccountLayoutEntry::SIZE: usize = 31
 pub const hopper_core::manifest::ENTRY_FLAG_COMPACT: u32 = 1u32
 pub const hopper_core::manifest::ENTRY_FLAG_DEPRECATED: u32 = 8u32
 pub const hopper_core::manifest::ENTRY_FLAG_DYNAMIC_TAIL: u32 = 4u32
+pub const hopper_core::manifest::ENTRY_FLAG_EPOCH16: u32 = 16u32
+pub const hopper_core::manifest::ENTRY_FLAG_EPOCH8: u32 = 32u32
+pub const hopper_core::manifest::ENTRY_FLAG_FINAL_TAG: u32 = 512u32
 pub const hopper_core::manifest::ENTRY_FLAG_HEADERED: u32 = 2u32
+pub const hopper_core::manifest::ENTRY_FLAG_PACKED_EPOCH: u32 = 64u32
+pub const hopper_core::manifest::ENTRY_FLAG_TAG0: u32 = 256u32
+pub const hopper_core::manifest::ENTRY_FLAG_TAG9: u32 = 128u32
 pub const hopper_core::manifest::HEADER_FLAG_GOVERNED: u32 = 1u32
 pub const hopper_core::manifest::HEADER_FLAG_HAS_SCHEMA_HASH: u32 = 2u32
 pub const hopper_core::manifest::ProgramManifestHeader::SIZE: usize = 80
@@ -3424,6 +3457,7 @@ pub hopper_core::manifest::DescriptorIdlNode::body_offset: u8
 pub hopper_core::manifest::DescriptorIdlNode::body_size: u32
 pub hopper_core::manifest::DescriptorIdlNode::deprecated: bool
 pub hopper_core::manifest::DescriptorIdlNode::disc: u8
+pub hopper_core::manifest::DescriptorIdlNode::final_tag: core::option::Option<u8>
 pub hopper_core::manifest::DescriptorIdlNode::fingerprint: hopper_core::manifest::LayoutFingerprint
 pub hopper_core::manifest::DescriptorIdlNode::has_dynamic_tail: bool
 pub hopper_core::manifest::DescriptorIdlNode::kind: hopper_core::manifest::LayoutKind
@@ -3627,6 +3661,7 @@ pub struct hopper_core::abi::FieldRef<'a> { .. }
 pub struct hopper_core::abi::FingerprintTransition {}
 pub struct hopper_core::abi::LayoutFingerprint { .. }
 pub struct hopper_core::abi::Mint;
+pub struct hopper_core::abi::PermissionByte;
 pub struct hopper_core::abi::Program;
 pub struct hopper_core::abi::TokenAccount;
 pub struct hopper_core::abi::TypedAddress<T> { .. }
@@ -3798,6 +3833,7 @@ pub struct hopper_core::prelude::MigratingAccount<'a, From, To> where From: hopp
 pub struct hopper_core::prelude::Mint;
 pub struct hopper_core::prelude::Mut<I> { .. }
 pub struct hopper_core::prelude::PackedMap<'a, K: hopper_native::pod::Pod + hopper_core::account::FixedLayout + core::cmp::PartialEq, V: hopper_native::pod::Pod + hopper_core::account::FixedLayout> { .. }
+pub struct hopper_core::prelude::PermissionByte;
 pub struct hopper_core::prelude::PhasedFrame<'a, P> { .. }
 pub struct hopper_core::prelude::PolicyPackDescriptor {}
 pub struct hopper_core::prelude::PostMutationValidator<const N: usize> { .. }

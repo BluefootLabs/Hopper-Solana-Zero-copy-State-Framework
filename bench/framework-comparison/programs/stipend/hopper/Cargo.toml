@@ -1,0 +1,22 @@
+[package]
+name = "stipend-hopper"
+version = "0.0.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "A token stipend on Hopper: an account that stores its own seeds and signs for the purse it pays from."
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# Lead the account with the nine-byte header and its stored fingerprint.
+# The default build stores no header: the bump and a final tag close the
+# account.
+header9 = []
+
+[dependencies]
+hopper = { workspace = true, features = ["proc-macros"] }
+
+[lints]
+workspace = true

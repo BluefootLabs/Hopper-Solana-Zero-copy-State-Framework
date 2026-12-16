@@ -1399,6 +1399,18 @@ pub const fn hopper_schema::InstructionEffectKind::as_str(self) -> &'static str
 pub const fn hopper_schema::LayoutFingerprint::from_manifest(manifest: &hopper_schema::LayoutManifest) -> Self
 pub const fn hopper_schema::LayoutFingerprint::is_identical(&self, other: &Self) -> bool
 pub const fn hopper_schema::LayoutFingerprint::wire_matches_but_semantics_differ(&self, other: &Self) -> bool
+pub const fn hopper_schema::LayoutManifest::final_tag(&self) -> core::option::Option<u8>
+pub const fn hopper_schema::LayoutManifest::has_epoch16(&self) -> bool
+pub const fn hopper_schema::LayoutManifest::has_epoch8(&self) -> bool
+pub const fn hopper_schema::LayoutManifest::has_packed_epoch(&self) -> bool
+pub const fn hopper_schema::LayoutManifest::has_seeded_tag9(&self) -> bool
+pub const fn hopper_schema::LayoutManifest::has_short_header(&self) -> bool
+pub const fn hopper_schema::LayoutManifest::has_tag0(&self) -> bool
+pub const fn hopper_schema::LayoutManifest::has_tag9(&self) -> bool
+pub const fn hopper_schema::LayoutManifest::header_prefix_len(&self) -> usize
+pub const fn hopper_schema::LayoutManifest::initial_tag(&self) -> u8
+pub const fn hopper_schema::LayoutManifest::initial_version_byte(&self) -> u8
+pub const fn hopper_schema::LayoutManifest::layout_id_offset(&self) -> usize
 pub const fn hopper_schema::LayoutStabilityGrade::name(self) -> &'static str
 pub const fn hopper_schema::LintSeverity::name(self) -> &'static str
 pub const fn hopper_schema::ManifestRegistry::empty() -> Self
@@ -1559,8 +1571,10 @@ pub fn hopper_schema::InstructionDescriptor::account_placement(&self, index: usi
 pub fn hopper_schema::InstructionDescriptor::contention_profile(&self) -> hopper_schema::ContentionProfile
 pub fn hopper_schema::InstructionDescriptor::derive_account(&self, index: usize, program_id: &[u8; 32], accounts: &[core::option::Option<[u8; 32]>], arguments: &[&[u8]]) -> core::result::Result<[u8; 32], hopper_schema::DeriveError>
 pub fn hopper_schema::InstructionDescriptor::effective_writable(&self, account_index: usize, declared_writable: bool) -> bool
+pub fn hopper_schema::LayoutManifest::header_len(&self) -> usize
 pub fn hopper_schema::LayoutManifest::header_prefix(&self) -> [u8; 12]
 pub fn hopper_schema::LayoutManifest::is_headered(&self) -> bool
+pub fn hopper_schema::LayoutManifest::matches_tag0(&self, data: &[u8]) -> bool
 pub fn hopper_schema::LayoutManifest::named_by_fingerprint(&self) -> bool
 pub fn hopper_schema::LayoutStabilityGrade::compute(manifest: &hopper_schema::LayoutManifest) -> Self
 pub fn hopper_schema::ManifestRegistry::find_by_disc(&self, disc: u8) -> core::option::Option<&hopper_schema::LayoutManifest>
@@ -1634,6 +1648,7 @@ pub fn hopper_schema::codama_idl::CodamaIdl::validate(&self) -> core::result::Re
 pub fn hopper_schema::decode_account_fields<'a, const N: usize>(data: &'a [u8], manifest: &'a hopper_schema::LayoutManifest) -> (usize, [core::option::Option<hopper_schema::DecodedField<'a>>; N])
 pub fn hopper_schema::decode_allowed(expected: &hopper_core::manifest::LayoutFingerprint, advertised: &hopper_core::manifest::LayoutFingerprint) -> bool
 pub fn hopper_schema::decode_header(data: &[u8]) -> core::option::Option<hopper_schema::DecodedHeader>
+pub fn hopper_schema::decode_layout_header(data: &[u8], layout: &hopper_schema::LayoutManifest) -> core::option::Option<hopper_schema::DecodedHeader>
 pub fn hopper_schema::decode_segments<const N: usize>(data: &[u8]) -> core::option::Option<(usize, [hopper_schema::DecodedSegment; N])>
 pub fn hopper_schema::format_header(data: &[u8]) -> core::option::Option<hopper_schema::DecodedHeader>
 pub fn hopper_schema::format_segment_map<const N: usize>(data: &[u8]) -> core::option::Option<hopper_schema::SegmentMap<N>>

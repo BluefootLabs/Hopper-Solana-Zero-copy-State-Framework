@@ -10,20 +10,20 @@
 //! set of seeds leaves `any_bump` out.
 //!
 //! - `seeds = [SEED, authority: Address]` on the layout declares the
-//!   derivation. The authority and the bump are stored after the layout's
+//!   derivation. The authority and a final tag are stored after the layout's
 //!   fields, in a block the handler reads through `seeds()` and no mutable
 //!   borrow of `Counter` covers.
 //! - `init` creates the account when the context binds, before
 //!   `initialize` runs: it signs the creation with the seeds and the bump
-//!   the instruction carries, and stores the authority and the bump in the
+//!   the instruction carries, and stores the authority and the tag in the
 //!   same step. The System program accepting that signature is the proof
 //!   that this account sits at an address those seeds derive. The System
 //!   program zero-fills the allocation, so the count starts at zero.
 //! - `seeds = [SEED, authority]` on `increment` names a layout that stores
-//!   its seeds, so the context checks the owner and the layout fingerprint,
+//!   its seeds, so the context checks the owner, the length and the tag,
 //!   which show the account is one this program created, then compares the
 //!   signer with the stored authority. No hash runs on the update.
-//! - The account is 50 bytes: 9-byte header, count, authority, bump. The
+//! - The account is 41 bytes: count, authority, final tag. The
 //!   32 stored bytes are what the update no longer hashes for.
 //!
 //! Instruction data: `[0, bump]` initializes, `[1]` increments. Both
@@ -38,7 +38,7 @@ hopper::nostd_runtime!();
 
 pub const SEED: &[u8] = b"counter";
 
-#[account(tag9, seeds = [SEED, authority: Address], any_bump)]
+#[account(tag0, seeds = [SEED, authority: Address], any_bump)]
 pub struct Counter {
     pub count: u64,
 }

@@ -10,7 +10,7 @@ impl<'a, T, const N: usize> core::default::Default for hopper::prelude::HopperAu
 impl<'a, T, const N: usize> core::marker::Copy for hopper::prelude::HopperAuthoringVec<'a, T, N> where T: hopper_runtime::tail::TailCodec + core::marker::Copy + core::default::Default + core::marker::Copy
 impl<'a, T, const N: usize> core::marker::Freeze for hopper::prelude::HopperAuthoringVec<'a, T, N> where T: core::marker::Freeze [auto]
 impl<'a, T, const N: usize> core::marker::Send for hopper::prelude::HopperAuthoringVec<'a, T, N> where T: core::marker::Send [auto]
-impl<'a, T, const N: usize> core::marker::StructuralPartialEq for hopper::prelude::HopperAuthoringVec<'a, T, N> where T: hopper_runtime::tail::TailCodec + core::marker::Copy + core::default::Default
+impl<'a, T, const N: usize> core::marker::StructuralPartialEq for hopper::prelude::HopperAuthoringVec<'a, T, N> where T: hopper_runtime::tail::TailCodec + core::marker::Copy + core::default::Default + core::cmp::PartialEq
 impl<'a, T, const N: usize> core::marker::Sync for hopper::prelude::HopperAuthoringVec<'a, T, N> where T: core::marker::Sync [auto]
 impl<'a, T, const N: usize> core::marker::Unpin for hopper::prelude::HopperAuthoringVec<'a, T, N> where T: core::marker::Unpin [auto]
 impl<'a, T, const N: usize> core::marker::UnsafeUnpin for hopper::prelude::HopperAuthoringVec<'a, T, N> where T: core::marker::UnsafeUnpin [auto]
@@ -473,6 +473,7 @@ pub use hopper::prelude::MEMO_PROGRAM_ID = hopper_memo::MEMO_PROGRAM_ID
 pub use hopper::prelude::Memo = hopper_memo::Memo
 pub use hopper::prelude::OneOf = hopper_runtime::choice::OneOf
 pub use hopper::prelude::OptionByte = hopper_runtime::option_byte::OptionByte
+pub use hopper::prelude::PermissionByte = hopper_core::abi::permissions::PermissionByte
 pub use hopper::prelude::Pod = hopper_native::pod::Pod
 pub use hopper::prelude::Program = hopper_runtime::account_wrappers::Program
 pub use hopper::prelude::ProgramError = hopper_runtime::error::ProgramError

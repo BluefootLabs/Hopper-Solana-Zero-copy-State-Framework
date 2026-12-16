@@ -278,6 +278,15 @@ fn account_u64(account: &Account, offset: u32) -> u64 {
     u64::from_le_bytes(account_bytes(account, offset, 8).try_into().unwrap())
 }
 
+/// Slots a claim holds its reservation for.
+const CLAIM_LEASE_SLOTS: u64 = 5;
+
+/// The slot the test VM's clock reads. A claim's lease counts from it,
+/// and the VM does not start at slot zero.
+fn clock_slot(fixture: &mut Fixture) -> u64 {
+    fixture.svm.mollusk_mut().sysvars().clock.slot
+}
+
 fn instruction_snapshot(fixture: &Fixture, instruction: &Instruction) -> Bank {
     instruction
         .accounts
@@ -616,7 +625,7 @@ fn setup_open_native_intent_with_canonical_token_2022_route() -> Option<Fixture>
 fn claim_ix(f: &Fixture) -> Instruction {
     let mut args = Vec::new();
     args.extend_from_slice(&0u16.to_le_bytes());
-    args.extend_from_slice(&5u64.to_le_bytes());
+    args.extend_from_slice(&CLAIM_LEASE_SLOTS.to_le_bytes());
     ix(
         f.program_id,
         3,
@@ -958,6 +967,7 @@ fn compiled_full_lifecycle_initializes_creates_claims_executes_and_reclaims() {
         return;
     };
 
+    let claimed_at = clock_slot(&mut f);
     let claim = claim_ix(&f);
     assert!(process(&mut f, &claim).succeeded(), "claim failed");
     assert_eq!(
@@ -970,7 +980,7 @@ fn compiled_full_lifecycle_initializes_creates_claims_executes_and_reclaims() {
     );
     assert_eq!(
         account_u64(&f.bank[&f.shard], IntentShard::CLAIM_EXPIRIES_ABS_OFFSET),
-        5,
+        claimed_at + CLAIM_LEASE_SLOTS,
     );
     assert_eq!(
         account_u64(&f.bank[&f.shard], IntentShard::REVISIONS_ABS_OFFSET),
@@ -1065,6 +1075,7 @@ fn compiled_claim_release_cancel_and_reclaim_lifecycle() {
         return;
     };
 
+    let claimed_at = clock_slot(&mut f);
     let claim = claim_ix(&f);
     assert!(process(&mut f, &claim).succeeded(), "claim failed");
     assert_eq!(
@@ -1080,9 +1091,12 @@ fn compiled_claim_release_cancel_and_reclaim_lifecycle() {
     assert_custom_error(&result, ClaimStillActive::CODE);
     assert_instruction_rolled_back(&result, &before_release);
 
-    // The claim was created at slot 0 with a five-slot lease. Hopper must use
-    // the real Clock sysvar in the SBF frame before releasing it at slot 6.
-    f.svm.mollusk_mut().warp_to_slot(6);
+    // The claim holds a five-slot lease from the slot it was made in.
+    // Hopper must use the real Clock sysvar in the SBF frame before
+    // releasing it one slot after the lease ends.
+    f.svm
+        .mollusk_mut()
+        .warp_to_slot(claimed_at + CLAIM_LEASE_SLOTS + 1);
     let result = process(&mut f, &release);
     assert!(
         result.succeeded(),

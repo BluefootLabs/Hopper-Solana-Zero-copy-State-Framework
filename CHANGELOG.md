@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## Unreleased
 
+- Add `#[account(tag0, ..)]` for fixed accounts that store no header. With `bind = b"word"` the layout is bound to its address through `Type::BOUND_SEED`, the word and the eight fingerprint bytes, and stores nothing that names it. The default counter drops from 18 to 9 bytes. With declared seeds the account closes with one tag byte taken from the fingerprint. The vault drops from 58 to 49 bytes. Both forms load on the exact length. Existing accounts keep their declaration.
+- Add `keep_bump` to keep the creation bump before the final tag, so an account with no header can sign for its own address. The stipend fixture signs a token transfer from a 50-byte account.
+- Compare every layout a program's contexts name when the program builds. Two layouts that one account's bytes could satisfy stop the build. `salt = N` moves the tag of one of two tagged layouts that share a length.
+- Refuse `migrate_layout` and the epoch migrations for a layout with no header. Nothing in such an account holds a version.
+- Mark a layout with no header in the manifest with `"headerLen": 0` and its `finalTag`. Generated TypeScript, Kotlin, Rust, Python, Go and C clients hold such an account to its exact length and final tag. The Codama IDL tells these accounts by size and by the constant in the last byte, and gives that byte's field its value as a default so a rendered encoder writes it. The Anchor IDL lists them as types. Output for a program without the form is unchanged.
+- Read every header form in `hopper manager identify`, `decode`, `accounts list` and `accounts read`. The four commands took the nine-byte header for a sixteen-byte one and refused accounts shorter than sixteen bytes. `accounts list` now filters on what each layout stores: the size, and the fingerprint or the final tag at its own offset.
+- Check the final tag and the bound seed in the benchmark verifier and in the devnet fixture runners. Add a devnet runner for the stipend.
+- Note in `hopper port --idl` output that accounts the program adds can leave the header out. The Quasar starter's vault uses `tag0, keep_bump` and is 42 bytes.
+
 - Add `seed_pair` for a final `u64` PDA seed and an immutable `u64` instruction value. Stored pairs take six or sixteen bytes. Both encodings have a full layout ID, and generated CPI signers recover the original eight seed bytes.
 - Allow bind-time PDA creation to use a typed sibling field such as `treasury.proposal_nonce`. The generated reader takes a checked borrow and copies the field's wire bytes before the CPI.
 - Keep the bump at the end of both paired layouts. A cut followed by zero-filled growth now fails with `InvalidSeeds`. [Replay](audit/seed-boundary-2026-12-16/README.md)

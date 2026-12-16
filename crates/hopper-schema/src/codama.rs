@@ -923,6 +923,17 @@ fn write_layout_array(f: &mut fmt::Formatter<'_>, layouts: &[LayoutManifest]) ->
         writeln!(f, "\"totalSize\": {},", l.total_size)?;
         write_indent(f, 3)?;
         writeln!(f, "\"hasDynamicTail\": {},", l.has_dynamic_tail)?;
+        // A layout with no header says so, since `disc` above is not
+        // stored in its accounts. A reader that predates the form still
+        // has the offsets, which begin at zero.
+        if l.has_tag0() {
+            write_indent(f, 3)?;
+            writeln!(f, "\"headerLen\": 0,")?;
+            if let Some(tag) = l.final_tag() {
+                write_indent(f, 3)?;
+                writeln!(f, "\"finalTag\": {tag},")?;
+            }
+        }
         write_indent(f, 3)?;
         writeln!(f, "\"fieldCount\": {},", l.field_count)?;
         write_indent(f, 3)?;
@@ -1898,6 +1909,7 @@ fn layout_kind_str(kind: LayoutKind) -> &'static str {
     match kind {
         LayoutKind::Compact => "compact",
         LayoutKind::Headered => "headered",
+        LayoutKind::Bare => "bare",
     }
 }
 
@@ -1921,6 +1933,9 @@ impl<'a> fmt::Display for DescriptorMetadataJson<'a> {
         writeln!(f, "  \"disc\": {},", n.disc)?;
         writeln!(f, "  \"version\": {},", n.version)?;
         writeln!(f, "  \"kind\": \"{}\",", layout_kind_str(n.kind))?;
+        if let Some(tag) = n.final_tag {
+            writeln!(f, "  \"finalTag\": {tag},")?;
+        }
         writeln!(f, "  \"bodyOffset\": {},", n.body_offset)?;
         writeln!(f, "  \"bodySize\": {},", n.body_size)?;
         writeln!(f, "  \"fixedSize\": {},", n.body_size)?;

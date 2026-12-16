@@ -832,6 +832,43 @@ impl LayoutManifest {
             && self.fields[0].offset == 9
     }
 
+    /// No header: the first field is the first byte of the account, and
+    /// an account is exactly [`Self::total_size`] bytes long.
+    pub const fn has_tag0(&self) -> bool {
+        !self.has_dynamic_tail && !self.fields.is_empty() && self.fields[0].offset == 0
+    }
+
+    /// The byte that closes an account of a layout with no header which
+    /// stores its seeds: the high bit and six bits of the fingerprint.
+    /// The last row, named `tag`, is that byte. A layout with no header
+    /// and no seeds stores nothing that names it: its address does.
+    pub const fn final_tag(&self) -> Option<u8> {
+        if !self.has_tag0() || self.disc != SEEDED_DISC {
+            return None;
+        }
+        let last = &self.fields[self.fields.len() - 1];
+        if const_str_eq(last.name, "tag")
+            && last.size == 1
+            && last.offset as usize + 1 == self.total_size
+        {
+            Some(0x80 | (self.layout_id[0] & 0x3f))
+        } else {
+            None
+        }
+    }
+
+    /// Whether `data` is an account of this layout as far as its stored
+    /// bytes say, for a layout with no header: the exact length, and the
+    /// final tag when the layout has one.
+    pub fn matches_tag0(&self, data: &[u8]) -> bool {
+        self.has_tag0()
+            && data.len() == self.total_size
+            && match self.final_tag() {
+                Some(tag) => data.last() == Some(&tag),
+                None => true,
+            }
+    }
+
     /// The reserved tag names version one at epoch one. Unlike unseeded
     /// layouts it cannot also accept 0x1d, a possible compact discriminator.
     pub const fn has_seeded_tag9(&self) -> bool {
@@ -915,7 +952,9 @@ impl LayoutManifest {
 
     /// Header length including the discriminator.
     pub fn header_len(&self) -> usize {
-        if self.has_tag9() {
+        if self.has_tag0() {
+            0
+        } else if self.has_tag9() {
             9
         } else if self.has_packed_epoch() {
             10
@@ -945,7 +984,8 @@ impl LayoutManifest {
             };
             i += 1;
         }
-        self.has_short_header() || (first != Some(1) && self.total_size >= HEADER_LEN)
+        self.has_short_header()
+            || (!self.has_tag0() && first != Some(1) && self.total_size >= HEADER_LEN)
     }
 
     /// Whether the discriminator alone does not name this layout: it has
@@ -1137,7 +1177,11 @@ pub fn requires_migration(older: &LayoutManifest, newer: &LayoutManifest) -> boo
 /// compatibility of the prefix.
 #[inline]
 pub const fn is_backward_readable(older: &LayoutManifest, newer: &LayoutManifest) -> bool {
+    // A layout with no header is read at its exact length, so no reader
+    // of an older one accepts a longer account.
     if older.disc != newer.disc
+        || older.has_tag0()
+        || newer.has_tag0()
         || older.has_tag9() != newer.has_tag9()
         || older.has_packed_epoch() != newer.has_packed_epoch()
         || older.has_epoch8() != newer.has_epoch8()
@@ -1717,7 +1761,33 @@ pub fn identify_account<'a>(
         }
         i += 1;
     }
-    None
+    // No fingerprint matched. A layout with no header is told by its
+    // length and its final tag, which name it only when one layout here
+    // fits. A final tag is six bits and a bare length is weaker still,
+    // so a tagged match is preferred and two of a kind name nothing.
+    let mut found: Option<(usize, &'a LayoutManifest)> = None;
+    let mut tagged = false;
+    let mut twice = false;
+    let mut j = 0;
+    while j < manifests.len() {
+        let m = &manifests[j];
+        if m.matches_tag0(data) {
+            let has_tag = m.final_tag().is_some();
+            if found.is_none() || (has_tag && !tagged) {
+                found = Some((j, m));
+                tagged = has_tag;
+                twice = false;
+            } else if has_tag == tagged {
+                twice = true;
+            }
+        }
+        j += 1;
+    }
+    if twice {
+        None
+    } else {
+        found
+    }
 }
 
 // -- Segment Inspector --
@@ -2040,8 +2110,12 @@ impl<'a, const N: usize> MigrationPlan<'a, N> {
             return plan;
         }
 
-        // Different discriminators -- incompatible
+        // Different discriminators -- incompatible. So is any change to
+        // a layout with no header: its address or its final tag names the
+        // exact layout, and neither holds a version to move.
         if older.disc != newer.disc
+            || older.has_tag0()
+            || newer.has_tag0()
             || older.has_tag9() != newer.has_tag9()
             || older.has_packed_epoch() != newer.has_packed_epoch()
             || older.has_epoch8() != newer.has_epoch8()
@@ -5270,7 +5344,7 @@ impl ProgramManifest {
         let header = decode_header(data)?;
         // Try layout_id match first (strongest)
         if let Some(m) = self.find_layout_by_id(&header.layout_id) {
-            return (!m.has_tag9()).then_some(m);
+            return (!m.has_tag9() && !m.has_tag0()).then_some(m);
         }
         // Layouts that declare seeds all carry one discriminator, so the
         // byte names one only when a single layout here has it. Their
@@ -5287,11 +5361,11 @@ impl ProgramManifest {
                 }
                 i += 1;
             }
-            return only.filter(|m| !m.has_tag9());
+            return only.filter(|m| !m.has_tag9() && !m.has_tag0());
         }
         // Fall back to disc match
         self.find_layout_by_disc(header.disc)
-            .filter(|m| !m.has_tag9())
+            .filter(|m| !m.has_tag9() && !m.has_tag0())
     }
 
     /// Find an instruction by tag.
@@ -6378,7 +6452,13 @@ pub trait SchemaExport: LayoutContract {
         // A dynamic tail changes the cost profile (realloc growth risk) and
         // the loaded-data-size recommendation (tail headroom); the manifest
         // carries the flag, so the projection must too.
-        if m.has_tag9() {
+        if m.has_tag0() {
+            if m.final_tag().is_some() {
+                descriptor.with_tag0().with_final_tag()
+            } else {
+                descriptor.with_tag0()
+            }
+        } else if m.has_tag9() {
             descriptor.with_tag9()
         } else if m.has_packed_epoch() {
             descriptor.with_packed_epoch()

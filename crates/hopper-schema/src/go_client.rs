@@ -203,7 +203,20 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Rol
     writeln!(f)?;
 
     writeln!(f, "func {assert}(data []byte) error {{")?;
-    if layout_is_compact(layout) {
+    if layout.has_tag0() {
+        writeln!(f, "\tif len(data) < {total_size} {{")?;
+        writeln!(f, "\t\treturn ErrBufferTooSmall")?;
+        writeln!(f, "\t}}")?;
+        writeln!(f, "\tif len(data) != {total_size} {{")?;
+        writeln!(f, "\t\treturn fmt.Errorf(\"%w: expected %d got %d\", ErrCompactSizeMismatch, {total_size}, len(data))")?;
+        writeln!(f, "\t}}")?;
+        if let Some(tag) = layout.final_tag() {
+            writeln!(f, "\tif data[{total_size}-1] != {tag} {{")?;
+            writeln!(f, "\t\treturn fmt.Errorf(\"%w: expected %d got %d\", ErrDiscriminatorMismatch, {tag}, data[{total_size}-1])")?;
+            writeln!(f, "\t}}")?;
+        }
+        writeln!(f, "\treturn nil")?;
+    } else if layout_is_compact(layout) {
         writeln!(f, "\tif len(data) == 0 || len(data) < {total_size} {{")?;
         writeln!(f, "\t\treturn ErrBufferTooSmall")?;
         writeln!(f, "\t}}")?;

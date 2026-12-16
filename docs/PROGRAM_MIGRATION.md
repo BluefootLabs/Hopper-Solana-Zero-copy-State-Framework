@@ -329,6 +329,11 @@ Choose a headered or compact layout consciously. Headered layouts carry a
 wire format must remain unchanged. A framework change does not make old account
 bytes compatible automatically.
 
+An account the program adds can leave the header out with `tag0`. It is
+nine bytes smaller. It cannot migrate in place, because nothing in the
+account holds a version. `hopper port --idl` notes the choice in the
+source it writes.
+
 Use bounded strings/vectors for capped variable fields, and explicit final tails
 for deliberate remaining-byte formats. Export the manifest and generate clients
 for a new ABI. For an existing ABI, replay the original clients and check the

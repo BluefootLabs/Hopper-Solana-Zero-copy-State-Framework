@@ -297,6 +297,20 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         .filter(|(_, rule)| rule.distinct)
         .map(|(place, _)| place)
         .collect();
+    // What each field can hold, for the program-wide layout comparison.
+    let layout_rows: Vec<TokenStream> = types
+        .iter()
+        .map(|ty| match choice_of(ty) {
+            Some(choice) => {
+                let choice = with_static(quote!(#choice), info);
+                quote! { <#choice as ::hopper::__runtime::AccountChoice<'static>>::LAYOUTS }
+            }
+            None => {
+                let ty = with_static(quote!(#ty), info);
+                quote! { &[<#ty as ::hopper::__runtime::ChoiceArm<'static>>::LAYOUT] }
+            }
+        })
+        .collect();
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     let arm = quote! { ::hopper::__runtime::ChoiceArm<#info> };
 
@@ -542,6 +556,9 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         {
             const COUNT: usize = #count;
             const DISTINCT: &'static [usize] = &[#(#distinct_places),*];
+            const LAYOUTS: &'static [
+                &'static [::core::option::Option<::hopper::__runtime::layout::LayoutFacts>]
+            ] = &[#(#layout_rows),*];
 
             #[inline(always)]
             fn bind_group(

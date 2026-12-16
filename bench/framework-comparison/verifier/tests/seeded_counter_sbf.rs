@@ -289,7 +289,7 @@ fn the_same_bytes_elsewhere_are_not_a_counter() {
         }
     }
     let controls = (0..(end - 8).min(2)).map(|byte| (byte, 1));
-    for (byte, mask) in controls.chain(layout_bits::mutations(HEADER)) {
+    for (byte, mask) in controls.chain(layout_bits::header_mutations(HEADER)) {
         let mut other_layout = account.clone();
         other_layout.data[byte] ^= mask;
         assert_eq!(

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15 23:53 UTC",
+  "generated": "2026-12-16 12:24 UTC",
   "toolchain": {
     "cargo-build-sbf": "cargo-build-sbf 4.6.0",
     "platform-tools": "v1.57",
@@ -21,7 +21,7 @@
   "source_commit": "cac37fd5be4912f64d697c6f44364d57da0ff5e9",
   "source_tree_clean": false,
   "build_mode": "rebuilt",
-  "lockfile_sha256": "6a4fea593466e859b506a47e94ff0baaf8726ca1b24cae5685025ba63a724023",
+  "lockfile_sha256": "122db5532acb42288955a91510cf530b0eb11545d290465bd9ba17078525b278",
   "hello": [
     {
       "label": "Hopper (substrate, sBPFv3)",
@@ -66,25 +66,25 @@
     },
     {
       "label": "Hopper (macro, sBPFv3)",
-      "bytes": 3200,
+      "bytes": 3128,
       "so": "counter_hopper.so",
-      "elf_sha256": "8033981c8b6bdb132994b9a4cfa92391506abbdbaa3dff53564229af05869283",
-      "initialize": 1447,
-      "increment": 325,
-      "account_size": 18,
-      "minimum_lamports": 375950,
+      "elf_sha256": "31f2dd472eeae0370c45b823b6ac3384d823bc2e2ab35f42c87011b54d1fd79f",
+      "initialize": 1444,
+      "increment": 320,
+      "account_size": 9,
+      "minimum_lamports": 352775,
       "source": "measured here",
       "arch": "v3"
     },
     {
       "label": "Hopper (macro, sBPFv3, account walk)",
-      "bytes": 3904,
+      "bytes": 3832,
       "so": "counter_hopper.so",
-      "elf_sha256": "c876a67acfc227b6b073ad209bddca6db6c78cbeceb1a2826796a73645c2bfad",
-      "initialize": 1472,
-      "increment": 333,
-      "account_size": 18,
-      "minimum_lamports": 375950,
+      "elf_sha256": "79437fdb3113b5f7b1149aadbe9e5cdfb15d3d8fe510562e6bf686de86a641ec",
+      "initialize": 1469,
+      "increment": 328,
+      "account_size": 9,
+      "minimum_lamports": 352775,
       "source": "measured here",
       "arch": "v3"
     },
@@ -102,13 +102,13 @@
     },
     {
       "label": "Hopper (macro, stored seeds, any bump, sBPFv3)",
-      "bytes": 3008,
+      "bytes": 2952,
       "so": "counter_hopper_seeded_any.so",
-      "elf_sha256": "1205609d6b30a6f67ad36e827cb63218f4b12e807bdc6444663d8db60b68a68c",
-      "initialize": 1457,
-      "increment": 165,
-      "account_size": 50,
-      "minimum_lamports": 458350,
+      "elf_sha256": "bfba87a36236c636c0f96fbb87c8de63547e4276a68bf1db3320f93517edbf76",
+      "initialize": 1454,
+      "increment": 161,
+      "account_size": 41,
+      "minimum_lamports": 435175,
       "source": "measured here",
       "arch": "v3"
     },
@@ -139,7 +139,7 @@
   ],
   "peer_grid": {
     "fixture_commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
-    "flows": "../../../audit/member-storage-2026-12-15/flows.json",
-    "flows_sha256": "ff32a67617fe310b2cea4c20c2d4125c46bba441bfea5563a6a12856e361f957"
+    "flows": "../../../audit/header-forms-2026-12-16/flows.json",
+    "flows_sha256": "1595fdf4469dfbd83943f41f638395dcb32312040c3bf4cc722214ae7d6c2d8c"
   }
 }

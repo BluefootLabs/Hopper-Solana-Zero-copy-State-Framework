@@ -1,9 +1,9 @@
 //! A PDA counter with the Hopper framework.
 //!
-//! One counter per authority at `["counter", authority]`. The two contexts
-//! declare everything that has to hold, and the handlers contain only the
-//! work: `increment` adds one, and `initialize` only logs, because `init`
-//! creates the account when the context binds.
+//! One counter per authority at `[Counter::BOUND_SEED, authority]`. The two
+//! contexts declare everything that has to hold, and the handlers contain
+//! only the work: `increment` adds one, and `initialize` only logs, because
+//! `init` creates the account when the context binds.
 //!
 //! What the declarations buy:
 //!
@@ -12,12 +12,12 @@
 //!   stores the bump in the `#[bump]` field. The seeds are proven by that
 //!   signature, so `initialize` pays for no separate derivation.
 //! - `bump = stored` on `increment` checks the address with one SHA-256
-//!   under the stored bump, after the owner and layout checks have shown the
-//!   account is one this program created.
+//!   under the stored bump, over a seed that carries the layout
+//!   fingerprint, after the owner and length checks.
 //! - `StateMut` holds the counter from bind until the handler returns, so
 //!   `increment` adds to the field in place and the layout is checked once.
-//! - The account carries Hopper's 9-byte header (discriminator, version,
-//!   epoch and layout fingerprint), so it is 18 bytes: header, bump, count.
+//! - The account stores no header and no tag. Its address carries the
+//!   layout fingerprint, so it is 9 bytes: bump, count.
 //!
 //! Instruction data: `[0, bump]` initializes, `[1]` increments. Both
 //! handlers log one line, the same observable work the reference programs
@@ -29,9 +29,10 @@ use hopper::substrate::log::log;
 
 hopper::nostd_runtime!();
 
-pub const SEED: &[u8] = b"counter";
-
-#[account(tag9, discriminator = 1)]
+// `bind` names the seed word. `Counter::BOUND_SEED` is that word and the
+// eight fingerprint bytes of the layout. The account stores neither: its
+// address holds them, and each field below has to derive it from them.
+#[account(tag0, discriminator = 1, bind = b"counter")]
 pub struct Counter {
     #[bump]
     pub bump: u8,
@@ -44,7 +45,7 @@ pub struct Initialize<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
 
-    #[account(init, payer = authority, seeds = [SEED, authority], bump = bump)]
+    #[account(init, payer = authority, seeds = [Counter::BOUND_SEED, authority], bump = bump)]
     pub counter: InitAccount<'info, Counter>,
 
     pub system_program: Program<'info, System>,
@@ -54,7 +55,7 @@ pub struct Initialize<'info> {
 pub struct Increment<'info> {
     pub authority: Signer<'info>,
 
-    #[account(seeds = [SEED, authority], bump = stored)]
+    #[account(seeds = [Counter::BOUND_SEED, authority], bump = stored)]
     pub counter: StateMut<'info, Counter>,
 }
 

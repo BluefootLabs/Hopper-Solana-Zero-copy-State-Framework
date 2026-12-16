@@ -216,7 +216,9 @@ These live in the Manifest only.
 library reads and its renderers generate clients from. It holds what Codama
 has a node for:
 
-- Accounts, with the Hopper header as the first bytes of the struct
+- Accounts, with the Hopper header as the first bytes of the struct. An
+  account with no header is told by its size and by the constant in its
+  last byte
 - Instructions with their accounts, arguments and discriminators
 - Fixed addresses and seeds, as default values and `pdas`
 - Account groups, as remaining accounts

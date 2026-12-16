@@ -129,11 +129,10 @@ fn run_list(
 
     let mut results: BTreeMap<String, LayoutResult> = BTreeMap::new();
     for layout in &targets {
-        let hits = get_program_accounts_by_disc(
+        let hits = get_program_accounts_by_identity(
             rpc_url,
             program_id,
-            layout.disc,
-            layout.fingerprint,
+            &layout.identity,
             layout.byte_size,
         )
         .map_err(|e| format!("getProgramAccounts({}): {e}", layout.name))?;
@@ -162,39 +161,18 @@ fn run_list(
 struct LayoutEntry {
     name: String,
     disc: u8,
-    /// The fingerprint at bytes 4 to 12 of the header, for a layout the
-    /// discriminator does not name: layouts that declare seeds all carry
-    /// one discriminator.
-    fingerprint: Option<[u8; 8]>,
+    /// The stored bytes that name this layout, as `memcmp` filters: an
+    /// offset and the bytes expected there. Empty for a layout with no
+    /// header and no final tag, which only its length selects.
+    identity: Vec<(u64, Vec<u8>)>,
     byte_size: Option<u64>,
 }
 
 /// The discriminator every layout that declares seeds carries.
 const SEEDED_DISC: u8 = hopper_schema::SEEDED_DISC;
 
-/// A headered layout's fingerprint from the manifest's `layoutId`, sixteen
-/// hex digits, when the layout carries the shared discriminator. A compact
-/// layout, whose first field sits at offset 1, has no header to match on.
-fn shared_disc_fingerprint(layout: &serde_json::Value, disc: u8) -> Option<[u8; 8]> {
-    if disc != SEEDED_DISC {
-        return None;
-    }
-    let first_field = layout
-        .get("fields")
-        .and_then(|v| v.as_array())
-        .and_then(|fields| {
-            fields
-                .iter()
-                .filter_map(|field| field.get("offset").and_then(|v| v.as_u64()))
-                .min()
-        });
-    let total = layout
-        .get("totalSize")
-        .or_else(|| layout.get("total_size"))
-        .and_then(|v| v.as_u64());
-    if first_field == Some(1) || total.is_some_and(|size| size < 16) {
-        return None;
-    }
+/// The manifest's `layoutId`, sixteen hex digits.
+fn layout_id(layout: &serde_json::Value) -> Option<[u8; 8]> {
     let hex = layout
         .get("layoutId")
         .or_else(|| layout.get("layout_id"))
@@ -207,6 +185,68 @@ fn shared_disc_fingerprint(layout: &serde_json::Value, disc: u8) -> Option<[u8; 
         *byte = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).ok()?;
     }
     Some(id)
+}
+
+/// What an account of this layout stores that names it. The first field's
+/// offset says which header leads the account, the same rule
+/// `hopper_schema::LayoutManifest` reads.
+fn stored_identity(layout: &serde_json::Value, disc: u8) -> Vec<(u64, Vec<u8>)> {
+    let fields = layout.get("fields").and_then(|v| v.as_array());
+    let offset_of = |field: &serde_json::Value| field.get("offset").and_then(|v| v.as_u64());
+    let first_field = fields.and_then(|fields| fields.iter().filter_map(offset_of).min());
+    let total = layout
+        .get("totalSize")
+        .or_else(|| layout.get("total_size"))
+        .and_then(|v| v.as_u64());
+    let id = layout_id(layout);
+    let fingerprint_at = |offset: u64| id.map(|id| (offset, id.to_vec()));
+    match first_field {
+        // No header. A layout that stores its seeds closes with a tag made
+        // from its fingerprint; any other is told by its length alone.
+        Some(0) => {
+            let last = fields.and_then(|fields| fields.iter().max_by_key(|field| offset_of(field)));
+            let closes_with_tag = last
+                .and_then(|field| field.get("name"))
+                .and_then(|v| v.as_str())
+                == Some("tag");
+            match (disc == SEEDED_DISC && closes_with_tag, total, id) {
+                (true, Some(total), Some(id)) if total > 0 => {
+                    vec![(total - 1, vec![0x80 | (id[0] & 0x3f)])]
+                }
+                _ => Vec::new(),
+            }
+        }
+        // The nine-byte header. Its first byte also holds the epoch, which
+        // has two accepted values for an unseeded layout, so the
+        // fingerprint after it is the filter.
+        Some(9) => {
+            let mut out = Vec::new();
+            if disc == SEEDED_DISC {
+                out.push((0, vec![disc]));
+            }
+            out.extend(fingerprint_at(1));
+            out
+        }
+        Some(10) => [Some((0, vec![disc])), fingerprint_at(2)]
+            .into_iter()
+            .flatten()
+            .collect(),
+        Some(11) => [Some((0, vec![disc])), fingerprint_at(3)]
+            .into_iter()
+            .flatten()
+            .collect(),
+        // A compact layout, whose first field sits at offset 1, has no
+        // fingerprint to match on. Under the wider headers the
+        // discriminator names the layout unless it is the shared one.
+        _ => {
+            let mut out = vec![(0, vec![disc])];
+            let compact = first_field == Some(1) || total.is_some_and(|size| size < 16);
+            if disc == SEEDED_DISC && !compact {
+                out.extend(fingerprint_at(4));
+            }
+            out
+        }
+    }
 }
 
 fn parse_layouts(manifest_json: &str) -> Result<Vec<LayoutEntry>, String> {
@@ -250,7 +290,7 @@ fn parse_layouts(manifest_json: &str) -> Result<Vec<LayoutEntry>, String> {
         out.push(LayoutEntry {
             name,
             disc,
-            fingerprint: shared_disc_fingerprint(layout, disc),
+            identity: stored_identity(layout, disc),
             byte_size,
         });
     }
@@ -261,36 +301,38 @@ fn parse_layouts(manifest_json: &str) -> Result<Vec<LayoutEntry>, String> {
 // RPC
 // ---------------------------------------------------------------------------
 
-/// Call `getProgramAccounts` with a 1-byte memcmp filter on byte 0,
-/// a second memcmp on the header fingerprint at byte 4 for a layout the
-/// discriminator does not name, and an optional `dataSize` filter.
+/// The `filters` array of a `getProgramAccounts` call, without its
+/// brackets. `bytes` is base58, the encoding the RPC reads by default.
+fn account_filters(identity: &[(u64, Vec<u8>)], data_size: Option<u64>) -> String {
+    let mut filters: Vec<String> = identity
+        .iter()
+        .map(|(offset, bytes)| {
+            format!(
+                r#"{{"memcmp":{{"offset":{offset},"bytes":"{}"}}}}"#,
+                bs58::encode(bytes).into_string()
+            )
+        })
+        .collect();
+    if let Some(size) = data_size {
+        filters.push(format!(r#"{{"dataSize":{size}}}"#));
+    }
+    filters.join(",")
+}
+
+/// Call `getProgramAccounts` with one `memcmp` filter for each stored
+/// byte run that names the layout and an optional `dataSize` filter.
 /// Returns the list of matching account pubkeys. We deliberately do not
 /// return data (base64 payloads balloon the response for minimal extra
 /// value; users who want the bytes follow up with `hopper inspect`).
-fn get_program_accounts_by_disc(
+fn get_program_accounts_by_identity(
     rpc_url: &str,
     program_id: &str,
-    disc_byte: u8,
-    fingerprint: Option<[u8; 8]>,
+    identity: &[(u64, Vec<u8>)],
     data_size: Option<u64>,
 ) -> Result<Vec<String>, String> {
-    let fingerprint_filter = match fingerprint {
-        Some(id) => format!(
-            r#",{{"memcmp":{{"offset":4,"bytes":"{}"}}}}"#,
-            bs58::encode(id).into_string()
-        ),
-        None => String::new(),
-    };
-    let data_size_filter = match data_size {
-        Some(n) => format!(r#",{{"dataSize":{n}}}"#),
-        None => String::new(),
-    };
-    // `bytes` is a base58-encoded one-byte value. base58 of a single
-    // byte never requires decoding complications; just encode
-    // directly.
-    let memcmp_bytes = bs58::encode([disc_byte]).into_string();
+    let filters = account_filters(identity, data_size);
     let body = format!(
-        r#"{{"jsonrpc":"2.0","id":1,"method":"getProgramAccounts","params":["{program_id}",{{"encoding":"base64","commitment":"confirmed","dataSlice":{{"offset":0,"length":0}},"filters":[{{"memcmp":{{"offset":0,"bytes":"{memcmp_bytes}"}}}}{fingerprint_filter}{data_size_filter}]}}]}}"#
+        r#"{{"jsonrpc":"2.0","id":1,"method":"getProgramAccounts","params":["{program_id}",{{"encoding":"base64","commitment":"confirmed","dataSlice":{{"offset":0,"length":0}},"filters":[{filters}]}}]}}"#
     );
     let resp = ureq::post(rpc_url)
         .set("Content-Type", "application/json")
@@ -427,5 +469,57 @@ mod tests {
         assert_eq!(layouts[3].byte_size, Some(40));
         assert_eq!(layouts[4].byte_size, None);
         assert!(parse_layouts(r#"{"layouts":[{"name":"Invalid","disc":257}]}"#).is_err());
+    }
+
+    /// Each header form is selected by the bytes it stores, at the offset
+    /// it stores them.
+    #[test]
+    fn account_listing_filters_on_what_each_layout_stores() {
+        let layouts = parse_layouts(
+            r#"{"layouts":[
+            {"name":"Wide","disc":3,"version":1,"layoutId":"0102030405060708","totalSize":24,
+             "hasDynamicTail":false,"fields":[{"name":"count","offset":16,"size":8}]},
+            {"name":"WideSeeded","disc":93,"version":1,"layoutId":"1112131415161718","totalSize":57,
+             "hasDynamicTail":false,"fields":[{"name":"count","offset":16,"size":8}]},
+            {"name":"Nine","disc":2,"version":1,"layoutId":"2122232425262728","totalSize":17,
+             "hasDynamicTail":false,"fields":[{"name":"count","offset":9,"size":8}]},
+            {"name":"NineSeeded","disc":93,"version":1,"layoutId":"3132333435363738","totalSize":50,
+             "hasDynamicTail":false,"fields":[{"name":"count","offset":9,"size":8}]},
+            {"name":"Compact","disc":4,"version":1,"layoutId":"4142434445464748","totalSize":9,
+             "hasDynamicTail":false,"fields":[{"name":"count","offset":1,"size":8}]},
+            {"name":"Bound","disc":1,"version":1,"layoutId":"5152535455565758","totalSize":9,
+             "hasDynamicTail":false,"fields":[{"name":"bump","offset":0,"size":1},
+             {"name":"count","offset":1,"size":8}]},
+            {"name":"Closed","disc":93,"version":1,"layoutId":"e162636465666768","totalSize":41,
+             "hasDynamicTail":false,"fields":[{"name":"count","offset":0,"size":8},
+             {"name":"authority","offset":8,"size":32},{"name":"tag","offset":40,"size":1}]}
+        ]}"#,
+        )
+        .unwrap();
+        let identity = |name: &str| {
+            let layout = layouts.iter().find(|layout| layout.name == name).unwrap();
+            (layout.identity.clone(), layout.byte_size)
+        };
+        let id = |first: u8| (0..8).map(|i| first + i).collect::<Vec<u8>>();
+        assert_eq!(identity("Wide"), (vec![(0, vec![3])], Some(24)));
+        assert_eq!(
+            identity("WideSeeded"),
+            (vec![(0, vec![93]), (4, id(0x11))], Some(57))
+        );
+        assert_eq!(identity("Nine"), (vec![(1, id(0x21))], Some(17)));
+        assert_eq!(
+            identity("NineSeeded"),
+            (vec![(0, vec![93]), (1, id(0x31))], Some(50))
+        );
+        assert_eq!(identity("Compact"), (vec![(0, vec![4])], Some(9)));
+        // Nothing stored names it: the length is the whole filter.
+        assert_eq!(identity("Bound"), (Vec::new(), Some(9)));
+        // 0x80 and the low six bits of the first fingerprint byte.
+        assert_eq!(identity("Closed"), (vec![(40, vec![0xa1])], Some(41)));
+        assert_eq!(
+            account_filters(&identity("Closed").0, Some(41)),
+            r#"{"memcmp":{"offset":40,"bytes":"3n"}},{"dataSize":41}"#
+        );
+        assert_eq!(account_filters(&[], Some(9)), r#"{"dataSize":9}"#);
     }
 }

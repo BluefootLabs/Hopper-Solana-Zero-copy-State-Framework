@@ -262,6 +262,11 @@ pub trait HopperLayout: Pod + FixedLayout {
     /// Fixed nine-byte header with a packed tag.
     const HEADER9: bool = false;
 
+    /// No leading header, with [`Self::HEADER9`], and no stored
+    /// fingerprint: a final tag for a layout that declares its seeds and
+    /// none for one that does not.
+    const HEADER0: bool = false;
+
     /// Alternate fingerprint for a 16-byte seed pair.
     const WIDE_PAIR_ID: Option<[u8; 8]> = None;
 
@@ -291,6 +296,22 @@ pub(crate) fn check_wire_header<T: HopperLayout>(data: &[u8]) -> Result<(), Prog
             }
             _ => T::LAYOUT_ID,
         };
+        if T::HEADER0 {
+            return if T::DISC == hopper_runtime::layout::SEEDED_DISC {
+                let exact = T::WIDE_PAIR_ID.is_some() || data.len() == T::LEN_WITH_HEADER;
+                if exact && data.last() == Some(&hopper_runtime::layout::seeded_tag(id)) {
+                    Ok(())
+                } else {
+                    Err(ProgramError::InvalidAccountData)
+                }
+            } else {
+                if data.len() == T::LEN_WITH_HEADER {
+                    Ok(())
+                } else {
+                    Err(ProgramError::InvalidAccountData)
+                }
+            };
+        }
         hopper_runtime::layout::check_tag9(
             data,
             T::DISC,

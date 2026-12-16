@@ -169,8 +169,12 @@ impl<'a> SegmentReader<'a> {
         Ok(out)
     }
 
-    /// Read the layout_id from the attached buffer.
+    /// Read the layout_id from the attached buffer. A layout with no
+    /// header stores none, so its manifest's own is returned.
     pub fn layout_id(&self) -> [u8; 8] {
+        if self.layout.has_tag0() {
+            return self.layout.layout_id;
+        }
         let mut id = [0u8; 8];
         let start = self.layout.layout_id_offset();
         id.copy_from_slice(&self.bytes[start..start + 8]);

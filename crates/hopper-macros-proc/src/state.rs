@@ -47,6 +47,16 @@ struct StateOptions {
     epoch8: bool,
     fixed_header: bool,
     tag9: bool,
+    /// `tag0`: no header leads the account and no fingerprint is stored.
+    /// Sets `tag9` too.
+    tag0: bool,
+    /// `bind = b"word"`: the seed word of a layout that declares no seeds.
+    /// `BOUND_SEED` is the word and the fingerprint, and an address derived
+    /// from it holds no other layout.
+    bind: Option<syn::LitByteStr>,
+    /// `salt = N`: folded into the fingerprint, to move a tag that another
+    /// layout of the program already has.
+    salt: Option<u64>,
     seed_pair: Option<syn::Ident>,
     /// Compact layouts only: opt into a program-managed dynamic tail
     /// (`[disc][fixed_head][tail]`) with no length prefix, typically overlaid
@@ -66,6 +76,10 @@ struct StateOptions {
     /// given, so one set of seeds can have accounts at several addresses.
     /// Without it creation requires the canonical bump.
     any_bump: bool,
+    /// `keep_bump`, with `tag0` and `seeds`: the seed block keeps the bump
+    /// creation was signed with, in the byte before the final tag, so the
+    /// account can sign for its own address.
+    keep_bump: bool,
 }
 
 /// One element of a layout's `seeds = [..]`.
@@ -97,7 +111,9 @@ const SEEDED_DISC: u8 = 0x5D;
 
 impl StateOptions {
     fn header_len(&self) -> TokenStream {
-        if self.tag9 {
+        if self.tag0 {
+            quote!(::hopper::__runtime::layout::TAG0_HEADER_LEN)
+        } else if self.tag9 {
             quote!(::hopper::__runtime::layout::TAG9_HEADER_LEN)
         } else if self.fixed_header {
             quote!(::hopper::__runtime::layout::PACKED_HEADER_LEN)
@@ -125,12 +141,16 @@ impl Default for StateOptions {
             epoch8: false,
             fixed_header: false,
             tag9: false,
+            tag0: false,
+            bind: None,
+            salt: None,
             seed_pair: None,
             compact: false,
             dynamic: false,
             accessors: false,
             seeds: None,
             any_bump: false,
+            keep_bump: false,
         }
     }
 }
@@ -240,6 +260,14 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             proc_macro2::Span::call_site(),
             "`any_bump` goes with `seeds = [..]`: it says creation of this layout may take a \
              bump that is not the canonical one",
+        ));
+    }
+    if options.keep_bump && !(options.tag0 && options.seeds.is_some()) {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "`keep_bump` goes with `tag0` and `seeds = [..]`: it keeps the bump before the \
+             final tag, so the account can sign. A layout with a leading header stores its \
+             bump already, and a `tag0` layout with no seeds keeps it in its `#[bump]` field",
         ));
     }
     if options.epoch8 && options.epoch16 {
@@ -596,12 +624,32 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             1u8
         })
     };
+    if options.salt.is_some() && !options.tag0 {
+        return Err(syn::Error::new(
+            name.span(),
+            "`salt` moves the final tag of a `tag0` layout. A layout that stores its \
+             fingerprint is told apart by all of it",
+        ));
+    }
+    if options.bind.is_some() && (!options.tag0 || seeded_layout) {
+        return Err(syn::Error::new(
+            name.span(),
+            "`bind = b\"..\"` names the seed word of a `tag0` layout that declares no seeds \
+             of its own",
+        ));
+    }
     if options.fixed_header && options.index.is_some() {
         layout_id = hopper_core::placement::packed_page_fingerprint(layout_id);
     } else if options.tag9 || options.fixed_header || options.epoch8 || options.epoch16 {
         // Same fields with a different body offset must have distinct identities.
         let mut hash = Sha256::new();
-        if options.tag9 && seeded_layout {
+        if options.tag0 && seeded_layout {
+            hash.update(b"hopper:tag0:seeds:");
+            hash.update([SEEDED_DISC, version]);
+            hash.update(schema_epoch.to_le_bytes());
+        } else if options.tag0 {
+            hash.update(b"hopper:tag0:");
+        } else if options.tag9 && seeded_layout {
             hash.update(b"hopper:tag9:seeds:");
             hash.update([SEEDED_DISC, version]);
             hash.update(schema_epoch.to_le_bytes());
@@ -614,8 +662,31 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         } else {
             hash.update(b"hopper:epoch16:");
         }
+        if let Some(salt) = options.salt {
+            hash.update(b"salt:");
+            hash.update(salt.to_le_bytes());
+        }
         hash.update(layout_id);
         layout_id.copy_from_slice(&hash.finalize()[..8]);
+    }
+    if let Some(word) = &options.bind {
+        let short = word.value().len();
+        if short == 0 || short > 24 {
+            return Err(syn::Error::new(
+                word.span(),
+                "the seed word is 1 to 24 bytes: the fingerprint takes eight of a seed's 32",
+            ));
+        }
+        let long = short + 8;
+        inherent_items.push(quote! {
+            #[doc(hidden)]
+            pub const BOUND_SEED_BYTES: [u8; #long] =
+                ::hopper::__runtime::layout::bound_seed::<Self, #short, #long>(*#word);
+            /// The seed word, then the eight fingerprint bytes of the
+            /// layout. The account does not store them: an address derived
+            /// from this seed holds this layout and no other.
+            pub const BOUND_SEED: &'static [u8] = &Self::BOUND_SEED_BYTES;
+        });
     }
     let layout_id_literal = byte_array_literal(&layout_id);
     let layout_id_tokens = if seeded_layout {
@@ -630,7 +701,21 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     };
     // A layout that declares its seeds gets its header from `init` and
     // nowhere else, so it has no public header writer to call by hand.
-    let (write_header, wire_contract, descriptor_format) = if options.tag9 {
+    let (write_header, wire_contract, descriptor_format) = if options.tag0 {
+        (
+            quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
+            quote! {
+               const TAG9: bool = true;
+               const TAG0: bool = true;
+               const TYPE_OFFSET: usize = #header_len;
+            },
+            if options.seeds.is_some() {
+                quote!(.with_tag0().with_final_tag())
+            } else {
+                quote!(.with_tag0())
+            },
+        )
+    } else if options.tag9 {
         (
             quote! { ::hopper::__runtime::layout::write_created_header::<Self>(data) },
             quote! {
@@ -681,6 +766,14 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         )
     };
     let header9 = options.tag9;
+    let header0 = options.tag0;
+    let wide_descriptor_format = if options.tag0 && options.seeds.is_some() {
+        quote!(.with_tag0().with_final_tag())
+    } else if options.tag0 {
+        quote!(.with_tag0())
+    } else {
+        quote!(.with_tag9())
+    };
     let header10 = options.fixed_header;
     let header11 = options.epoch8;
     let header12 = options.epoch16;
@@ -697,12 +790,14 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         }
     };
     let seeds_any_bump = options.any_bump;
+    let keeps_bump = options.keep_bump;
     let seed_parts_const = if seeded_layout {
         quote! {
             const SEED_PARTS: &'static [::hopper::__runtime::layout::SeedPart] =
                 <#name as ::hopper::__runtime::layout::StoredSeeds>::PARTS;
             const SEED_BLOCK: (usize, usize) = (#name::SEEDS_OFFSET, #name::SEEDS_LEN);
             const SEEDS_ANY_BUMP: bool = #seeds_any_bump;
+            const KEEPS_BUMP: bool = #keeps_bump;
         }
     } else {
         quote! {}
@@ -991,7 +1086,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                     ::hopper::manifest::AccountDescriptor::headered(
                         stringify!(#wide), #name::DISC, #name::VERSION as u16,
                         (#wide::LEN - #header_len) as u32, #wide::LAYOUT_ID,
-                    ).with_tag9();
+                    ) #wide_descriptor_format;
             }
         }
     });
@@ -1344,6 +1439,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const LEN_WITH_HEADER: usize = #name::LEN;
             const OVERLAY_OFFSET: usize = #header_len;
             const HEADER9: bool = #header9;
+            const HEADER0: bool = #header0;
             #modifier_pair
             const HEADER10: bool = #header10;
             const HEADER11: bool = #header11;
@@ -2319,6 +2415,13 @@ fn declared_seeds(
                  with `seeds()?.bump`",
             ));
         }
+        if options.tag0 && field == "tag" {
+            return Err(syn::Error::new(
+                field.span(),
+                "a `tag0` layout that declares `seeds = [..]` closes with its final tag, which \
+                 clients read under the name `tag`. Rename the field",
+            ));
+        }
         if field == "seeds" || field == "canonical_bump" {
             return Err(syn::Error::new(
                 field.span(),
@@ -2347,6 +2450,13 @@ fn declared_seeds(
                     return Err(syn::Error::new(
                         seed_name.span(),
                         "the bump is always stored with the seeds and is not listed among them",
+                    ));
+                }
+                if options.tag0 && seed_name == "tag" {
+                    return Err(syn::Error::new(
+                        seed_name.span(),
+                        "a `tag0` layout closes its stored seeds with the final tag, under the \
+                         name `tag`. Rename the seed",
                     ));
                 }
                 if stored_names.contains(&seed_name) {
@@ -2416,6 +2526,11 @@ fn declared_seeds(
     if options.any_bump {
         fingerprint.push_str("|anybump");
     }
+    // A kept bump moves the final tag one byte, so it is part of what the
+    // layout is too.
+    if options.keep_bump {
+        fingerprint.push_str("|keepbump");
+    }
     let bump_doc = if canonical_bump {
         "The bump the creation was signed with: the canonical one, so these seeds have no \
          other account."
@@ -2424,19 +2539,43 @@ fn declared_seeds(
          the canonical one and these seeds may have accounts at other bumps."
     };
     let count = parts.len();
+    // What closes the block: the bump, the final tag of a layout that no
+    // header leads, or the bump and then the tag.
+    let keeps_bump = !options.tag0 || options.keep_bump;
+    let closing_words = match (options.tag0, options.keep_bump) {
+        (false, _) => "and the bump",
+        (true, false) => "and the final tag. No bump is kept",
+        (true, true) => "the bump, and the final tag",
+    };
     let seeds_doc = format!(
-        "The seeds an account of [`{name}`] was created at, and the bump. They follow the \
+        "The seeds an account of [`{name}`] was created at, {closing_words}. They follow the \
          layout's fields in the account. `init` writes them and nothing hands out a mutable \
          reference to them: read them with `seeds()` on the account."
     );
+    let bump_member = keeps_bump.then(|| {
+        quote! {
+            #[doc = #bump_doc]
+            pub bump: u8,
+        }
+    });
+    let tag_member = options.tag0.then(|| {
+        quote! {
+            /// The final tag: six bits of the layout's fingerprint under the
+            /// high bit. The stored check reads this byte and the exact
+            /// length of the account.
+            pub tag: u8,
+        }
+    });
+    let closing_bytes =
+        proc_macro2::Literal::usize_unsuffixed(usize::from(keeps_bump) + usize::from(options.tag0));
     let items = quote! {
         #[doc = #seeds_doc]
         #[repr(C)]
         #[derive(Clone, Copy)]
         #vis struct #seeds_name {
             #( pub #stored_names: #stored_types, )*
-            #[doc = #bump_doc]
-            pub bump: u8,
+            #bump_member
+            #tag_member
         }
 
         const _: () = {
@@ -2446,7 +2585,7 @@ fn declared_seeds(
             );
             ::core::assert!(
                 ::core::mem::size_of::<#seeds_name>()
-                    == 1 #( + ::core::mem::size_of::<#stored_types>() )*,
+                    == #closing_bytes #( + ::core::mem::size_of::<#stored_types>() )*,
                 "stored seeds must have no padding"
             );
             #(
@@ -2481,7 +2620,8 @@ fn declared_seeds(
         unsafe impl ::hopper::__runtime::__sealed::HopperZeroCopySealed for #seeds_name {}
 
         // SAFETY: the block type has alignment 1 and no padding (asserted
-        // above) and ends in `bump: u8`. It follows the layout's
+        // above) and ends in a `u8` for the bump, for the final tag, or
+        // one for each. It follows the layout's
         // fields end, which is where the typed projection stops. The fixed
         // block ends at or before LEN. Every Stored part is one of its
         // fields before the bump, at the offset the fields before it add
@@ -2497,6 +2637,27 @@ fn declared_seeds(
         .seed_pair
         .as_ref()
         .map(|_| quote!(+ ::hopper::__runtime::layout::SeedPair::SHORT));
+    // A kept bump is the last byte of the block, or the one before the
+    // final tag.
+    let bump_back = proc_macro2::Literal::usize_unsuffixed(1 + usize::from(options.tag0));
+    let bump_offset = keeps_bump.then(|| {
+        quote! {
+            /// Account-absolute offset of the stored bump in the fixed seed
+            /// block. `init` writes the bump it signed
+            /// the creation with there. It is never zero: a block that reads
+            /// zero there was cut off or wiped, and its seeds are refused.
+            #vis const CANONICAL_BUMP_ABS_OFFSET: u32 =
+                (Self::SEEDS_OFFSET + Self::SEEDS_LEN - #bump_back) as u32;
+        }
+    });
+    let tag_offset = options.tag0.then(|| {
+        quote! {
+            /// Account-absolute offset of the final tag, the last byte of
+            /// the fixed seed block and of the account.
+            #vis const FINAL_TAG_ABS_OFFSET: u32 =
+                (Self::SEEDS_OFFSET + Self::SEEDS_LEN - 1) as u32;
+        }
+    });
     let inherent = quote! {
         /// How many seeds this layout's address derives from, without the
         /// bump.
@@ -2505,14 +2666,11 @@ fn declared_seeds(
         /// short form. The wide form moves the block ten bytes later.
         #vis const SEEDS_OFFSET: usize =
             #header_len + Self::BODY_SIZE #pair_bytes;
-        /// Bytes the stored seeds and the bump take.
+        /// Bytes the stored seeds take, with the bump or the final tag
+        /// that closes them.
         #vis const SEEDS_LEN: usize = ::core::mem::size_of::<#seeds_name>();
-        /// Account-absolute offset of the stored bump, the last byte of the
-        /// fixed seed block. `init` writes the bump it signed
-        /// the creation with there. It is never zero: a block that reads
-        /// zero there was cut off or wiped, and its seeds are refused.
-        #vis const CANONICAL_BUMP_ABS_OFFSET: u32 =
-            (Self::SEEDS_OFFSET + Self::SEEDS_LEN - 1) as u32;
+        #bump_offset
+        #tag_offset
     };
 
     let mut manifest_names = Vec::new();
@@ -2528,10 +2686,23 @@ fn declared_seeds(
         manifest_size_types.push((*ty).clone());
         manifest_intents.push(quote! { ::hopper::hopper_schema::FieldIntent::PDASeed });
     }
-    manifest_names.push(LitStr::new("bump", name.span()));
-    manifest_types.push(LitStr::new("u8", name.span()));
-    manifest_size_types.push(syn::parse_quote!(u8));
-    manifest_intents.push(quote! { ::hopper::hopper_schema::FieldIntent::Bump });
+    // What closes the block, as clients see it.
+    let mut closing = Vec::new();
+    if keeps_bump {
+        closing.push((
+            "bump",
+            quote! { ::hopper::hopper_schema::FieldIntent::Bump },
+        ));
+    }
+    if options.tag0 {
+        closing.push(("tag", quote! { ::hopper::hopper_schema::FieldIntent::Hash }));
+    }
+    for (row, intent) in closing {
+        manifest_names.push(LitStr::new(row, name.span()));
+        manifest_types.push(LitStr::new("u8", name.span()));
+        manifest_size_types.push(syn::parse_quote!(u8));
+        manifest_intents.push(intent);
+    }
 
     Ok(Some(DeclaredSeeds {
         items,
@@ -3127,6 +3298,23 @@ fn parse_state_options(attr: TokenStream) -> Result<StateOptions> {
             options.tag9 = true;
             return Ok(());
         }
+        if meta.path.is_ident("tag0") {
+            options.tag9 = true;
+            options.tag0 = true;
+            return Ok(());
+        }
+        if meta.path.is_ident("bind") {
+            if options.bind.is_some() {
+                return Err(meta.error("duplicate bind"));
+            }
+            options.bind = Some(meta.value()?.parse()?);
+            return Ok(());
+        }
+        if meta.path.is_ident("salt") {
+            let value: LitInt = meta.value()?.parse()?;
+            options.salt = Some(value.base10_parse()?);
+            return Ok(());
+        }
         if meta.path.is_ident("fixed_header") {
             options.fixed_header = true;
             return Ok(());
@@ -3170,6 +3358,10 @@ fn parse_state_options(attr: TokenStream) -> Result<StateOptions> {
             };
             return Ok(());
         }
+        if meta.path.is_ident("keep_bump") {
+            options.keep_bump = true;
+            return Ok(());
+        }
         if meta.path.is_ident("seeds") {
             if options.seeds.is_some() {
                 return Err(meta.error("duplicate seeds declaration"));
@@ -3199,7 +3391,7 @@ fn parse_state_options(attr: TokenStream) -> Result<StateOptions> {
             options.dynamic_tail_schema = Some(value.value());
             return Ok(());
         }
-        Err(meta.error("unsupported hopper_state option; expected `disc = N`, `discriminator = N`, `version = N`, `schema_epoch = N`, `tag9`, `fixed_header`, `header11`, `header12`, `compact`, `dynamic`, `accessors`, `seeds = [..]`, `any_bump`, `dynamic_tail = T`, `raw_tail = true`, or `dynamic_tail_schema = \"...\"`"))
+        Err(meta.error("unsupported hopper_state option; expected `disc = N`, `discriminator = N`, `version = N`, `schema_epoch = N`, `tag9`, `tag0`, `bind = b\"..\"`, `salt = N`, `fixed_header`, `header11`, `header12`, `compact`, `dynamic`, `accessors`, `seeds = [..]`, `any_bump`, `keep_bump`, `dynamic_tail = T`, `raw_tail = true`, or `dynamic_tail_schema = \"...\"`"))
     });
 
     parser.parse2(attr)?;
@@ -4189,6 +4381,138 @@ mod declared_seeds_tests {
             "{unseeded}"
         );
         assert!(!unseeded.contains("SEEDED_DISC_RESERVED"), "{unseeded}");
+    }
+
+    /// A layout that no header leads closes its stored seeds with the final
+    /// tag. It keeps the bump before the tag only when it says so, and the
+    /// two are different layouts.
+    #[test]
+    fn a_final_tag_layout_keeps_its_bump_only_when_it_says_so() {
+        let header = expanded(
+            quote! { tag9, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        let alone = expanded(
+            quote! { tag0, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        let kept = expanded(
+            quote! { tag0, keep_bump, seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        let block = |s: &str| {
+            let start = s.find("pub struct CounterSeeds {").expect("the seed block");
+            let end = s[start..].find('}').expect("its end");
+            s[start..start + end].to_owned()
+        };
+        assert!(block(&header).contains("pub bump : u8"), "{header}");
+        assert!(!block(&header).contains("pub tag : u8"), "{header}");
+        assert!(!block(&alone).contains("pub bump : u8"), "{alone}");
+        assert!(block(&alone).contains("pub tag : u8"), "{alone}");
+        let both = block(&kept);
+        let bump = both.find("pub bump : u8").expect("the kept bump");
+        let tag = both.find("pub tag : u8").expect("the final tag");
+        assert!(bump < tag, "the tag closes the block: {both}");
+
+        assert!(header.contains("== 1 + :: core :: mem :: size_of :: < Address > ()"));
+        assert!(alone.contains("== 1 + :: core :: mem :: size_of :: < Address > ()"));
+        assert!(kept.contains("== 2 + :: core :: mem :: size_of :: < Address > ()"));
+
+        assert!(header.contains("Self :: SEEDS_LEN - 1) as u32"), "{header}");
+        assert!(!header.contains("FINAL_TAG_ABS_OFFSET"), "{header}");
+        assert!(!alone.contains("CANONICAL_BUMP_ABS_OFFSET"), "{alone}");
+        assert!(alone.contains(
+            "pub const FINAL_TAG_ABS_OFFSET : u32 = (Self :: SEEDS_OFFSET + Self :: SEEDS_LEN - 1) as u32 ;"
+        ));
+        assert!(kept.contains(
+            "pub const CANONICAL_BUMP_ABS_OFFSET : u32 = (Self :: SEEDS_OFFSET + Self :: SEEDS_LEN - 2) as u32 ;"
+        ));
+        assert!(kept.contains(
+            "pub const FINAL_TAG_ABS_OFFSET : u32 = (Self :: SEEDS_OFFSET + Self :: SEEDS_LEN - 1) as u32 ;"
+        ));
+
+        assert!(header.contains("const KEEPS_BUMP : bool = false ;"));
+        assert!(alone.contains("const KEEPS_BUMP : bool = false ;"));
+        assert!(alone.contains("const TAG0 : bool = true ;"));
+        assert!(kept.contains("const KEEPS_BUMP : bool = true ;"));
+        let anchor = |s: &str| {
+            let start = s.find("__HOPPER_LAYOUT_ID_ANCHOR_").expect("anchor");
+            s[start..start + 60].to_owned()
+        };
+        assert_ne!(anchor(&alone), anchor(&kept));
+        assert_ne!(anchor(&alone), anchor(&header));
+
+        for attr in [
+            quote! { tag9, keep_bump, seeds = [SEED, authority: Address] },
+            quote! { tag0, discriminator = 1, keep_bump, bind = b"counter" },
+            quote! { keep_bump },
+        ] {
+            let error = refused(attr, counter());
+            assert!(
+                error.contains("`keep_bump` goes with `tag0` and `seeds = [..]`"),
+                "{error}"
+            );
+        }
+        let named = refused(quote! { tag0, seeds = [SEED, tag: Address] }, counter());
+        assert!(named.contains("Rename the seed"), "{named}");
+    }
+
+    /// A layout with nothing stored names its seed word, and the options of
+    /// a layout that stores no fingerprint go with no other.
+    #[test]
+    fn a_bound_seed_and_a_salt_go_with_a_layout_that_stores_no_fingerprint() {
+        let bound = expanded(
+            quote! { tag0, discriminator = 1, bind = b"counter" },
+            counter(),
+        );
+        assert!(
+            bound.contains(
+                "pub const BOUND_SEED_BYTES : [u8 ; 15usize] = :: hopper :: __runtime :: layout :: bound_seed :: < Self , 7usize , 15usize > (* b\"counter\") ;"
+            ),
+            "{bound}"
+        );
+        assert!(
+            bound.contains("pub const BOUND_SEED : & 'static [u8] = & Self :: BOUND_SEED_BYTES ;")
+        );
+        assert!(bound.contains("const TAG0 : bool = true ;"));
+        assert!(bound.contains("const TAG9 : bool = true ;"));
+
+        let anchor = |s: &str| {
+            let start = s.find("__HOPPER_LAYOUT_ID_ANCHOR_").expect("anchor");
+            s[start..start + 60].to_owned()
+        };
+        let salted = expanded(
+            quote! { tag0, discriminator = 1, bind = b"counter", salt = 1 },
+            counter(),
+        );
+        assert_ne!(anchor(&bound), anchor(&salted));
+
+        let seeded = refused(
+            quote! { tag0, bind = b"counter", seeds = [SEED, authority: Address] },
+            counter(),
+        );
+        assert!(
+            seeded.contains("names the seed word of a `tag0` layout"),
+            "{seeded}"
+        );
+        let headered = refused(
+            quote! { tag9, discriminator = 1, bind = b"counter" },
+            counter(),
+        );
+        assert!(
+            headered.contains("names the seed word of a `tag0` layout"),
+            "{headered}"
+        );
+        let salt = refused(quote! { tag9, discriminator = 1, salt = 1 }, counter());
+        assert!(
+            salt.contains("`salt` moves the final tag of a `tag0` layout"),
+            "{salt}"
+        );
+        let long = refused(
+            quote! { tag0, discriminator = 1, bind = b"twenty-five bytes of seed!" },
+            counter(),
+        );
+        assert!(long.contains("the seed word is 1 to 24 bytes"), "{long}");
     }
 
     /// Whether one set of seeds has one account is the layout's to say, and

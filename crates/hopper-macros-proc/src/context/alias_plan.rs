@@ -1,8 +1,9 @@
 //! Compile cross-context alias checks from rebased mutable-role summaries.
 
 use super::{
-    classify_wrapper, composite_spec_ty, fixed_role_address, option_inner_type,
-    skips_layout_validation, ContextField, WrapperKind,
+    classify_wrapper, composite_spec_ty, fixed_role_address, layout_type_for_field,
+    option_inner_type, skips_layout_validation, token_creation, with_lifetimes, ContextField,
+    WrapperKind,
 };
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -42,6 +43,96 @@ pub(super) fn layout_witness(field: &ContextField) -> Option<Type> {
         None if skips_layout_validation(effective) => None,
         None => Some(effective.clone()),
     }
+}
+
+/// The first seed of `field`, when it is spelled as a layout's bound seed:
+/// `Counter::BOUND_SEED`. The layout it belongs to is settled when the
+/// program compiles, from the bytes.
+fn bound_seed(field: &ContextField) -> Option<&syn::Expr> {
+    if field.attr.seeds_program.is_some() {
+        return None;
+    }
+    let first = field.attr.seeds.as_ref()?.first()?;
+    let syn::Expr::Path(path) = super::address_recipes::inner(first) else {
+        return None;
+    };
+    let segments = &path.path.segments;
+    (path.qself.is_none() && segments.len() > 1 && segments.last()?.ident == "BOUND_SEED")
+        .then_some(first)
+}
+
+/// Whether the account `field` names is one of the program's own layouts:
+/// no other program owns it, and it is no token account or mint.
+fn names_own_layout(field: &ContextField) -> bool {
+    let attr = &field.attr;
+    attr.owner.is_none()
+        && attr.owner_any.is_empty()
+        && token_creation(attr).is_none()
+        && attr.token_mint.is_none()
+        && attr.mint_authority.is_none()
+        && attr.mint_decimals.is_none()
+        && attr.associated_token_mint.is_none()
+}
+
+/// Every layout the context names, for the program's check that the stored
+/// check of none admits an account of another, and one item per typed
+/// field that holds a layout with nothing stored to its bound seed.
+///
+/// The first is a constant of the context, read where `#[program]`
+/// compares the layouts of all its contexts. The second stands beside the
+/// context. Neither is read at run time.
+pub(super) fn layout_table(
+    fields: &[ContextField],
+    groups: &[TokenStream],
+) -> Result<(TokenStream, TokenStream)> {
+    let mut own = Vec::new();
+    let mut arms = Vec::new();
+    let mut nested = Vec::new();
+    let mut bound = Vec::new();
+    for field in fields {
+        if field.attr.composite {
+            let inner = composite_spec_ty(&field.ty)?;
+            nested.push(quote! { &#inner::__HOPPER_LAYOUTS });
+            continue;
+        }
+        let effective = option_inner_type(&field.ty).unwrap_or(&field.ty);
+        if let Some(WrapperKind::OneOf { choice }) = classify_wrapper(effective) {
+            let choice = with_lifetimes(quote!(#choice), "static");
+            arms.push(quote! {
+                <#choice as ::hopper::__runtime::AccountChoice<'static>>::LAYOUTS
+            });
+            continue;
+        }
+        if !names_own_layout(field) {
+            continue;
+        }
+        let Some(layout) = layout_type_for_field(field) else {
+            continue;
+        };
+        let name = quote!(#layout).to_string().replace(' ', "");
+        let layout = with_lifetimes(quote!(#layout), "static");
+        own.push(quote! { ::hopper::__runtime::layout::layout_facts::<#layout>(#name) });
+        let seed = match bound_seed(field) {
+            Some(seed) => quote! { ::core::option::Option::Some(#seed) },
+            None => quote! { ::core::option::Option::None },
+        };
+        bound.push(quote! {
+            const _: () = ::hopper::__runtime::layout::require_bound_seed::<#layout>(#seed);
+        });
+    }
+    Ok((
+        quote! {
+            #[doc(hidden)]
+            pub const __HOPPER_LAYOUTS: ::hopper::__runtime::layout::LayoutTable =
+                ::hopper::__runtime::layout::LayoutTable {
+                    own: &[#(#own),*],
+                    arms: &[#(#arms),*],
+                    groups: &[#(#groups),*],
+                    nested: &[#(#nested),*],
+                };
+        },
+        quote! { #(#bound)* },
+    ))
 }
 
 /// The compile-time conditions under which two roles can still be one

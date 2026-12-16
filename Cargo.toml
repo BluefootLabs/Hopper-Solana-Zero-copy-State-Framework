@@ -87,6 +87,7 @@ members = [
     "bench/framework-comparison/programs/counter/hopper-substrate",
     "bench/framework-comparison/programs/vault/hopper",
     "bench/framework-comparison/programs/treasury/hopper",
+    "bench/framework-comparison/programs/stipend/hopper",
     "bench/framework-comparison/verifier",
     "bench/runtime-gate/program",
     "bench/runtime-gate/entry",

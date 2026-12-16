@@ -11,7 +11,7 @@ one, with a SHA-256 of its code.
 
 ## Totals
 
-- Sites: 1,095 (336 more inside test and proof modules are not listed)
+- Sites: 1,095 (339 more inside test and proof modules are not listed)
 - `specific`: a `SAFETY` comment or `# Safety` section written for the site: 1,016
 - `shared`: the `SAFETY` comment of a neighbouring site within three lines: 79
 - `unlabelled`: a comment directly above with no `SAFETY` label: 0
@@ -179,9 +179,9 @@ with its code.
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
 | `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
-| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 8365 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 8367 | pub unsafe fn | specific | through `expand` |
 | `crates/hopper-macros-proc/src/program.rs::?#2` | 855 | pub unsafe fn | specific | none |
-| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1751 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1766 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-native/src/cpi.rs::invoke_signed_unchecked#1` | 190 | pub unsafe fn | specific | through `forward_indexed_compact_in` |
 | `crates/hopper-native/src/pod.rs::Pod#1` | 71 | pub unsafe trait | specific | none |

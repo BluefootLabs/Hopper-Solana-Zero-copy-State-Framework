@@ -9,12 +9,21 @@ describes the fixed seed offsets for its own width.
 [Wire formats](../../docs/WRITING_HOPPER_PROGRAMS.md#pair-a-number-with-an-immutable-value)
 
 For `#[account(tag9, discriminator = 1)]`, the derive packs the tag,
-version and epoch into byte zero. Versions 0–7 and discriminators 1–7
+version and epoch into byte zero. Versions 0 to 7 and discriminators 1 to 7
 fit. Discriminator 5 at version 3 would write the reserved seed marker.
 The derive rejects that pair. With `#[account(tag9, seeds = [...])]`
 it sets the exact marker `0x5d` and requires version one and epoch one.
 The seed recipe contributes to the full eight-byte fingerprint.
 [Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
+
+`#[account(tag0, ..)]` stores no header. With `bind = b"word"` and no
+seeds the derive emits `BOUND_SEED`, the word and the fingerprint, and
+every context field of the type has to derive from it. With
+`seeds = [..]` the stored seeds close with one tag byte, and `keep_bump`
+keeps the bump before it. `salt = N` moves a tag that collides.
+`#[program]` compares the layouts of its contexts at compile time and
+refuses two that one account's bytes could satisfy.
+[No header](../../docs/WRITING_HOPPER_PROGRAMS.md#leave-the-header-out)
 
 In multi-instruction tiny programs, a typed instruction without arguments
 or remaining accounts can reuse the owner address during PDA verification.

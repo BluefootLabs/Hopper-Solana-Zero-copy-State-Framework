@@ -262,6 +262,13 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
         }
     });
 
+    // What each arm can hold, for the program-wide layout comparison.
+    let layout_rows = arms.iter().map(|arm_of| {
+        let ty = arm_of.ty;
+        let ty = with_static(quote!(#ty), info);
+        quote! { <#ty as ::hopper::__runtime::ChoiceArm<'static>>::LAYOUT }
+    });
+
     // The order of the variants is checked where the enum is written, so a
     // choice a handler makes itself is checked as well as one a context
     // declares.
@@ -284,6 +291,10 @@ pub fn expand(input: TokenStream) -> Result<TokenStream> {
 
             const VARIANTS: &'static [::hopper::__runtime::choice::ChoiceVariant] =
                 &[#(#variant_rows),*];
+
+            const LAYOUTS: &'static [
+                ::core::option::Option<::hopper::__runtime::layout::LayoutFacts>
+            ] = &[#(#layout_rows),*];
 
             #[inline(always)]
             fn admit(

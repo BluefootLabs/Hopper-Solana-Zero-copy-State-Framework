@@ -88,6 +88,11 @@ pub trait ChoiceArm<'info>: Sized {
     /// since no arm after it could ever bind.
     const ADMITS_ANY: bool = false;
 
+    /// What the program-wide layout comparison needs from this arm, for an
+    /// arm that is one of the program's own layouts.
+    #[doc(hidden)]
+    const LAYOUT: Option<crate::layout::LayoutFacts> = None;
+
     /// Whether `account` is one of these. Reads only.
     fn admits(account: &'info AccountView<'info>, program_id: &Address) -> ProgramResult;
 
@@ -325,6 +330,11 @@ pub trait AccountChoice<'info>: Sized {
     /// that does not say.
     const VARIANTS: &'static [ChoiceVariant] = &[];
 
+    /// The layout of each arm that is one of the program's own, for the
+    /// program-wide layout comparison. Empty for a choice written by hand.
+    #[doc(hidden)]
+    const LAYOUTS: &'static [Option<crate::layout::LayoutFacts>] = &[];
+
     /// Whether every arm does. Each such arm tests the writable flag
     /// itself, so a field whose arms all write makes no test of its own.
     const EVERY_ARM_WRITES: bool = false;
@@ -505,6 +515,7 @@ impl<'info> ChoiceArm<'info> for UncheckedAccount<'info> {
 
 impl<'info, T: LayoutContract + crate::Pod> ChoiceArm<'info> for Account<'info, T> {
     const WRITES: bool = false;
+    const LAYOUT: Option<crate::layout::LayoutFacts> = Some(crate::layout::layout_facts::<T>(""));
 
     #[inline(always)]
     fn admits(account: &'info AccountView<'info>, program_id: &Address) -> ProgramResult {
@@ -528,6 +539,7 @@ impl<'info, T: LayoutContract + crate::Pod> ChoiceArm<'info> for Account<'info, 
 
 impl<'info, T: LayoutContract + crate::Pod> ChoiceArm<'info> for State<'info, T> {
     const WRITES: bool = false;
+    const LAYOUT: Option<crate::layout::LayoutFacts> = Some(crate::layout::layout_facts::<T>(""));
 
     #[inline(always)]
     fn admits(account: &'info AccountView<'info>, program_id: &Address) -> ProgramResult {
@@ -552,6 +564,7 @@ impl<'info, T: LayoutContract + crate::Pod> ChoiceArm<'info> for State<'info, T>
 
 impl<'info, T: LayoutContract + crate::Pod> ChoiceArm<'info> for StateMut<'info, T> {
     const WRITES: bool = true;
+    const LAYOUT: Option<crate::layout::LayoutFacts> = Some(crate::layout::layout_facts::<T>(""));
 
     /// The checks a `StateMut` field makes, in its order. The account is
     /// about to be held for writing, so writable and unborrowed are one

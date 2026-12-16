@@ -255,7 +255,29 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Rol
     writeln!(f)?;
 
     writeln!(f, "static inline HopperClientError {n_assert_layout}(const uint8_t *data, size_t data_len) {{", n_assert_layout = n.snake("hopper_assert_", "_layout"))?;
-    if layout_is_compact(layout) {
+    if layout.has_tag0() {
+        let total = n.upper("HOPPER_", "_TOTAL_SIZE");
+        writeln!(
+            f,
+            "    if (data_len < {total}) return HOPPER_CLIENT_BUFFER_TOO_SMALL;"
+        )?;
+        writeln!(
+            f,
+            "    if (data_len != {total}) return HOPPER_CLIENT_LAYOUT_MISMATCH;"
+        )?;
+        if let Some(tag) = layout.final_tag() {
+            writeln!(
+                f,
+                "    if (data[{total} - 1u] != 0x{tag:02x}u) return HOPPER_CLIENT_LAYOUT_MISMATCH;"
+            )?;
+        } else {
+            // Nothing stored names a layout bound to its address, so the
+            // check reads no byte. A strict build refuses an unused
+            // parameter.
+            writeln!(f, "    (void)data;")?;
+        }
+        writeln!(f, "    return HOPPER_CLIENT_OK;")?;
+    } else if layout_is_compact(layout) {
         writeln!(f, "    if (data_len == 0u || data_len < {n_total_size}) return HOPPER_CLIENT_BUFFER_TOO_SMALL;", n_total_size = n.upper("HOPPER_", "_TOTAL_SIZE"))?;
         if !layout.has_dynamic_tail {
             writeln!(

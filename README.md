@@ -14,53 +14,58 @@ cargo add hopper-lang@0.6.0 --rename hopper --features proc-macros
 | PDA counter, sBPF v3 | Program bytes | Create CU | Update CU | Account bytes | Rent (lamports) |
 |---|---:|---:|---:|---:|---:|
 | Hopper (substrate) | 4,680 | 1,469 | 336 | 10 | 355,350 |
-| Hopper (macro) | 3,200 | 1,447 | 325 | 18 | 375,950 |
-| Hopper (macro, account walk) | 3,904 | 1,472 | 333 | 18 | 375,950 |
+| Hopper (macro) | 3,128 | 1,444 | 320 | 9 | 352,775 |
+| Hopper (macro, account walk) | 3,832 | 1,469 | 328 | 9 | 352,775 |
 | Hopper (macro, stored seeds) | 3,424 | 3,040 | 165 | 50 | 458,350 |
-| Hopper (macro, stored seeds, any bump) | 3,008 | 1,457 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump) | 2,952 | 1,454 | 161 | 41 | 435,175 |
 | Hopper (macro, stored seeds, any bump, quoted rent) | 2,776 | 1,335 | 165 | 50 | 458,350 |
 | Pinocchio (pina reference, rebuilt here) | 5,336 | 1,489 | 1,719 | 10 | 355,350 |
 
-Both macro counters use a nine-byte header with all eight fingerprint bytes.
-The 18-byte counter costs 325 CU to update and needs 375,950 lamports.
-Storing the authority brings updates to 165 CU at 50 bytes and 458,350
-lamports. The [0.6.0 example below](#the-whole-program) keeps the original
-16-byte header. [Storage comparison](audit/seeded-tag-2026-12-15/README.md)
+The default counter stores no header. It is 9 bytes, costs 320 CU to
+update and needs 352,775 lamports. Its address derives from the layout's
+fingerprint, so nothing in the account has to name it. Storing the
+authority brings updates to 161 CU at 41 bytes and 435,175 lamports. The
+canonical and quoted rows keep the nine-byte header. The
+[0.6.0 example below](#the-whole-program) keeps the original 16-byte
+header. [Accounts with no header](audit/header-forms-2026-12-16/README.md)
 
-The default Hopper counter and Pinocchio r2 both compile to **3,200 bytes**.
-An update takes 325 CU in Hopper and 1,703 CU in Pinocchio r2.
-A [deployment copy](audit/account-tail-2026-12-15/packed.md) of that same
-counter uses **2,752 bytes and 322 CU** with
+The default Hopper counter compiles to **3,128 bytes** against 3,200 for
+Pinocchio r2. An update takes 320 CU in Hopper and 1,703 CU in Pinocchio r2.
+A [deployment copy](audit/account-tail-2026-12-15/packed.md) of the
+nine-byte-header counter uses **2,752 bytes and 322 CU** with
 `hopper pack --compact-headers --fold-returns --short-loads --share-tails` from this checkout.
-Pinocchio r2 packs to 2,760 bytes. Both keep their original account sizes.
+Pinocchio r2 packs to 2,760 bytes. The builds with no header have not
+been packed yet.
 
-The SOL vault now uses **5,960 bytes** and closes in **107 CU**.
-It is 32 bytes smaller than Pinocchio r2. With the [write checker
-relocations](audit/gate-calls-2026-12-15/README.md), the vault deploys
-in **5,400 bytes** against 5,520 for packed r2 and closes in 105 CU.
+The SOL vault now uses **5,928 bytes** and a 49-byte account, and closes
+in **104 CU**. It is 64 bytes smaller than Pinocchio r2, whose account
+takes 50 bytes. With the [write checker
+relocations](audit/gate-calls-2026-12-15/README.md), the nine-byte-header vault deployed
+in **5,400 bytes** against 5,520 for packed r2 and closed in 105 CU.
 [Vault measurements and safety checks](audit/vault-dispatch-2026-12-15/README.md)
 
 The [treasury example](audit/member-storage-2026-12-15/README.md) uses
 `PermissionByte` to store a role and its enabled flag in one byte.
-Member accounts now use 91 bytes and 563,925 rent-exempt lamports.
+Member accounts now use 82 bytes and 540,750 rent-exempt lamports.
 Existing two-byte fields require an explicit migration.
 
 The [proposal account](audit/account-tail-2026-12-15/README.md) now uses
-**146 bytes and 705,550 lamports** when its number fits in 16 bits and its
-amount in 32 bits. Larger values use 156 bytes. Both forms preserve the full
-PDA seed and eight-byte fingerprint. The bump stays in the last byte, so
-[zero-filled regrowth](audit/seed-boundary-2026-12-16/README.md) fails validation.
+**137 bytes and 682,375 lamports** when its number fits in 16 bits and its
+amount in 32 bits. Larger values use 147 bytes. Both forms preserve the full
+PDA seed. The last byte is the layout's tag, which is never zero, so
+zero-filled regrowth fails validation. Under the nine-byte header the
+[bump closed the account](audit/seed-boundary-2026-12-16/README.md) the same way.
 The standard Pinocchio r2 proposal
 uses 148 bytes. Giving r2 the same packing brings it to 138 bytes.
 [How to use `seed_pair`](docs/WRITING_HOPPER_PROGRAMS.md#pair-a-number-with-an-immutable-value)
 
 The [0.6.0 counter](audit/counter-size-2026-12-15/history.md) that used
 167 CU in a 3,160-byte ELF stores the authority and accepts any valid
-nonzero bump. The same variant in this checkout uses **165 CU in 3,008
-bytes**. Its account shrank from 57 to 50 bytes. Existing accounts keep
+nonzero bump. The same variant in this checkout uses **161 CU in 2,952
+bytes**. Its account shrank from 57 to 41 bytes. Existing accounts keep
 their original layout until migrated.
 
-The December 15–16 runs used Agave 4.5.0, Mollusk 0.18.1, `cargo-build-sbf` 4.6.0
+The December 15 and 16 runs used Agave 4.5.0, Mollusk 0.18.1, `cargo-build-sbf` 4.6.0
 and platform-tools v1.57. [Counter details](#the-counter-row-by-row) ·
 [All peer measurements](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/account-tail-2026-12-15/scorecard.md)
 
@@ -155,12 +160,14 @@ one, so each authority has one counter.
 
 ## The counter, row by row
 
-The raw counter uses ten bytes. The measured macro counter uses a 9-byte header,
-a bump and a count. Its update verifies the address with one hash.
+The raw counter uses ten bytes. The measured macro counter uses nine: a bump
+and a count, with no header. Its update verifies the address with one hash,
+and the first seed of that address ends in the layout's fingerprint.
 [Storing the authority](docs/WRITING_HOPPER_PROGRAMS.md#seeds-on-the-account)
 lets the program compare the signed key with the one recorded at creation.
-Both macro layouts check owner, header, fingerprint, signer, borrow
-and write permissions.
+The hashed layout checks owner, length, address, signer, borrow and write
+permissions. The stored-authority layouts check the final tag or the
+header's fingerprint in place of the address.
 
 The canonical variant verifies the canonical bump during creation. The
 any-bump variants accept a supplied valid nonzero bump. Quoting the rent balance
@@ -168,12 +175,12 @@ adds eight instruction bytes and avoids reading Rent. The program refuses
 a zero quote and the runtime rejects a new account below rent exemption.
 Account walk uses consecutive records in place of the loader's pointer table.
 
-[Measured creation, update and rent](BENCHMARKS.md) · [Verification and build settings](audit/member-storage-2026-12-15/README.md)
+[Measured creation, update and rent](BENCHMARKS.md) · [Verification and build settings](audit/header-forms-2026-12-16/README.md)
 
 **Hopper 0.6.0 is the current release.** Upgrade the framework, runtime, and
 native crates together: every framework crate is 0.6.0, `grillo-manifest`,
-`grillo-verifier` and `hopper-topology` are 0.2.0, and `hopper-builtins`, which
-did not change, stays 0.4.0. The release adds
+`grillo-verifier` and `hopper-topology` are 0.2.0, and `hopper-builtins` is
+0.4.1. The release adds
 [checked borrowed arguments](docs/BORROWED_ARGUMENTS.md) (declare a wire
 layout once, accept `&MyArgs` in a handler or parse it at a raw entrypoint,
 nested option and enum values checked without a copy),

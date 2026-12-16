@@ -101,7 +101,8 @@ be represented faithfully. Headered account readers in every generated
 language assert the 8-byte Hopper `LAYOUT_ID` before decoding fields. Fixed
 compact readers require exact manifest size plus discriminator;
 compact-dynamic readers require the manifest's minimum prefix size plus
-discriminator. Compact bytes do not contain a fingerprint, so the generated
+discriminator. A layout with no header (`tag0`) is held to its exact size
+and, when it closes with a tag, to that final byte. Compact bytes do not contain a fingerprint, so the generated
 `LAYOUT_ID` remains manifest/IDL identity metadata. Generated readers decode
 declared fixed fields; application-specific dynamic-tail semantics remain a
 separate validation step.
@@ -255,6 +256,9 @@ frontends, bots, scripts, and tests can drop into their project. All generated
 account decoders fail closed before reading fields: headered layouts compare
 the 8-byte `LAYOUT_ID` in account bytes, while compact layouts compare the
 discriminator and either exact fixed size or a compact-dynamic minimum prefix.
+Layouts with no header compare the exact size and the final tag when the
+layout has one. An account bound to its address stores nothing that names
+it, so derive the address before reading.
 They retain the manifest fingerprint as external identity metadata.
 
 ## TypeScript Generation

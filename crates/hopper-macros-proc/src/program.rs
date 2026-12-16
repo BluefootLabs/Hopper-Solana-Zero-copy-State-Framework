@@ -1694,6 +1694,21 @@ pub(crate) fn expand_program(
         ];
     });
 
+    // The stored check of no account type may pass on an account of
+    // another. Settled here, over every layout the contexts name, so a
+    // layout can keep one byte of identity, or none, and the program runs
+    // no check for it.
+    if !typed_specs.is_empty() {
+        items.push(syn::parse_quote! {
+            const _: () = {
+                const TABLES: &[&::hopper::__runtime::layout::LayoutTable] =
+                    &[#(&#typed_specs::__HOPPER_LAYOUTS),*];
+                const COUNT: usize = ::hopper::__runtime::layout::table_count(TABLES);
+                ::hopper::__runtime::layout::assert_told_apart::<COUNT>(TABLES);
+            };
+        });
+    }
+
     // Self-CPI event sink plumbing (only when a typed spec exists to
     // consult; raw-only programs emit nothing and stay byte-identical).
     if !typed_specs.is_empty() {

@@ -85,6 +85,18 @@ impl GroupField {
     }
 }
 
+/// What the accounts of each group field can hold, for the program-wide
+/// layout comparison.
+pub(super) fn layout_rows(groups: &[GroupField]) -> Vec<TokenStream> {
+    groups
+        .iter()
+        .map(|field| {
+            let group = with_lifetime(field.group.to_token_stream(), "static");
+            quote! { <#group as ::hopper::__runtime::group::AccountGroup<'static>>::LAYOUTS }
+        })
+        .collect()
+}
+
 /// `tokens` with every named lifetime written `'<to>`.
 fn with_lifetime(tokens: TokenStream, to: &str) -> TokenStream {
     let mut out = Vec::new();

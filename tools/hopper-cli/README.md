@@ -8,8 +8,12 @@ declared permissions before upgrades. Inspection over supplied files works
 offline; deployment and live account or transaction queries use RPC.
 
 For fixed accounts, `hopper manager accounts read` uses the manifest to
-locate the fingerprint at byte 2 for a 10-byte `fixed_header`, byte 3
-for `header11` and byte 4 for `header12` or the default 16-byte header.
+locate the fingerprint at byte 1 for `tag9`, byte 2 for a 10-byte
+`fixed_header`, byte 3 for `header11` and byte 4 for `header12` or the
+default 16-byte header. A `tag0` account stores no fingerprint: `read`,
+`identify` and `decode` take its exact length and, when the layout
+stores its seeds, its final tag. `hopper manager accounts list` filters
+each layout by the same bytes.
 Use `hopper schema export` to see the offsets. Versions above 63 use
 `header11` when the declaration selects `fixed_header`.
 

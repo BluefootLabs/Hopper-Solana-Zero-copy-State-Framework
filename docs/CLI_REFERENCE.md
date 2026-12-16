@@ -510,9 +510,10 @@ not report independently observed schema-epoch migration history.
 - `manager fetch <program-id>` fetches that same legacy manifest PDA and prints
   the parsed program summary, not raw bytes.
 - `manager summary <manifest>` prints a manifest summary.
-- `manager identify <manifest> <hex-data>` matches supplied headered account
-  bytes to a declared layout; it does not map a program ID to a name.
-- `manager decode <manifest> <hex-data>` decodes supplied headered account bytes
+- `manager identify <manifest> <hex-data>` matches supplied account bytes
+  to a declared layout; it does not map a program ID to a name. A layout
+  with no header (`tag0`) matches by its exact length and final tag.
+- `manager decode <manifest> <hex-data>` decodes supplied account bytes
   against that layout; it does not fetch an account "under" a manager.
 - `manager invoke <program-id> <instruction> [options]` builds one instruction
   from its manifest row and sends it. The row gives the whole discriminator,

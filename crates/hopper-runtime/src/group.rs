@@ -99,6 +99,11 @@ pub trait AccountGroup<'info>: Sized {
     /// in that place of no other group.
     const DISTINCT: &'static [usize] = &[];
 
+    /// The layouts each field can hold, for the program-wide layout
+    /// comparison. Empty for a group written by hand.
+    #[doc(hidden)]
+    const LAYOUTS: &'static [&'static [Option<crate::layout::LayoutFacts>]] = &[];
+
     /// Bind one group from the first [`COUNT`](Self::COUNT) of `accounts`.
     ///
     /// `NotEnoughAccountKeys` when there are fewer. Accounts past the

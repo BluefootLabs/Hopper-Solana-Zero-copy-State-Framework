@@ -962,6 +962,10 @@ fn layout_is_compact(layout: &LayoutManifest) -> bool {
 }
 
 fn account_discriminators_collide(left: &LayoutManifest, right: &LayoutManifest) -> bool {
+    // A layout with no header has no entry in the account namespace.
+    if left.has_tag0() || right.has_tag0() {
+        return false;
+    }
     if left.has_tag9() || right.has_tag9() {
         let prefix_len = |m: &LayoutManifest| {
             if layout_is_compact(m) {
@@ -1061,14 +1065,24 @@ fn write_account_declarations(
         return writeln!(f, "  \"accounts\": [],");
     }
 
+    // Anchor names an account by its leading bytes. A layout with no
+    // header stores none, so it stays a type and is not listed here.
+    let listed = layouts.iter().filter(|layout| !layout.has_tag0()).count();
+    if listed == 0 {
+        return writeln!(f, "  \"accounts\": [],");
+    }
     writeln!(f, "  \"accounts\": [")?;
-    for (index, layout) in layouts.iter().enumerate() {
+    for (index, layout) in layouts
+        .iter()
+        .filter(|layout| !layout.has_tag0())
+        .enumerate()
+    {
         write!(f, "    {{ \"name\": ")?;
         write_json_str(f, layout.name)?;
         write!(f, ", \"discriminator\": ")?;
         write_account_discriminator(f, layout)?;
         write!(f, " }}")?;
-        if index + 1 == layouts.len() {
+        if index + 1 == listed {
             writeln!(f)?;
         } else {
             writeln!(f, ",")?;

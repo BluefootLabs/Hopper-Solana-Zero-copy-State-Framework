@@ -86,7 +86,9 @@ where
     /// After this returns successfully, `into_latest()` will succeed.
     #[inline]
     pub fn migrate_append(&self, payer: &AccountView<'_>) -> Result<(), ProgramError> {
-        if From::HEADER9
+        if From::HEADER0
+            || To::HEADER0
+            || From::HEADER9
             || To::HEADER9
             || From::HEADER10
             || To::HEADER10
@@ -115,7 +117,9 @@ where
     /// and shares the same base prefix as the old layout.
     #[inline]
     pub fn migration_kind(&self) -> MigrationKind {
-        if !From::HEADER9
+        if !From::HEADER0
+            && !To::HEADER0
+            && !From::HEADER9
             && !To::HEADER9
             && !From::HEADER10
             && !To::HEADER10

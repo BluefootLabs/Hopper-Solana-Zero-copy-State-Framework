@@ -310,7 +310,14 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Roll)
     writeln!(f, "    def decode(cls, buf: bytes) -> \"{class}\":")?;
     writeln!(f, "        if len(buf) < cls.TOTAL_SIZE:")?;
     writeln!(f, "            raise ValueError(f\"buffer too short: need {{cls.TOTAL_SIZE}}, got {{len(buf)}}\")")?;
-    if layout_is_compact(layout) {
+    if layout.has_tag0() {
+        writeln!(f, "        if len(buf) != cls.TOTAL_SIZE:")?;
+        writeln!(f, "            raise ValueError(f\"account size mismatch: expected {{cls.TOTAL_SIZE}}, got {{len(buf)}}\")")?;
+        if let Some(tag) = layout.final_tag() {
+            writeln!(f, "        if buf[-1] != {tag}:")?;
+            writeln!(f, "            raise ValueError(f\"final tag mismatch: expected {tag}, got {{buf[-1]}}\")")?;
+        }
+    } else if layout_is_compact(layout) {
         writeln!(f, "        if not buf:")?;
         writeln!(
             f,

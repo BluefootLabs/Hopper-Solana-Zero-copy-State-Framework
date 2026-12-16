@@ -846,7 +846,7 @@ impl<'info> AccountView<'info> {
             Some(end) if size != 0 && end <= data.len() => end,
             _ => return ProgramError::err_data_too_small(),
         };
-        if data[end - 1] == 0 {
+        if !T::TAG0 && data[end - 1] == 0 {
             return Err(ProgramError::InvalidSeeds);
         }
         // SAFETY: the length test above keeps a `T::Seeds` at this offset

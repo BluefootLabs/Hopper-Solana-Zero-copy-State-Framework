@@ -36,7 +36,8 @@ Both fixtures must use the paired proposal representation.
 Use `HOPPER_MEMBER_CONTROL_SBF` for the treasury with separate role and
 active bytes. Set `HOPPER_TREASURY_FIXTURE_SBF` to the packed treasury.
 Run `cargo test --locked -p hopper-framework-verifier --test treasury_fixture_sbf compare_member_permissions -- --ignored --nocapture`.
-Both builds must use the nine-byte header. The test checks the previous
+Both builds must use the nine-byte header, `tag9` on the three treasury
+layouts. The current fixture uses `tag0`. The test checks the previous
 and current layouts independently, including rejection across layouts.
 [Programs and measurements](../../audit/member-storage-2026-12-15/README.md)
 
@@ -60,7 +61,9 @@ overflow at `u64::MAX`.
 
 ## Check layout identity
 
-The counter, vault and treasury suites flip each of the 64 fingerprint bits.
+With a leading header the counter, vault and treasury suites flip each of
+the 64 fingerprint bits. With `--features header0` the vault, treasury
+and stipend suites flip each bit of the final tag.
 The treasury suite also swaps intact fingerprints between the three types.
 For the [same-PDA test](../../audit/layout-identity-2026-12-15/README.md),
 set `HOPPER_LAYOUT_OLD_SBF` and `HOPPER_LAYOUT_NEW_SBF` to two compiled
@@ -100,14 +103,20 @@ Run `python scripts/test-framework-comparison.py` for the offline checks.
 Use `--require-clean` for a committed-source capture. `--skip-build` reuses
 artifacts for diagnosis and cannot establish source identity.
 
-The [size history](../../audit/binary-size-2026-12-15/sizes.md) reports defaults and optional entrypoints separately. The [scorecard](../../audit/member-storage-2026-12-15/scorecard.md) includes both. Compare checked hello with checked r2 when matching the refusal contract.
+The [size history](../../audit/binary-size-2026-12-15/sizes.md) reports defaults and optional entrypoints separately. The [scorecard](../../audit/member-storage-2026-12-15/scorecard.md) includes both, and [the run with no header](../../audit/header-forms-2026-12-16/README.md#the-grid) lists the pinned grid. Compare checked hello with checked r2 when matching the refusal contract.
 
-The address-hashed counter uses `tag9`. Byte zero is 0x49 at creation.
-Bytes 1–8 hold the full fingerprint, byte 9 holds the bump and byte 10
-starts the count. The four seeded accounts require byte zero to be exactly
-`0x5d`. The stored-seed counter puts the count at byte 9, authority at 17
-and bump at 49. For the previous seeded layouts or the 19-byte hashed
-counter, use `--features header10`. For earlier builds select
+The address-hashed counter uses `tag0` with `bind` and stores no header:
+byte zero holds the bump and byte 1 starts the count. Its address
+derives from a first seed that ends in the layout's fingerprint, which
+the driver reads from the ELF. The any-bump counter, the vault and the
+three treasury accounts use `tag0` with stored seeds: the fields start
+at byte zero and one tag byte closes the account. The stipend adds
+`keep_bump`, which keeps the bump before the tag so the account signs.
+The canonical and quoted counters keep `tag9`: byte zero is exactly
+`0x5d`, the count is at byte 9, the authority at 17 and the bump at 49.
+The compiled tests of the verifier take `--features header0` for the
+forms with no header. For the previous seeded layouts or the 19-byte
+hashed counter, use `--features header10`. For earlier builds select
 `--features header11`, `--features header12` or `--features wide-header`
 to replay the 11-, 12- or 16-byte formats respectively.
 

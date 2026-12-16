@@ -32,7 +32,7 @@ class ComparisonTests(unittest.TestCase):
                 data[-33:] = bytes(range(33))
                 def check():
                     account = {"owner": "program", "data": [base64.b64encode(data)]}
-                    vault["check_created"](case, account, "program", size, bytes(range(32)), 32)
+                    vault["check_created"](case, account, "program", size, bytes(range(32)), 32, header)
                 check()
                 for index in (0, -33, -2, -1):
                     data[index] ^= 0x40
@@ -46,13 +46,71 @@ class ComparisonTests(unittest.TestCase):
             counter("counter-seeded", 49)
         with self.assertRaises(ValueError):
             vault["header_size"]("vault", 57)
-        for name, wire in (("counter-raw", "BUMP_THEN_COUNT"), ("counter-hashed", "HOPPER_HEADERED"),
-                           ("counter-seeded", "HOPPER_SEEDED")):
+        for name, wire in (("counter-raw", "BUMP_THEN_COUNT"), ("counter-seeded", "HOPPER_SEEDED")):
             row = DRIVER[wire]
             layout = counter(name, row["size"])
             self.assertEqual(layout["disc"], int(row["discriminator"], 16))
             self.assertEqual(layout["bump"], row["bump_offset"])
             self.assertEqual(layout["count"], row["count_offset"])
+
+    def test_layouts_with_no_header(self):
+        vault = runpy.run_path(str(ROOT / "scripts/test-vault-treasury-devnet.py"))
+        fixtures = vault["F"]
+        counter = fixtures["counter_layout"]
+        # The hashed counter is bound to its address and stores nothing
+        # that names it.
+        row = DRIVER["HOPPER_BOUND"]
+        bound = counter("counter-hashed", row["size"])
+        self.assertEqual((bound["size"], bound["bump"], bound["count"]),
+                         (9, row["bump_offset"], row["count_offset"]))
+        self.assertTrue(bound["bound"])
+        self.assertNotIn("disc", bound)
+        self.assertNotIn("discriminator", row)
+        # A layout that stores its seeds keeps no bump and closes with a tag.
+        row = DRIVER["HOPPER_TAGGED"]
+        tagged = counter("counter-seeded-any", row["size"])
+        self.assertEqual((tagged["count"], tagged["authority"], tagged["tag"]),
+                         (row["count_offset"], 8, row["size"] - 1))
+        self.assertTrue(row["final_tag"])
+        self.assertNotIn("bump", tagged)
+        self.assertNotIn("bump_offset", row)
+        for case, size in (("vault", 49), ("treasury", 84)):
+            self.assertEqual(vault["header_size"](case, size), 0)
+            data = bytearray(size)
+            data[-33:-1] = bytes(range(32))
+            data[-1] = 0xa5
+            def check():
+                account = {"owner": "program", "data": [base64.b64encode(data)]}
+                vault["check_created"](case, account, "program", size, bytes(range(32)), 255, 0)
+            check()
+            for index in (-33, -2):
+                data[index] ^= 0x40
+                with self.assertRaises(RuntimeError):
+                    check()
+                data[index] ^= 0x40
+            for tag in (0x00, 0x25, 0x65, 0xe5):
+                data[-1] = tag
+                with self.assertRaises(RuntimeError):
+                    check()
+            data[-1] = 0xa5
+            data.pop()
+            with self.assertRaises(RuntimeError):
+                check()
+
+    def test_bound_seed_is_read_from_the_program(self):
+        fixtures = runpy.run_path(str(ROOT / "scripts/test-framework-fixtures-devnet.py"))
+        seed = b"counter" + bytes(range(1, 9))
+        with tempfile.TemporaryDirectory() as folder:
+            elf = Path(folder) / "program.so"
+            elf.write_bytes(b"\x7fELF" + bytes(40) + seed + bytes(40))
+            self.assertEqual(DRIVER["bound_seed"](elf, b"counter"), seed)
+            self.assertEqual(fixtures["bound_seed"](elf.read_bytes(), b"counter"), seed)
+            for image in (b"\x7fELF" + bytes(40), seed + bytes(8) + seed):
+                elf.write_bytes(image)
+                with self.assertRaises(SystemExit):
+                    DRIVER["bound_seed"](elf, b"counter")
+                with self.assertRaises(ValueError):
+                    fixtures["bound_seed"](image, b"counter")
 
     def test_vm_pins(self):
         for path in (ROOT / "Cargo.lock", DRIVER["FIXTURES"].parent / "observer/Cargo.lock"):

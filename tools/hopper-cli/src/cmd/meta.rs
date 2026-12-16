@@ -406,10 +406,21 @@ pub fn cmd_manager_accounts_read(args: &[String]) {
         return;
     }
     let disc = info.data[0];
-    println!("disc     : 0x{:02x}", disc);
-    match account_layout(&manifest_json, &info.data) {
+    let matched = account_layout(&manifest_json, &info.data);
+    // An account with no header has no discriminator to print.
+    let bare = matched
+        .as_ref()
+        .is_some_and(|(name, _)| layout_has_no_header(&manifest_json, name));
+    if !bare {
+        println!("disc     : 0x{:02x}", disc);
+    }
+    match matched {
         Some((name, fingerprint)) => {
-            println!("layout   : {name}");
+            if bare {
+                println!("layout   : {name} (no header)");
+            } else {
+                println!("layout   : {name}");
+            }
             if let Some((version, id)) = fingerprint {
                 println!("version  : {version}");
                 println!("layout_id: {id}");
@@ -419,8 +430,30 @@ pub fn cmd_manager_accounts_read(args: &[String]) {
     }
 }
 
+/// Whether the manifest's layout of this name stores no header: its
+/// first field is the first byte of the account.
+fn layout_has_no_header(manifest: &str, name: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(manifest)
+        .ok()
+        .and_then(|manifest| {
+            manifest
+                .get("layouts")?
+                .as_array()?
+                .iter()
+                .find_map(|layout| {
+                    (layout.get("name")?.as_str()? == name)
+                        .then(|| layout.pointer("/fields/0/offset").and_then(|v| v.as_u64()))
+                })
+        })
+        .flatten()
+        == Some(0)
+}
+
 /// Seeded layouts share a discriminator. Compare each candidate at its own
-/// fingerprint offset before assigning a name to the account.
+/// fingerprint offset before assigning a name to the account. A layout
+/// with no header is told by its exact length and, when it stores its
+/// seeds, by the tag that closes it: it is the answer only when nothing
+/// stored names another layout.
 type AccountLayout = (String, Option<(u8, String)>);
 fn account_layout(manifest: &str, data: &[u8]) -> Option<AccountLayout> {
     let disc = *data.first()?;
@@ -428,17 +461,67 @@ fn account_layout(manifest: &str, data: &[u8]) -> Option<AccountLayout> {
     let layouts = manifest.get("layouts")?.as_array()?;
     let mut fallback = None;
     let mut candidates = 0;
+    let mut tagged = Vec::new();
+    let mut untagged = Vec::new();
     for layout in layouts {
-        if layout.get("disc").and_then(|v| v.as_u64()) != Some(u64::from(disc)) {
-            continue;
-        }
-        candidates += 1;
+        let declared = layout.get("disc").and_then(|v| v.as_u64());
         let name = layout.get("name")?.as_str()?;
         let body = layout.pointer("/fields/0/offset").and_then(|v| v.as_u64());
         let expected = layout
             .get("layoutId")
             .or_else(|| layout.get("layout_id"))
             .and_then(|v| v.as_str());
+        if body == Some(0) {
+            let total = layout
+                .get("totalSize")
+                .or_else(|| layout.get("total_size"))
+                .and_then(|v| v.as_u64());
+            if total != Some(data.len() as u64) {
+                continue;
+            }
+            let closes_with_tag = layout
+                .get("fields")
+                .and_then(|v| v.as_array())
+                .and_then(|fields| fields.last())
+                .and_then(|field| field.get("name"))
+                .and_then(|v| v.as_str())
+                == Some("tag");
+            if declared == Some(0x5d) && closes_with_tag {
+                let first = expected
+                    .and_then(|id| id.get(..2))
+                    .and_then(|byte| u8::from_str_radix(byte, 16).ok());
+                if first.is_some_and(|byte| data.last() == Some(&(0x80 | (byte & 0x3f)))) {
+                    tagged.push(name);
+                }
+            } else {
+                untagged.push(name);
+            }
+            continue;
+        }
+        if body == Some(9) {
+            // Byte zero packs the discriminator, version and epoch, or is
+            // exactly the reserved byte of a layout that stores its seeds.
+            let Some(bytes) = data.get(1..9) else {
+                continue;
+            };
+            let id: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+            let seeded = declared == Some(0x5d);
+            let tag_fits = if seeded {
+                disc == 0x5d
+            } else {
+                declared == Some(u64::from(disc & 7))
+            };
+            if tag_fits && expected.is_some_and(|stored| stored.eq_ignore_ascii_case(&id)) {
+                // The reserved byte names version one.
+                let version = if seeded { 1 } else { (disc >> 3) & 7 };
+                return Some((name.to_owned(), Some((version, id))));
+            }
+            continue;
+        }
+        if declared != Some(u64::from(disc)) {
+            continue;
+        }
+        candidates += 1;
         if body == Some(1) || expected.is_none() {
             fallback = Some((name.to_owned(), None));
             continue;
@@ -457,10 +540,15 @@ fn account_layout(manifest: &str, data: &[u8]) -> Option<AccountLayout> {
             return Some((name.to_owned(), Some((version, id))));
         }
     }
-    if candidates == 1 {
-        fallback
-    } else {
-        None
+    if let [only] = tagged.as_slice() {
+        return Some(((*only).to_owned(), None));
+    }
+    if candidates == 1 && fallback.is_some() {
+        return fallback;
+    }
+    match (tagged.is_empty(), untagged.as_slice()) {
+        (true, [only]) => Some(((*only).to_owned(), None)),
+        _ => None,
     }
 }
 
@@ -488,5 +576,48 @@ mod tests {
         let mut damaged = short;
         damaged[3] ^= 1;
         assert!(account_layout(manifest, &damaged).is_none());
+    }
+
+    #[test]
+    fn the_nine_byte_header_and_no_header_are_read_at_their_own_offsets() {
+        let manifest = r#"{"layouts":[
+            {"name":"Nine","disc":1,"layoutId":"0102030405060708","totalSize":18,"fields":[{"name":"count","offset":9}]},
+            {"name":"NineSeeded","disc":93,"layoutId":"1122334455667788","totalSize":50,"fields":[{"name":"count","offset":9}]},
+            {"name":"Bound","disc":1,"layoutId":"2122232425262728","totalSize":9,
+             "fields":[{"name":"bump","offset":0},{"name":"count","offset":1}]},
+            {"name":"Closed","disc":93,"layoutId":"e162636465666768","totalSize":11,
+             "fields":[{"name":"count","offset":0},{"name":"slot","offset":8},{"name":"tag","offset":10}]}
+        ]}"#;
+        // Discriminator 1, version 1, epoch 1 in byte zero.
+        let nine = [0x49, 1, 2, 3, 4, 5, 6, 7, 8, 250, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(
+            account_layout(manifest, &nine),
+            Some(("Nine".into(), Some((1, "0102030405060708".into()))))
+        );
+        let mut seeded = [0u8; 50];
+        seeded[..9].copy_from_slice(&[0x5d, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88]);
+        assert_eq!(account_layout(manifest, &seeded).unwrap().0, "NineSeeded");
+        // The epoch-zero spelling of the reserved byte is another account.
+        seeded[0] = 0x1d;
+        assert!(account_layout(manifest, &seeded).is_none());
+
+        // Nine bytes with no header: only the length says so.
+        assert_eq!(
+            account_layout(manifest, &[254, 3, 0, 0, 0, 0, 0, 0, 0]),
+            Some(("Bound".into(), None))
+        );
+        assert!(account_layout(manifest, &[254, 3, 0, 0, 0, 0, 0, 0]).is_none());
+        // Eleven bytes that close with 0x80 | (0xe1 & 0x3f).
+        let mut closed = [0u8; 11];
+        closed[10] = 0xa1;
+        assert_eq!(
+            account_layout(manifest, &closed),
+            Some(("Closed".into(), None))
+        );
+        closed[10] = 0xa0;
+        assert!(account_layout(manifest, &closed).is_none());
+        assert!(super::layout_has_no_header(manifest, "Closed"));
+        assert!(!super::layout_has_no_header(manifest, "Nine"));
+        assert!(!super::layout_has_no_header(manifest, "Missing"));
     }
 }

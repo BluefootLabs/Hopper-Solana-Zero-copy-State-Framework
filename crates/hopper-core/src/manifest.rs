@@ -66,6 +66,11 @@ pub const ENTRY_FLAG_EPOCH8: u32 = 1 << 5;
 pub const ENTRY_FLAG_PACKED_EPOCH: u32 = 1 << 6;
 /// A nine-byte header with all control fields in byte zero.
 pub const ENTRY_FLAG_TAG9: u32 = 1 << 7;
+/// No header: the body starts at byte zero and the length is exact.
+pub const ENTRY_FLAG_TAG0: u32 = 1 << 8;
+/// A layout with no header that stores its seeds: one tag byte, made
+/// from the fingerprint, is the last byte of the account.
+pub const ENTRY_FLAG_FINAL_TAG: u32 = 1 << 9;
 
 // ══════════════════════════════════════════════════════════════════════
 //  Deterministic FNV-1a-64 hashing (feature-independent)
@@ -565,7 +570,9 @@ const ENTRY_SHAPE_FLAGS: u32 = ENTRY_FLAG_COMPACT
     | ENTRY_FLAG_EPOCH16
     | ENTRY_FLAG_EPOCH8
     | ENTRY_FLAG_PACKED_EPOCH
-    | ENTRY_FLAG_TAG9;
+    | ENTRY_FLAG_TAG9
+    | ENTRY_FLAG_TAG0
+    | ENTRY_FLAG_FINAL_TAG;
 
 /// Classify the change from `old` to `new` for one account type.
 ///
@@ -847,6 +854,30 @@ impl AccountDescriptor {
         self
     }
 
+    /// No leading header: the body starts at byte zero, nothing stored
+    /// names the layout, and the account is exactly `min_size` long.
+    pub const fn with_tag0(mut self) -> Self {
+        self.flags = (self.flags & !ENTRY_FLAG_HEADERED) | ENTRY_FLAG_TAG0;
+        self.body_offset = hopper_runtime::layout::TAG0_HEADER_LEN as u8;
+        self.min_size = self.body_offset as u32 + self.body_size;
+        self
+    }
+
+    /// The last byte of a layout with no header is its final tag.
+    pub const fn with_final_tag(mut self) -> Self {
+        self.flags |= ENTRY_FLAG_FINAL_TAG;
+        self
+    }
+
+    /// The tag that closes an account of this layout, when it has one.
+    pub const fn final_tag(&self) -> Option<u8> {
+        if self.flags & ENTRY_FLAG_FINAL_TAG != 0 {
+            Some(hopper_runtime::layout::seeded_tag(self.layout_id))
+        } else {
+            None
+        }
+    }
+
     /// Store version and epoch in one byte.
     pub const fn with_packed_epoch(mut self) -> Self {
         self.flags |= ENTRY_FLAG_PACKED_EPOCH;
@@ -1005,9 +1036,12 @@ impl AccountDescriptor {
             min_size: self.min_size,
             kind: if self.is_compact() {
                 LayoutKind::Compact
+            } else if self.flags & ENTRY_FLAG_TAG0 != 0 {
+                LayoutKind::Bare
             } else {
                 LayoutKind::Headered
             },
+            final_tag: self.final_tag(),
             has_dynamic_tail: self.has_dynamic_tail(),
             deprecated: self.flags & ENTRY_FLAG_DEPRECATED != 0,
             layout_id: self.layout_id,
@@ -1400,6 +1434,9 @@ pub enum LayoutKind {
     Compact,
     /// 16-byte-headered.
     Headered,
+    /// No header: the body is the whole account, or the body and one
+    /// final tag byte.
+    Bare,
 }
 
 /// A minimal, stable, `no_std` projection of an [`AccountDescriptor`] for
@@ -1423,6 +1460,9 @@ pub struct DescriptorIdlNode {
     pub min_size: u32,
     /// Structural kind.
     pub kind: LayoutKind,
+    /// The byte that closes an account of a [`LayoutKind::Bare`] layout
+    /// which stores its seeds.
+    pub final_tag: Option<u8>,
     /// Whether a variable-length tail follows the fixed body.
     pub has_dynamic_tail: bool,
     /// Whether the layout is deprecated.
@@ -1650,6 +1690,21 @@ impl AccountExpectation {
         if (data.len() as u64) < self.min_size as u64 {
             return AccountCheck::TooSmall;
         }
+        if self.flags & ENTRY_FLAG_TAG0 != 0 {
+            // No discriminator is stored. A final tag stands in for one
+            // when the account has exactly the layout's length.
+            let tagged = self.flags & ENTRY_FLAG_FINAL_TAG != 0;
+            return match data.last() {
+                Some(last)
+                    if tagged
+                        && data.len() as u64 == u64::from(self.min_size)
+                        && *last != hopper_runtime::layout::seeded_tag(self.layout_id) =>
+                {
+                    AccountCheck::WrongDiscriminator
+                }
+                _ => AccountCheck::Ok,
+            };
+        }
         if data.is_empty()
             || (if self.flags & ENTRY_FLAG_TAG9 != 0
                 && self.disc != hopper_runtime::layout::SEEDED_DISC
@@ -1683,6 +1738,15 @@ impl AccountExpectation {
             AccountCheck::Ok => {
                 if advertised != self.fingerprint {
                     return AccountCheck::FingerprintMismatch;
+                }
+                if self.flags & ENTRY_FLAG_TAG0 != 0 {
+                    // The length is the whole stored identity of a layout
+                    // with no header; `check` compared the final tag.
+                    return if data.len() as u64 == u64::from(self.min_size) {
+                        AccountCheck::Ok
+                    } else {
+                        AccountCheck::FingerprintMismatch
+                    };
                 }
                 if self.flags & ENTRY_FLAG_HEADERED != 0 {
                     if self.flags & ENTRY_FLAG_TAG9 != 0 {

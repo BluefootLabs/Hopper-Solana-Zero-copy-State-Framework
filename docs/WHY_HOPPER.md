@@ -51,24 +51,25 @@ under the [observed network rate](../audit/network-2026-12-14/README.md) of
 | PDA counter, sBPF v3 | Program bytes | Create CU | Update CU | Account bytes | Rent (lamports) |
 |---|---:|---:|---:|---:|---:|
 | Hopper (substrate) | 4,680 | 1,469 | 336 | 10 | 355,350 |
-| Hopper (macro) | 3,200 | 1,447 | 325 | 18 | 375,950 |
-| Hopper (macro, account walk) | 3,904 | 1,472 | 333 | 18 | 375,950 |
+| Hopper (macro) | 3,128 | 1,444 | 320 | 9 | 352,775 |
+| Hopper (macro, account walk) | 3,832 | 1,469 | 328 | 9 | 352,775 |
 | Hopper (macro, stored seeds) | 3,424 | 3,040 | 165 | 50 | 458,350 |
-| Hopper (macro, stored seeds, any bump) | 3,008 | 1,457 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump) | 2,952 | 1,454 | 161 | 41 | 435,175 |
 | Hopper (macro, stored seeds, any bump, quoted rent) | 2,776 | 1,335 | 165 | 50 | 458,350 |
 | Pinocchio (pina reference, rebuilt here) | 5,336 | 1,489 | 1,719 | 10 | 355,350 |
 
-The hashed and stored-authority counters both use `tag9`.
-The stored-authority layout requires the exact seed tag `0x5d`. The released 0.6.0 layout keeps its 16-byte header. Changing
+The hashed counter and the any-bump stored-authority counter use `tag0`
+and store no header. The canonical and quoted rows keep `tag9`, whose
+stored-authority layout requires the exact seed tag `0x5d`. The released 0.6.0 layout keeps its 16-byte header. Changing
 the layout of an existing account requires a migration.
 The macro hello checks the instruction tag, account count and signature.
 The raw hello and Pinocchio reference log without those checks.
-The default macro counter checks the owner, layout fingerprint, signer,
-borrow and write permissions. The 32-byte authority saves one hash
+The default macro counter checks the owner, the length, the address
+derived from its layout's fingerprint, signer, borrow and write permissions. The 32-byte authority saves one hash
 per update. A quoted balance takes eight extra instruction bytes.
 The runtime rejects an underfunded new account.
 
-[All 17 instructions and account sizes](../audit/member-storage-2026-12-15/scorecard.md) · [Reproduce the comparison](../audit/member-storage-2026-12-15/README.md)
+[All 17 instructions and account sizes](../audit/header-forms-2026-12-16/README.md#the-grid) · [Reproduce the comparison](../audit/header-forms-2026-12-16/README.md#reproduce)
 
 The escrow example, a real program against the real SPL Token program, took
 an offer for 7,836 CU and cancelled one for 3,586 in 33 finalized devnet

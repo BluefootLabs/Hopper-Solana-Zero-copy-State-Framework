@@ -2367,7 +2367,12 @@ fn write_ts_accounts(
     writeln!(f)?;
     writeln!(
         f,
-        "export type AccountEncoding = \"headered\" | \"compact\";"
+        "export type AccountEncoding = \"headered\" | \"compact\"{};",
+        if prog.layouts.iter().any(|m| m.has_tag0()) {
+            " | \"bare\""
+        } else {
+            ""
+        }
     )?;
     writeln!(f)?;
     writeln!(f, "export interface LayoutIdentity {{")?;
@@ -2544,7 +2549,9 @@ fn write_ts_accounts(
         writeln!(
             f,
             ": AccountEncoding = \"{}\";",
-            if layout_is_compact(layout) {
+            if layout.has_tag0() {
+                "bare"
+            } else if layout_is_compact(layout) {
                 "compact"
             } else {
                 "headered"
@@ -2583,7 +2590,15 @@ fn write_ts_accounts(
         write!(f, "export function ")?;
         f.write_str(&n.pascal("assert", "Layout"))?;
         writeln!(f, "(data: Uint8Array): void {{")?;
-        if layout_is_compact(layout) {
+        if layout.has_tag0() {
+            // Nothing stored names the layout but the length and, when
+            // the layout stores its seeds, the tag in the last byte.
+            let size = n.upper("", "_SIZE");
+            writeln!(f, "  if (data.length !== {size}) throw new Error(`Hopper account size mismatch for {}: ${{data.length}} !== ${{{size}}}`);", layout.name)?;
+            if let Some(tag) = layout.final_tag() {
+                writeln!(f, "  if (data[{size} - 1] !== {tag}) throw new Error(\"Hopper final tag mismatch for {}\");", layout.name)?;
+            }
+        } else if layout_is_compact(layout) {
             write!(f, "  assertCompactLayout(data, ")?;
             f.write_str(&n.upper("", "_LAYOUT"))?;
             writeln!(f, ");")?;
@@ -4887,7 +4902,15 @@ impl fmt::Display for KtAccountsNamed<'_> {
         writeln!(f, "const val LAYOUT_ID_LENGTH: Int = 8")?;
         writeln!(f)?;
 
-        writeln!(f, "enum class AccountEncoding {{ Headered, Compact }}")?;
+        writeln!(
+            f,
+            "enum class AccountEncoding {{ Headered, Compact{} }}",
+            if prog.layouts.iter().any(|m| m.has_tag0()) {
+                ", Bare"
+            } else {
+                ""
+            }
+        )?;
         writeln!(f)?;
         writeln!(f, "data class LayoutIdentity(")?;
         writeln!(f, "    val name: String,")?;
@@ -5054,7 +5077,9 @@ impl fmt::Display for KtAccountsNamed<'_> {
                 f,
                 "val {}: AccountEncoding = AccountEncoding.{}",
                 n.upper("", "_ACCOUNT_ENCODING"),
-                if layout_is_compact(layout) {
+                if layout.has_tag0() {
+                    "Bare"
+                } else if layout_is_compact(layout) {
                     "Compact"
                 } else {
                     "Headered"
@@ -5100,7 +5125,13 @@ impl fmt::Display for KtAccountsNamed<'_> {
                 "fun {}(data: ByteArray) {{",
                 n.pascal("assert", "Layout")
             )?;
-            if layout_is_compact(layout) {
+            if layout.has_tag0() {
+                let size = n.upper("", "_SIZE");
+                writeln!(f, "    require(data.size == {size}) {{ \"Hopper account size mismatch for {}\" }}", layout.name)?;
+                if let Some(tag) = layout.final_tag() {
+                    writeln!(f, "    require((data[{size} - 1].toInt() and 0xFF) == {tag}) {{ \"Hopper final tag mismatch for {}\" }}", layout.name)?;
+                }
+            } else if layout_is_compact(layout) {
                 writeln!(
                     f,
                     "    assertCompactLayout(data, {})",

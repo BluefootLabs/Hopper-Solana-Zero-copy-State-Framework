@@ -36,7 +36,7 @@ pub const APPROVES: u8 = 1;
 /// Role bit: the member may execute a proposal.
 pub const EXECUTES: u8 = 2;
 
-#[account(tag9, seeds = [TREASURY, admin: Address], any_bump)]
+#[account(tag0, seeds = [TREASURY, admin: Address], any_bump)]
 pub struct Treasury {
     pub paused: u8,
     pub member_count: u8,
@@ -46,7 +46,7 @@ pub struct Treasury {
     pub total_deposited: u64,
 }
 
-#[account(tag9, seeds = [MEMBER, treasury: Address, authority: Address], any_bump)]
+#[account(tag0, seeds = [MEMBER, treasury: Address, authority: Address], any_bump)]
 pub struct Member {
     /// Role bits 0 and 1 survive suspension. Bit 7 enables the role.
     pub permissions: u8,
@@ -54,7 +54,7 @@ pub struct Member {
     pub limit: u64,
 }
 
-#[account(tag9, seeds = [PROPOSAL, treasury: Address, id: u64], seed_pair = amount, any_bump)]
+#[account(tag0, seeds = [PROPOSAL, treasury: Address, id: u64], seed_pair = amount, any_bump)]
 pub struct Proposal {
     pub executed: u8,
     pub approvals: u8,

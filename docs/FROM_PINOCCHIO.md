@@ -21,34 +21,35 @@ under the [observed network rate](../audit/network-2026-12-14/README.md) of
 | PDA counter, sBPF v3 | Program bytes | Create CU | Update CU | Account bytes | Rent (lamports) |
 |---|---:|---:|---:|---:|---:|
 | Hopper (substrate) | 4,680 | 1,469 | 336 | 10 | 355,350 |
-| Hopper (macro) | 3,200 | 1,447 | 325 | 18 | 375,950 |
-| Hopper (macro, account walk) | 3,904 | 1,472 | 333 | 18 | 375,950 |
+| Hopper (macro) | 3,128 | 1,444 | 320 | 9 | 352,775 |
+| Hopper (macro, account walk) | 3,832 | 1,469 | 328 | 9 | 352,775 |
 | Hopper (macro, stored seeds) | 3,424 | 3,040 | 165 | 50 | 458,350 |
-| Hopper (macro, stored seeds, any bump) | 3,008 | 1,457 | 165 | 50 | 458,350 |
+| Hopper (macro, stored seeds, any bump) | 2,952 | 1,454 | 161 | 41 | 435,175 |
 | Hopper (macro, stored seeds, any bump, quoted rent) | 2,776 | 1,335 | 165 | 50 | 458,350 |
 | Pinocchio (pina reference, rebuilt here) | 5,336 | 1,489 | 1,719 | 10 | 355,350 |
 
-The hashed and stored-authority counters both use `tag9`.
-The stored-authority layout requires the exact seed tag `0x5d`. The released 0.6.0 layout keeps its 16-byte header. Changing
+The hashed counter and the any-bump stored-authority counter use `tag0`
+and store no header. The canonical and quoted rows keep `tag9`, whose
+stored-authority layout requires the exact seed tag `0x5d`. The released 0.6.0 layout keeps its 16-byte header. Changing
 the layout of an existing account requires a migration.
 The macro hello checks the instruction tag, account count and signature.
 The raw hello and Pinocchio reference log without those checks.
-The default macro counter checks the owner, layout fingerprint, signer,
-borrow and write permissions. The 32-byte authority saves one hash
+The default macro counter checks the owner, the length, the address
+derived from its layout's fingerprint, signer, borrow and write permissions. The 32-byte authority saves one hash
 per update. A quoted balance takes eight extra instruction bytes.
 The runtime rejects an underfunded new account.
 
-[All 17 instructions and account sizes](../audit/member-storage-2026-12-15/scorecard.md) · [Reproduce the comparison](../audit/member-storage-2026-12-15/README.md)
+[All 17 instructions and account sizes](../audit/header-forms-2026-12-16/README.md#the-grid) · [Reproduce the comparison](../audit/header-forms-2026-12-16/README.md#reproduce)
 
 The table uses Pinocchio's default entrypoint. Its [r2 build](../audit/member-storage-2026-12-15/scorecard.md)
 uses 3,200 bytes, 1,459 CU to create and 1,703 to update. Hopper's default
-macro ties its program size and stores eight extra bytes per account.
-It accepts prefunded addresses and checks the stored layout on every update.
-The [SOL vault](../audit/vault-dispatch-2026-12-15/README.md) uses 5,960 ELF bytes
-against 5,992 for r2. Its 58-byte account requires 478,950 lamports
+macro is 72 bytes smaller and its account is one byte shorter.
+It accepts prefunded addresses and checks the layout through the address on every update.
+The [SOL vault](../audit/header-forms-2026-12-16/README.md) uses 5,928 ELF bytes
+against 5,992 for r2. Its 49-byte account requires 455,775 lamports
 against 458,350 for the 50-byte r2 account.
-The [stored-authority variant](../audit/layout-identity-2026-12-15/README.md)
-takes 165 CU per update in 3,008 program bytes with a 50-byte account.
+The [stored-authority variant](../audit/header-forms-2026-12-16/README.md)
+takes 161 CU per update in 2,952 program bytes with a 41-byte account.
 Choose a canonical bump when the program must allow only one address per authority.
 
 The raw counter keeps the 10-byte account and is otherwise written the way
@@ -60,8 +61,8 @@ takes the accounts from the table the loader writes after the program id
 where `program_entrypoint!` walks the account records, and that is most of
 the create column. A line-for-line port, shown below, costs
 what the original costs: it measured 1,722 compute units against 1,720 on
-2026-11-27. The new macro fixture makes the same one-hash check and uses a
-9-byte header for 18 bytes in total. The 0.6.0 layout takes 25 bytes.
+2026-11-27. The new macro fixture makes the same one-hash check and stores
+no header, for 9 bytes in total. The 0.6.0 layout takes 25 bytes.
 
 ## The port, side by side
 

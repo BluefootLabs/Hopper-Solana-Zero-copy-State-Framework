@@ -46,22 +46,41 @@ SEED = b"counter"
 # The discriminator every layout that declares its seeds carries.
 SEEDED_DISC = 0x5D
 
-HEADER_LENGTHS = (9, 10, 11, 12, 16)
+HEADER_LENGTHS = (0, 9, 10, 11, 12, 16)
 
 
-def counter_layout(name: str, size: int) -> dict[str, int]:
-    """Resolve the layout of the measured ELF before any deployment."""
+def counter_layout(name: str, size: int) -> dict[str, object]:
+    """Resolve the layout of the measured ELF before any deployment.
+
+    `disc` is the byte that leads the account, `bump` where the bump is
+    kept, and `tag` where a final tag closes the account. A layout with no
+    header has no `disc`. One that is bound to its address (`bound`) stores
+    nothing that names it, and one that stores its seeds keeps no bump and
+    has the `tag`."""
     if name == "counter-raw":
         if size != 10:
             raise ValueError(f"{name}: unexpected account size {size}")
         return {"size": 10, "disc": 1, "bump": 1, "count": 2}
     hashed = name == "counter-hashed"
+    if not hashed and size == 41:
+        return {"size": 41, "count": 0, "authority": 8, "tag": 40}
     header = size - (9 if hashed else 41)
     if header not in HEADER_LENGTHS:
         raise ValueError(f"{name}: unsupported header length {header}")
+    if hashed and header == 0:
+        return {"size": 9, "bump": 0, "count": 1, "bound": True}
     if hashed:
         return {"size": size, "disc": 0x49 if header == 9 else 1, "bump": header, "count": header + 1}
     return {"size": size, "disc": SEEDED_DISC, "bump": size - 1, "count": header, "authority": header + 8}
+
+
+def bound_seed(elf: bytes, word: bytes) -> bytes:
+    """The first seed of a layout bound to its address: the word and the
+    layout's eight fingerprint bytes, one constant in the program."""
+    at = elf.find(word)
+    if at < 0 or elf.find(word, at + 1) >= 0:
+        raise ValueError(f"expected the seed word {word!r} once in the ELF")
+    return elf[at:at + len(word) + 8]
 
 
 # Name, ELF stem, measured row, kind and creation options.
@@ -157,6 +176,8 @@ def main() -> None:
             raise RuntimeError(f"{name}: the local ELF is not the one results.json measured; rebuild first")
         if kind == "counter":
             layouts[name] = counter_layout(name, row["account_size"]) | options
+            if layouts[name].get("bound"):
+                layouts[name]["seed"] = bound_seed(elf, SEED)
         measured[name] = row
 
     out.mkdir(parents=True, exist_ok=False)
@@ -276,12 +297,15 @@ def main() -> None:
             continue
 
         # The canonical bump and the next lower bump that derives an address.
-        valid = [(bump, derive([SEED, payer_bytes], bump, program_bytes)) for bump in range(255, 0, -1)]
+        layout = layouts[name]
+        first_seed = layout.get("seed", SEED)
+        valid = [(bump, derive([first_seed, payer_bytes], bump, program_bytes)) for bump in range(255, 0, -1)]
         valid = [(bump, address) for bump, address in valid if address is not None]
         (bump, counter_bytes), (lower_bump, lower_bytes) = valid[0], valid[1]
         counter, lower = b58encode(counter_bytes), b58encode(lower_bytes)
         programs[name].update({"counter": counter, "bump": bump})
-        layout = layouts[name]
+        if "seed" in layout:
+            programs[name]["firstSeed"] = first_seed.hex()
         size = layout["size"]
         minimum = rpc("getMinimumBalanceForRentExemption", [size])
         quoted = layout.get("quoted", False)
@@ -296,13 +320,27 @@ def main() -> None:
             if value is None or value["owner"] != program_id:
                 raise RuntimeError(f"{name} {step}: the counter is missing or not owned by the program")
             data = base64.b64decode(value["data"][0])
-            if len(data) != size or data[0] != layout["disc"]:
-                raise RuntimeError(f"{name} {step}: wrong size or discriminator")
-            if data[layout["bump"]] != with_bump:
-                raise RuntimeError(f"{name} {step}: wrong bump")
+            if len(data) != size:
+                raise RuntimeError(f"{name} {step}: wrong size")
+            detail = f"{size} bytes"
+            if "disc" in layout:
+                if data[0] != layout["disc"]:
+                    raise RuntimeError(f"{name} {step}: wrong discriminator")
+                detail += f", discriminator {layout['disc']:#04x}"
+            else:
+                detail += ", no header"
+            if "tag" in layout:
+                # The high bit and six bits of the layout's fingerprint.
+                if data[layout["tag"]] & 0xC0 != 0x80:
+                    raise RuntimeError(f"{name} {step}: the account does not close with a final tag")
+                detail += f", final tag {data[layout['tag']]:#04x}"
+            if "bump" in layout:
+                if data[layout["bump"]] != with_bump:
+                    raise RuntimeError(f"{name} {step}: wrong bump")
+                detail += f", bump {with_bump}"
             if int.from_bytes(data[layout["count"]:layout["count"] + 8], "little") != count:
                 raise RuntimeError(f"{name} {step}: wrong count")
-            detail = f"{size} bytes, discriminator {layout['disc']:#04x}, bump {with_bump}, count {count}"
+            detail += f", count {count}"
             if "authority" in layout:
                 if data[layout["authority"]:layout["authority"] + 32] != payer_bytes:
                     raise RuntimeError(f"{name} {step}: the stored authority is not the payer")

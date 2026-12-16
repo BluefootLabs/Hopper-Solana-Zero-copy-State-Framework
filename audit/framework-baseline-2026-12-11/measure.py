@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -42,10 +43,15 @@ def arguments(case, peer, hopper_header_bytes=16):
         if peer == "hopper":
             if hopper_header_bytes == 9:
                 discriminator = "49"
+            if hopper_header_bytes == 0:
+                # No header, so no discriminator leads the account.
+                discriminator = ""
             size, bump, count = hopper_header_bytes + 9, hopper_header_bytes, hopper_header_bytes + 1
         args += ["--initialize-data", tag("initialize", 0), "--increment-data", tag("increment", 1),
-                 "--account-size", str(size), "--account-discriminator", discriminator,
-                 "--bump-offset", str(bump), "--count-offset", str(count)]
+                 "--account-size", str(size)]
+        if discriminator:
+            args += ["--account-discriminator", discriminator]
+        args += ["--bump-offset", str(bump), "--count-offset", str(count)]
     else:
         for i, name in enumerate(HANDLERS[case].split()):
             args += ["--ix", name + "=" + tag(name, i)]
@@ -88,7 +94,7 @@ def main():
     parser.add_argument("grid", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--baseline", type=Path, help="reject increases in CU, ELF size or account cost")
-    parser.add_argument("--hopper-header-bytes", type=int, choices=(9, 10, 11, 12, 16), default=16)
+    parser.add_argument("--hopper-header-bytes", type=int, choices=(0, 9, 10, 11, 12, 16), default=16)
     opts = parser.parse_args()
     rows = []
     for case in IDS:
@@ -96,7 +102,18 @@ def main():
             directory = opts.grid / case / peer
             [elf] = directory.glob("*.so")
             args = arguments(case, peer, opts.hopper_header_bytes)
-            run = subprocess.run([opts.verifier, "--so", elf, *args], text=True, capture_output=True)
+            env = dict(os.environ)
+            env.pop("OBSERVER_COUNTER_SEED", None)
+            if (case, peer, opts.hopper_header_bytes) == ("counter", "hopper", 0):
+                # A counter with no header is bound to its address: its
+                # first seed is the word and the layout's fingerprint,
+                # one constant in the program.
+                data = elf.read_bytes()
+                at = data.find(b"counter")
+                if at < 0 or data.find(b"counter", at + 1) >= 0:
+                    raise ValueError("expected the seed word once in the Hopper counter")
+                env["OBSERVER_COUNTER_SEED"] = data[at:at + 15].hex()
+            run = subprocess.run([opts.verifier, "--so", elf, *args], text=True, capture_output=True, env=env)
             if run.returncode:
                 raise RuntimeError(f"{case}/{peer}: {run.stderr}")
             report = json.loads(run.stdout)

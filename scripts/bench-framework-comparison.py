@@ -48,13 +48,19 @@ RELEASE_PROFILE = {
 
 # `[disc:u8][bump:u8][count:u64 LE]`, the layout pina calls BUMP_THEN_COUNT.
 BUMP_THEN_COUNT = {"size": 10, "discriminator": "01", "bump_offset": 1, "count_offset": 2}
-# Hopper's fixed account: 9-byte header (packed tag at byte
-# 0) then the same `[bump][count]` body.
-HOPPER_HEADERED = {"size": 18, "discriminator": "49", "bump_offset": 9, "count_offset": 10}
-# The headered account of a layout that declares its seeds: header, count,
-# then the stored seeds (the authority the address derives from) and the
-# bump. Its first byte is the discriminator reserved for such layouts.
+# Hopper's fixed account bound to its address: no header, the same
+# `[bump][count]` body. The address derives from a first seed that is the
+# word below followed by the layout's eight fingerprint bytes, which the
+# program holds as one constant and the driver reads from the ELF.
+HOPPER_BOUND = {"size": 9, "bump_offset": 0, "count_offset": 1, "bound_seed": b"counter"}
+# The headered account of a layout that declares its seeds: nine-byte
+# header, count, then the stored seeds (the authority the address derives
+# from) and the bump. Its first byte is the discriminator reserved for
+# such layouts.
 HOPPER_SEEDED = {"size": 50, "discriminator": "5d", "bump_offset": 49, "count_offset": 9}
+# The same layout with no header, created at any bump: count, the stored
+# authority, and one final tag. No bump is kept.
+HOPPER_TAGGED = {"size": 41, "count_offset": 0, "final_tag": True}
 
 HELLO_LOG = "Hello, Solana!"
 
@@ -95,7 +101,7 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
             arch="v3",
             data={"initialize": "00", "increment": "01"},
             initialize_takes_bump=True,
-            counter_account=HOPPER_HEADERED,
+            counter_account=HOPPER_BOUND,
         ),
         # The same program with `account-walk`, which turns the account table
         # off: the entrypoint walks the account records, as it has to on a
@@ -108,13 +114,13 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
             features="hopper/account-walk",
             data={"initialize": "00", "increment": "01"},
             initialize_takes_bump=True,
-            counter_account=HOPPER_HEADERED,
+            counter_account=HOPPER_BOUND,
         ),
         # The counter with its seeds declared on the account. `initialize`
         # stores the authority it signs the creation with, and `increment`
         # compares the signer with it after the owner and layout checks, so
         # the update hashes nothing. Same instructions, same accounts, same
-        # logs. The authority occupies 32 bytes in the shorter format. Creation requires the
+        # logs. This row keeps the nine-byte header. Creation requires the
         # canonical bump, which is this row's `initialize`: the verifier's
         # authority has a canonical bump of 250, so five higher bumps are
         # each hashed and tested against the curve.
@@ -127,8 +133,9 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
             initialize_takes_bump=True,
             counter_account=HOPPER_SEEDED,
         ),
-        # The same program with `any_bump` on the layout: creation takes whichever valid
-        # bump it is given, as the Pinocchio and Pina programs do.
+        # The same program with `any_bump` on the layout and no header:
+        # creation takes whichever valid bump it is given, as the Pinocchio
+        # and Pina programs do, and the account closes with one tag byte.
         fixture(
             "hopper-seeded-any",
             "Hopper (macro, stored seeds, any bump, sBPFv3)",
@@ -136,7 +143,7 @@ HOPPER_FIXTURES: dict[str, list[dict[str, object]]] = {
             arch="v3",
             data={"initialize": "00", "increment": "01"},
             initialize_takes_bump=True,
-            counter_account=HOPPER_SEEDED,
+            counter_account=HOPPER_TAGGED,
         ),
         # That program told the balance to create the account with, where
         # every other row reads the Rent sysvar: `initialize` takes eight more
@@ -269,6 +276,16 @@ def elf_digest(path: Path) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def bound_seed(so: Path, word: bytes) -> bytes:
+    """The first seed of a layout bound to its address: the word and the
+    layout's eight fingerprint bytes, one constant in the program."""
+    data = so.read_bytes()
+    at = data.find(word)
+    if at < 0 or data.find(word, at + 1) >= 0:
+        raise SystemExit(f"{so.name}: expected the seed word {word!r} once in the ELF")
+    return data[at:at + len(word) + 8]
+
+
 def measure(verifier: Path, case: str, so: Path, row: dict[str, object]) -> dict[str, object]:
     data = row["data"]  # type: ignore[index]
     cmd = [str(verifier), "--so", str(so), "--program-id", PROGRAM_IDS[case], "--case", case]
@@ -283,13 +300,21 @@ def measure(verifier: Path, case: str, so: Path, row: dict[str, object]) -> dict
             data["increment"],  # type: ignore[index]
             "--account-size",
             str(layout["size"]),  # type: ignore[index]
-            "--account-discriminator",
-            layout["discriminator"],  # type: ignore[index]
-            "--bump-offset",
-            str(layout["bump_offset"]),  # type: ignore[index]
             "--count-offset",
             str(layout["count_offset"]),  # type: ignore[index]
         ]
+        # A layout with no header stores no discriminator, and one that
+        # stores its seeds without `keep_bump` stores no bump.
+        if "discriminator" in layout:  # type: ignore[operator]
+            cmd += ["--account-discriminator", layout["discriminator"]]  # type: ignore[index]
+        if "bump_offset" in layout:  # type: ignore[operator]
+            cmd += ["--bump-offset", str(layout["bump_offset"])]  # type: ignore[index]
+        else:
+            cmd.append("--bump-absent")
+        if layout.get("final_tag"):  # type: ignore[union-attr]
+            cmd.append("--final-tag")
+        if "bound_seed" in layout:  # type: ignore[operator]
+            cmd += ["--counter-seed", bound_seed(so, layout["bound_seed"]).hex()]  # type: ignore[index]
         if row.get("initialize_takes_bump"):
             cmd.append("--initialize-takes-bump")
         if row.get("initialize_quotes_rent"):
@@ -308,7 +333,7 @@ def measure(verifier: Path, case: str, so: Path, row: dict[str, object]) -> dict
 
 
 RESULTS_JSON = "bench/framework-comparison/results/results.json"
-BASELINE = REPO / "audit/member-storage-2026-12-15"
+BASELINE = REPO / "audit/header-forms-2026-12-16"
 
 
 def v3_counter_table(results: dict) -> str:
@@ -414,6 +439,18 @@ def prepare_observer(checkout: Path, scratch: Path) -> Path:
     if code.count(init) != 1:
         raise ValueError("upstream VM initialization changed")
     code = code.replace(init, init + f" mollusk.sysvars_mut().rent.lamports_per_byte = {RENT_PER_BYTE};")
+    # A counter bound to its address derives from a first seed that ends
+    # in its layout's fingerprint. The recipe passes that seed for such a
+    # row, and every other row derives as the peer wrote it.
+    derivation = "Pubkey::find_program_address(&[COUNTER_SEED, AUTHORITY_SEED.as_ref()], &program_id);"
+    if code.count(derivation) != 1:
+        raise ValueError("upstream counter derivation changed")
+    code = code.replace(
+        derivation,
+        "{ let seed = std::env::var(\"OBSERVER_COUNTER_SEED\").ok().map(|hex| decode_hex(&hex));\n"
+        "Pubkey::find_program_address(&[seed.as_deref().unwrap_or(COUNTER_SEED), "
+        "AUTHORITY_SEED.as_ref()], &program_id) };",
+    )
     for role, variable, marker in [
         ("counter", "counter_account", 'find_account(&initialize_result, &counter, "initialize");'),
         ("vault", "vault_acc", 'find_account(&init_res, &vault, "vault initialize");'),
@@ -469,7 +506,7 @@ def measure_peer_grid(checkout: Path, out: Path, skip_build: bool, allow_regress
     if not skip_build:
         build_grid(checkout, out)
     command = [sys.executable, str(recipe / "measure.py"), str(observer), str(out / "grid"), str(out / "flows.json")]
-    command += ["--hopper-header-bytes", str(HOPPER_HEADERED["bump_offset"])]
+    command += ["--hopper-header-bytes", str(HOPPER_BOUND["bump_offset"])]
     if not allow_regression:
         command += ["--baseline", str(BASELINE / "flows.json")]
     run(command)

@@ -12,6 +12,13 @@ eight-byte layout ID after the owner and size checks. Seeded layouts
 require the exact reserved byte `0x5d`.
 [Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
 
+A `tag0` layout has `ENTRY_FLAG_TAG0`, a body offset of zero and
+`LayoutKind::Bare`. `AccountExpectation::check_decodable` takes its
+exact length. With `ENTRY_FLAG_FINAL_TAG` the last byte must equal
+`AccountDescriptor::final_tag()`. `Migrating` refuses the form on either
+side.
+[No header](../../docs/WRITING_HOPPER_PROGRAMS.md#leave-the-header-out)
+
 Closing a program-owned account holds the source data exclusively until
 the transfer, clearing and optional sentinel write finish. A read-only
 recipient, outstanding borrow, denied balance write or credit overflow

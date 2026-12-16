@@ -282,7 +282,7 @@ where
     let block = unsafe { (state_ptr as *const u8).sub(T::TYPE_OFFSET).add(offset) };
     // SAFETY: the block has at least one byte and lies inside the data, as
     // above, so its last byte is readable.
-    if unsafe { *block.add(core::mem::size_of::<T::Seeds>() - 1) } == 0 {
+    if !T::TAG0 && unsafe { *block.add(core::mem::size_of::<T::Seeds>() - 1) } == 0 {
         return Err(crate::error::ProgramError::InvalidSeeds);
     }
     // SAFETY: the block is inside the data, as above, and nothing can write

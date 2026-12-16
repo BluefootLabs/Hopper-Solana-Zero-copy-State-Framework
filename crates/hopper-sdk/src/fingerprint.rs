@@ -51,10 +51,30 @@ fn read_at(bytes: &[u8], offset: usize) -> Result<[u8; 8], FingerprintError> {
 }
 
 /// Check a raw account blob against a specific `LayoutManifest`.
+///
+/// A layout with no header stores no fingerprint. Its account matches
+/// when it has the layout's exact length and, if the layout stores its
+/// seeds, closes with the layout's final tag. On a mismatch `actual`
+/// holds the account's last byte followed by zeros.
 pub fn check_against_layout(
     bytes: &[u8],
     layout: &LayoutManifest,
 ) -> Result<FingerprintCheck, FingerprintError> {
+    if layout.has_tag0() {
+        if bytes.len() < layout.total_size {
+            return Err(FingerprintError::TooShort);
+        }
+        return Ok(if layout.matches_tag0(bytes) {
+            FingerprintCheck::Match
+        } else {
+            let mut actual = [0u8; 8];
+            actual[0] = bytes.last().copied().unwrap_or(0);
+            FingerprintCheck::Mismatch {
+                expected: layout.layout_id,
+                actual,
+            }
+        });
+    }
     let actual = read_at(bytes, layout.layout_id_offset())?;
     if actual == layout.layout_id {
         Ok(FingerprintCheck::Match)
@@ -80,11 +100,19 @@ pub fn check_in_idl(
 }
 
 /// Identify which layout in a `ProgramIdl` a blob belongs to by fingerprint.
-/// Returns `None` if no layout matches.
+/// Returns `None` if no layout matches. A layout with no header is
+/// named by its length and final tag, and only when one layout fits.
 pub fn identify_in_idl<'a>(bytes: &[u8], idl: &'a ProgramIdl) -> Option<&'a LayoutManifest> {
     idl.accounts
         .iter()
-        .find(|layout| read_at(bytes, layout.layout_id_offset()) == Ok(layout.layout_id))
+        .find(|layout| {
+            !layout.has_tag0() && read_at(bytes, layout.layout_id_offset()) == Ok(layout.layout_id)
+        })
+        .or_else(|| {
+            hopper_schema::identify_account(bytes, idl.accounts)
+                .map(|(_, layout)| layout)
+                .filter(|layout| layout.has_tag0())
+        })
 }
 
 #[cfg(test)]

@@ -7,10 +7,10 @@
 //! - `seeds = [SEED, authority: Address]` on the layout declares the
 //!   derivation once. `init` creates the account when `Initialize` binds,
 //!   signs the creation with those seeds and the bump the instruction
-//!   carries, and stores the authority and the bump after the fields.
+//!   carries, and stores the authority and a final tag after the fields.
 //! - `deposit`, `withdraw` and `close` name the same seeds. The context
-//!   checks the owner and the layout fingerprint, then compares the signer
-//!   with the stored authority. No hash runs after creation.
+//!   checks the owner, the exact length and the tag, then compares the
+//!   signer with the stored authority. No hash runs after creation.
 //! - The vault is `StateMut`, validated once and held, so `vault.balance`
 //!   is the account's own bytes. `deposit` lends it to the System program
 //!   for the one call that credits it.
@@ -19,8 +19,8 @@
 //!   `close` returns, and `close` refuses a vault that still holds a
 //!   balance.
 //!
-//! The account is 58 bytes: 9-byte header, balance, deposits, authority,
-//! bump.
+//! The account is 49 bytes: balance, deposits, authority, final tag. No
+//! header leads it, and it keeps no bump because it never signs.
 //!
 //! Instruction data: `[0, bump]` initializes, `[1, amount]` deposits,
 //! `[2, amount]` withdraws, `[3]` closes. Amounts are eight little-endian
@@ -36,7 +36,7 @@ pub const SEED: &[u8] = b"vault";
 // Creation takes whichever valid bump the caller passes, as the Pina and
 // Pinocchio vaults this is measured next to do.
 #[cfg(not(feature = "canonical-bump"))]
-#[account(tag9, seeds = [SEED, authority: Address], any_bump)]
+#[account(tag0, seeds = [SEED, authority: Address], any_bump)]
 pub struct Vault {
     pub balance: u64,
     pub deposits: u64,
@@ -46,7 +46,7 @@ pub struct Vault {
 // an authority has one vault. That is the promise the Quasar and Anchor
 // vaults make by searching for the bump on chain.
 #[cfg(feature = "canonical-bump")]
-#[account(tag9, seeds = [SEED, authority: Address])]
+#[account(tag0, seeds = [SEED, authority: Address])]
 pub struct Vault {
     pub balance: u64,
     pub deposits: u64,

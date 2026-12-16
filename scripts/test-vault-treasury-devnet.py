@@ -37,7 +37,8 @@ run, rpc, finalize = (F[k] for k in ("run", "rpc", "finalize"))
 RPC, GENESIS, SYSTEM = (F[k] for k in ("RPC", "GENESIS", "SYSTEM"))
 b58decode, b58encode, derive, sha256 = (F[k] for k in ("b58decode", "b58encode", "derive", "sha256"))
 
-# Fixed fields, stored authority and bump after the header.
+# Fixed fields, stored authority and one closing byte after the header:
+# the bump, or the final tag of a layout with no header.
 BODY_SIZE = {"vault": 16 + 32 + 1, "treasury": 3 + 32 + 16 + 32 + 1}
 
 
@@ -48,14 +49,22 @@ def header_size(case: str, space: int) -> int:
     return header
 
 
-def check_created(case: str, created: dict | None, owner: str, space: int, payer: bytes, bump: int) -> None:
+def check_created(case: str, created: dict | None, owner: str, space: int, payer: bytes, bump: int,
+                  header: int) -> None:
     if created is None or created["owner"] != owner:
         raise RuntimeError(f"{case}: missing account or wrong owner")
     data = base64.b64decode(created["data"][0])
-    if len(data) != space or data[0] != F["SEEDED_DISC"]:
-        raise RuntimeError(f"{case}: wrong size or seed tag")
-    if data[-33:-1] != payer or data[-1] != bump:
-        raise RuntimeError(f"{case}: wrong stored authority or bump")
+    if len(data) != space:
+        raise RuntimeError(f"{case}: wrong size")
+    if data[-33:-1] != payer:
+        raise RuntimeError(f"{case}: wrong stored authority")
+    if header == 0:
+        # No header and no kept bump: the account closes with the final
+        # tag, the high bit and six bits of the layout's fingerprint.
+        if data[-1] & 0xC0 != 0x80:
+            raise RuntimeError(f"{case}: the account does not close with a final tag")
+    elif data[0] != F["SEEDED_DISC"] or data[-1] != bump:
+        raise RuntimeError(f"{case}: wrong seed tag or bump")
 
 
 
@@ -233,7 +242,7 @@ def main() -> None:
     wire = one_system_call("vault-initialize", tx, [vault, payer], CREATE)
     funded = created_as("vault-initialize", wire, vault_space, program_id)
     created = account(vault, tx["slot"])
-    check_created("vault", created, program_id, vault_space, payer_bytes, bump)
+    check_created("vault", created, program_id, vault_space, payer_bytes, bump, vault_header)
     rent = created["lamports"]
     if rent != rpc("getMinimumBalanceForRentExemption", [vault_space]) or funded != rent:
         raise RuntimeError("vault-initialize: the vault does not hold the rent-exempt minimum")
@@ -284,7 +293,7 @@ def main() -> None:
     treasury_space = spaces["treasury"]
     funded = created_as("treasury-init", wire, treasury_space, program_id)
     created = account(treasury, tx["slot"])
-    check_created("treasury", created, program_id, treasury_space, payer_bytes, bump)
+    check_created("treasury", created, program_id, treasury_space, payer_bytes, bump, headers["treasury"])
     rent = created["lamports"]
     if rent != rpc("getMinimumBalanceForRentExemption", [treasury_space]) or funded != rent:
         raise RuntimeError("treasury-init: the treasury does not hold the rent-exempt minimum")

@@ -12,6 +12,10 @@ use solana_pubkey::Pubkey;
 
 const ELF_PATH_STEM: &str = "../../target/deploy/hopper_migration";
 const DEPOSIT_V2_TAG: u8 = 2;
+/// Balances above the rent-exempt minimum. The runtime refuses a
+/// transfer that leaves either side below it.
+const DEPOSITOR_LAMPORTS: u64 = 1_000_000;
+const VAULT_LAMPORTS: u64 = 2_000_000;
 
 fn harness(program_id: &Pubkey) -> Option<LiteSvmHarness> {
     let harness = LiteSvmHarness::load(program_id, ELF_PATH_STEM);
@@ -71,8 +75,8 @@ fn compiled_deposit_v2_enters_system_program_and_updates_lamports_and_state() {
     let depositor = Pubkey::new_unique();
     let vault = Pubkey::new_unique();
     let amount = 125;
-    let depositor_before = Account::empty(5_000, &Pubkey::default());
-    let vault_before = v2_account(&program_id, &depositor, 25, 10_000);
+    let depositor_before = Account::empty(DEPOSITOR_LAMPORTS, &Pubkey::default());
+    let vault_before = v2_account(&program_id, &depositor, 25, VAULT_LAMPORTS);
     let accounts = vec![
         (depositor, depositor_before),
         (vault, vault_before),
@@ -87,8 +91,8 @@ fn compiled_deposit_v2_enters_system_program_and_updates_lamports_and_state() {
     assert!(result.succeeded(), "deposit failed: {:#?}", svm.logs());
     let depositor_after = result.raw().get_account(&depositor).unwrap();
     let vault_after = result.raw().get_account(&vault).unwrap();
-    assert_eq!(depositor_after.lamports, 4_875);
-    assert_eq!(vault_after.lamports, 10_125);
+    assert_eq!(depositor_after.lamports, DEPOSITOR_LAMPORTS - amount);
+    assert_eq!(vault_after.lamports, VAULT_LAMPORTS + amount);
     assert_eq!(read_u64(&vault_after.data, HEADER_LEN + 32), 150);
     assert_eq!(read_u64(&vault_after.data, HEADER_LEN + 41), amount);
     assert!(
@@ -108,7 +112,7 @@ fn compiled_deposit_v2_insufficient_funds_rolls_back_every_account() {
     let depositor = Pubkey::new_unique();
     let vault = Pubkey::new_unique();
     let depositor_before = Account::empty(50, &Pubkey::default());
-    let vault_before = v2_account(&program_id, &depositor, 25, 10_000);
+    let vault_before = v2_account(&program_id, &depositor, 25, VAULT_LAMPORTS);
     let accounts = vec![
         (depositor, depositor_before.clone()),
         (vault, vault_before.clone()),

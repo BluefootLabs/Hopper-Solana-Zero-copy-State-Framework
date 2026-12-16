@@ -533,7 +533,22 @@ fn write_layout_const_and_decoder(
     writeln!(f)?;
 
     // Layout assertion.
-    if layout_is_compact(layout) {
+    if layout.has_tag0() {
+        writeln!(
+            f,
+            "/// Refuse to decode unless this account has the exact manifest size{}.",
+            if layout.final_tag().is_some() {
+                " and\n/// closes with the layout's final tag"
+            } else {
+                ""
+            }
+        )?;
+        writeln!(
+            f,
+            "/// The account stores no header: its `{layout_id}` is metadata here.",
+            layout_id = n.upper("", "_LAYOUT_ID")
+        )?;
+    } else if layout_is_compact(layout) {
         if layout.has_dynamic_tail {
             writeln!(
                 f,
@@ -567,7 +582,17 @@ fn write_layout_const_and_decoder(
         "pub fn {assert_layout}(data: &[u8]) -> Result<(), ClientError> {{",
         assert_layout = n.snake("assert_", "_layout")
     )?;
-    if layout_is_compact(layout) {
+    if layout.has_tag0() {
+        let total_size = n.upper("", "_TOTAL_SIZE");
+        writeln!(f, "    if data.len() != {total_size} {{")?;
+        writeln!(f, "        return Err(ClientError::AccountSizeMismatch {{ expected: {total_size}, actual: data.len() }});")?;
+        writeln!(f, "    }}")?;
+        if let Some(tag) = layout.final_tag() {
+            writeln!(f, "    if data[{total_size} - 1] != {tag} {{")?;
+            writeln!(f, "        return Err(ClientError::DiscriminatorMismatch {{ expected: {tag}, actual: data[{total_size} - 1] }});")?;
+            writeln!(f, "    }}")?;
+        }
+    } else if layout_is_compact(layout) {
         writeln!(
             f,
             "    if data.is_empty() || data.len() < {total_size} {{",
@@ -2310,11 +2335,7 @@ fn upper_snake_case(s: &str) -> String {
 }
 
 fn body_size(layout: &LayoutManifest) -> usize {
-    if layout_is_compact(layout) {
-        layout.total_size.saturating_sub(1)
-    } else {
-        layout.total_size.saturating_sub(16)
-    }
+    layout.total_size.saturating_sub(layout.header_len())
 }
 
 #[cfg(test)]

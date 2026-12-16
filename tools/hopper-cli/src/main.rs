@@ -933,6 +933,21 @@ fn cmd_schema_validate(args: &[String]) {
             let told_apart_by_header = l1.named_by_fingerprint()
                 && l2.named_by_fingerprint()
                 && (l1.version != l2.version || l1.layout_id != l2.layout_id);
+            // A layout with no header stores no discriminator. Two of
+            // them that store their seeds must differ in length or in the
+            // byte that closes the account.
+            if l1.has_tag0() || l2.has_tag0() {
+                if let (Some(t1), Some(t2)) = (l1.final_tag(), l2.final_tag()) {
+                    if t1 == t2 && l1.total_size == l2.total_size {
+                        println!(
+                            "  ERROR: {} and {} have one length ({} bytes) and one final tag (0x{:02x}); give one of them `salt = 1`",
+                            l1.name, l2.name, l1.total_size, t1
+                        );
+                        errors += 1;
+                    }
+                }
+                continue;
+            }
             if l1.disc == l2.disc && !told_apart_by_header {
                 println!(
                     "  ERROR: Duplicate discriminator {} for {} and {}",
@@ -1948,7 +1963,12 @@ fn render_layout_rust_preview(out: &mut String, layout: &LayoutManifest) {
             render_u8_array(&layout.layout_id)
         ),
     );
-    push_line(out, 12, "pub const TYPE_OFFSET: usize = HEADER_LEN;");
+    // The program-wide constant is the sixteen-byte header. A layout
+    // with a shorter header, or none, states its own offset.
+    match layout.header_len() {
+        16 => push_line(out, 12, "pub const TYPE_OFFSET: usize = HEADER_LEN;"),
+        own => push_line(out, 12, &format!("pub const TYPE_OFFSET: usize = {own};")),
+    }
     push_line(out, 12, "");
     for field in layout.fields.iter() {
         let field_name = upper_snake_case(field.name);
@@ -3794,6 +3814,11 @@ fn cmd_schema_export() {
     println!("  header11  epoch [2]     layout_id [3..11]  body [11..]");
     println!("  header12  epoch [2..4]  layout_id [4..12]  body [12..]");
     println!();
+    println!("No header (`tag0`). The first field is byte 0 and the length is exact.");
+    println!("  no seeds        nothing stored names the layout; its address does");
+    println!("  seeds           body, then one final tag: 0x80 | (layout_id[0] & 0x3f)");
+    println!("  seeds, keep_bump  body, then the seeds, the bump and the final tag");
+    println!();
     println!("Default header flags (bits):");
     println!("  0x0001   INITIALIZED");
     println!("  0x0002   FROZEN");
@@ -5608,25 +5633,21 @@ fn cmd_manager_identify(args: &[String]) {
         }
     };
 
-    if data.len() < 16 {
-        eprintln!(
-            "Data too short for Hopper header (need 16 bytes, got {})",
-            data.len()
-        );
-        process::exit(1);
-    }
-
-    let header = require_header(&data);
     println!("=== Account Identification ===");
     println!("  Data size    : {} bytes", data.len());
-    println!("  Header disc  : {}", header.disc);
-    println!("  Header ver   : {}", header.version);
-    println!("  Layout ID    : {}", hex_encode(&header.layout_id));
+    // The sixteen-byte header, when the data is long enough to hold one.
+    // A layout with a shorter header, or none, is named by the match.
+    if let Some(header) = decode_header(&data) {
+        println!("  Header disc  : {}", header.disc);
+        println!("  Header ver   : {}", header.version);
+        println!("  Layout ID    : {}", hex_encode(&header.layout_id));
+    }
     println!();
 
     match prog.identify_from_data(&data) {
         Some(layout) => {
             println!("  MATCH: {} v{}", layout.name, layout.version);
+            println!("  Told by      : {}", stored_identity_text(layout));
             println!("  Expected size: {} bytes", layout.total_size);
             println!("  Fields       : {}", layout.field_count);
             if data.len() != layout.total_size {
@@ -5656,6 +5677,30 @@ fn cmd_manager_identify(args: &[String]) {
     }
 }
 
+/// What an account of this layout stores that names it, in words.
+fn stored_identity_text(layout: &LayoutManifest) -> String {
+    if layout.has_tag0() {
+        return match layout.final_tag() {
+            Some(tag) => format!(
+                "length {} and final tag 0x{tag:02x} (no header)",
+                layout.total_size
+            ),
+            None => format!(
+                "length {} (no header; the address names the layout)",
+                layout.total_size
+            ),
+        };
+    }
+    match layout.header_len() {
+        1 => format!("discriminator {} (compact)", layout.disc),
+        len if layout.is_headered() => format!(
+            "fingerprint {} in a {len}-byte header",
+            hex_encode(&layout.layout_id)
+        ),
+        _ => format!("discriminator {}", layout.disc),
+    }
+}
+
 fn cmd_manager_decode(args: &[String]) {
     decode_layout_from_source(
         args,
@@ -5678,21 +5723,20 @@ fn decode_layout_from_source(args: &[String], usage: &str, heading: &str) {
         }
     };
 
-    if data.len() < 16 {
-        eprintln!("Data too short for Hopper header");
-        process::exit(1);
-    }
-
-    let header = require_header(&data);
-
     let layout = match prog.identify_from_data(&data) {
         Some(layout) => layout,
         None => {
-            eprintln!(
-                "Cannot identify account type (disc={}, layout_id={})",
-                header.disc,
-                hex_encode(&header.layout_id)
-            );
+            match decode_header(&data) {
+                Some(header) => eprintln!(
+                    "Cannot identify account type (disc={}, layout_id={})",
+                    header.disc,
+                    hex_encode(&header.layout_id)
+                ),
+                None => eprintln!(
+                    "Cannot identify account type ({} bytes match no layout)",
+                    data.len()
+                ),
+            }
             eprintln!("Use 'hopper manager identify' for diagnostics.");
             process::exit(1);
         }
@@ -5704,12 +5748,21 @@ fn decode_layout_from_source(args: &[String], usage: &str, heading: &str) {
         data.len(),
         layout.total_size
     );
-    println!(
-        "  Flags: {} (0x{:04x})",
-        format_flags(header.flags),
-        header.flags
-    );
-    println!("  Disc : {}", header.disc);
+    // Only the sixteen-byte header has flags, and a layout with no header
+    // stores no discriminator.
+    if layout.header_len() == 16 {
+        let header = require_header(&data);
+        println!(
+            "  Flags: {} (0x{:04x})",
+            format_flags(header.flags),
+            header.flags
+        );
+    }
+    if layout.has_tag0() {
+        println!("  Told : {}", stored_identity_text(layout));
+    } else {
+        println!("  Disc : {}", layout.disc);
+    }
     println!("  Wire : {}", hex_encode(&layout.layout_id));
     println!();
 

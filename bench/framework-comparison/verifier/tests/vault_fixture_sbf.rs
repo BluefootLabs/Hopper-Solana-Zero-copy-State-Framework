@@ -33,9 +33,41 @@ const HEADER: usize = if cfg!(feature = "wide-header") {
     11
 } else if cfg!(feature = "header10") {
     10
+} else if cfg!(feature = "header0") {
+    0
 } else {
     9
 };
+
+/// The identity byte closes the account and no bump is stored.
+const TAIL: bool = cfg!(feature = "header0");
+
+/// Where the fingerprint of a leading header ends.
+const FINGERPRINT_END: usize = if cfg!(feature = "wide-header") {
+    12
+} else {
+    HEADER
+};
+
+/// The bytes of an account of `len` bytes that say which layout it is.
+fn identity(len: usize) -> std::ops::Range<usize> {
+    if TAIL {
+        len - 1..len
+    } else {
+        FINGERPRINT_END.saturating_sub(8)..FINGERPRINT_END
+    }
+}
+
+/// The last byte is the bump creation was given, or the tag of a layout
+/// that stores none.
+fn closes_with(data: &[u8], bump: u8) -> bool {
+    let last = *data.last().unwrap();
+    if TAIL {
+        (0x80..0xc0).contains(&last)
+    } else {
+        last == bump
+    }
+}
 const VAULT_LEN: usize = HEADER + 8 + 8 + 32 + 1;
 
 struct Vault {
@@ -180,7 +212,7 @@ fn published_flow(name: &str, vault: &Vault) {
     assert_eq!(authority.lamports, FUNDS - rent);
     assert_eq!(state(&held), (0, 0));
     assert_eq!(&held.data[HEADER + 16..HEADER + 48], AUTHORITY.as_ref());
-    assert_eq!(held.data[HEADER + 48], vault.bump);
+    assert!(closes_with(&held.data, vault.bump));
 
     let deposited = vault.run(
         &with_amount(1, AMOUNT),
@@ -384,7 +416,12 @@ fn a_vault_with_changed_seeds_header_or_owner_is_refused() {
     // zero there is a seed block that was cut off or wiped.
     let mut wiped = held.clone();
     wiped.data[VAULT_LEN - 1] = 0;
-    refused_by_all(wiped, InstructionError::InvalidSeeds, "zero bump");
+    let missing = if TAIL {
+        InstructionError::InvalidAccountData
+    } else {
+        InstructionError::InvalidSeeds
+    };
+    refused_by_all(wiped, missing, "zero last byte");
 
     // The stored seeds prove nothing in an account this program does not
     // own, or one that does not carry this layout's header.
@@ -395,9 +432,10 @@ fn a_vault_with_changed_seeds_header_or_owner_is_refused() {
         InstructionError::IncorrectProgramId,
         "foreign owner",
     );
-    for (byte, mask) in layout_bits::mutations(HEADER) {
+    let spot = identity(held.data.len());
+    for (byte, mask) in layout_bits::mutations(spot.len()) {
         let mut other_layout = held.clone();
-        other_layout.data[byte] ^= mask;
+        other_layout.data[spot.start + byte] ^= mask;
         refused_by_all(
             other_layout,
             InstructionError::InvalidAccountData,
@@ -405,7 +443,9 @@ fn a_vault_with_changed_seeds_header_or_owner_is_refused() {
         );
     }
     let mut other_version = held.clone();
-    if HEADER == 9 {
+    if TAIL {
+        *other_version.data.last_mut().unwrap() ^= 0x40;
+    } else if HEADER == 9 {
         other_version.data[0] ^= 0x40;
     } else {
         other_version.data[1] ^= 1;
@@ -588,7 +628,15 @@ fn vault_exit_permissions_and_balances_match() {
     let mut other = held.clone();
     other.owner = SYSTEM;
     check("other owner", &[3], other, 7, false);
-    for offset in [0, HEADER - 1, HEADER + 16, VAULT_LEN - 1] {
+    // With no leading header the first bytes are the balance, which a
+    // close does not read.
+    let checked = if TAIL { HEADER + 16 } else { 0 };
+    for offset in [
+        checked,
+        HEADER.saturating_sub(1).max(checked),
+        HEADER + 16,
+        VAULT_LEN - 1,
+    ] {
         let mut bad = held.clone();
         if offset == VAULT_LEN - 1 {
             bad.data[offset] = 0;
