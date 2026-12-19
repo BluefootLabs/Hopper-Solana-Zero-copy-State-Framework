@@ -1,0 +1,42 @@
+
+type RevisionSnapshot struct {
+	Address Pubkey
+	Owner Pubkey
+	Data []byte
+	Slot uint64
+}
+
+var errRevision = errors.New("invalid revision snapshot")
+@decoder
+func @NameRevisionAddress() Pubkey {
+	return Pubkey{@record}
+}
+
+type @NameRevision struct {
+@fields}
+
+func Decode@NameRevision(instance RevisionSnapshot, authority Pubkey, record RevisionSnapshot) (@NameRevision, error) {
+	var result @NameRevision
+	program := Pubkey{@program}
+	d := instance.Data
+	if instance.Slot != record.Slot || instance.Owner != program || record.Owner != program ||
+		record.Address != @NameRevisionAddress() || len(record.Data) != 8 ||
+		[8]byte(record.Data) != ([8]byte{@id}) || len(d) != @length {
+		return result, errRevision
+	}
+	h := sha256.New()
+	h.Write([]byte{@seed})
+	h.Write(authority[:])
+	h.Write([]byte{d[0] ^ @mask})
+	h.Write(program[:])
+	h.Write([]byte("ProgramDerivedAddress"))
+	if Pubkey(h.Sum(nil)) != instance.Address || pdaOnCurve(instance.Address) {
+		return result, errRevision
+	}
+	for _, b := range d[@end:] {
+		if b != 0 {
+			return result, errRevision
+		}
+	}
+@checks@values	return result, nil
+}

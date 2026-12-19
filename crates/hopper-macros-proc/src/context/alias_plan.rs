@@ -84,6 +84,7 @@ fn names_own_layout(field: &ContextField) -> bool {
 pub(super) fn layout_table(
     fields: &[ContextField],
     groups: &[TokenStream],
+    managed: bool,
 ) -> Result<(TokenStream, TokenStream)> {
     let mut own = Vec::new();
     let mut arms = Vec::new();
@@ -111,10 +112,50 @@ pub(super) fn layout_table(
         };
         let name = quote!(#layout).to_string().replace(' ', "");
         let layout = with_lifetimes(quote!(#layout), "static");
-        own.push(quote! { ::hopper::__runtime::layout::layout_facts::<#layout>(#name) });
-        let seed = match bound_seed(field) {
-            Some(seed) => quote! { ::core::option::Option::Some(#seed) },
-            None => quote! { ::core::option::Option::None },
+        let facts = quote! { ::hopper::__runtime::layout::layout_facts::<#layout>(#name) };
+        let seed = if field.attr.managed_first {
+            let first = &field.attr.seeds.as_ref().expect("managed seed")[0];
+            // A stored-key layout can also be used by roles that omit
+            // the seeds. Only a counter relies on this word for every load.
+            own.push(quote! {
+                ::hopper::__runtime::layout::LayoutFacts {
+                    bound_seed: if <#layout as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty()
+                        && ::hopper::__runtime::layout::managed_first::<#layout>() { #first } else { &[] },
+                    ..#facts
+                }
+            });
+            quote! {
+                if ::hopper::__runtime::layout::managed_first::<#layout>() {
+                    ::core::option::Option::Some(#first)
+                } else {
+                    ::core::option::Option::None
+                }
+            }
+        } else if let Some(first) = bound_seed(field) {
+            own.push(quote! {
+                ::hopper::__runtime::layout::LayoutFacts { bound_seed: #first, ..#facts }
+            });
+            quote!(::core::option::Option::Some(#first))
+        } else {
+            own.push(facts);
+            if managed {
+                let message = format!(
+                    "`{name}` stores no tag. Start `{}`'s seeds with a constant word, or use `#[hopper::account]` to retain the original header",
+                    field.name
+                );
+                bound.push(quote! {
+                    const _: () = ::core::assert!(
+                        !<#layout as ::hopper::__runtime::LayoutContract>::TAG0 ||
+                        !<#layout as ::hopper::__runtime::LayoutContract>::SEED_PARTS.is_empty(),
+                        #message
+                    );
+                });
+                // That refusal is the whole check, in the words the
+                // declaration used. The general one names `BOUND_SEED`,
+                // which nobody wrote here.
+                continue;
+            }
+            quote! { ::core::option::Option::None }
         };
         bound.push(quote! {
             const _: () = ::hopper::__runtime::layout::require_bound_seed::<#layout>(#seed);

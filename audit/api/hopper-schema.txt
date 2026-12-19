@@ -1,6 +1,7 @@
 # Public API of hopper-schema, rendered from rustdoc JSON by
 # scripts/api-lock.py with default features. Do not edit by hand: run the
 # script. A line that changes or disappears is a breaking change.
+const hopper_schema::codama::RevisionSchema::RULES: &'static [hopper_schema::FieldRule]
 fn hopper_schema::AccountSchemaExt::manager_metadata_for<T: hopper_schema::SchemaExport>(&self) -> core::option::Option<hopper_schema::ManagerMetadata>;
 fn hopper_schema::AccountSchemaExt::schema_bundle_for<T: hopper_schema::SchemaExport>(&self) -> core::option::Option<hopper_schema::SchemaBundle>;
 fn hopper_schema::SchemaExport::descriptor() -> hopper_core::manifest::AccountDescriptor { .. }
@@ -360,6 +361,7 @@ impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlFromManifestWith
 impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlJson<'_>
 impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlProjectionError
 impl core::fmt::Display for hopper_schema::anchor_idl::AnchorIdlWithConstants<'_>
+impl core::fmt::Display for hopper_schema::clientgen::KtClientGen<'_>
 impl core::fmt::Display for hopper_schema::clientgen::TsIdentifier<'_>
 impl core::fmt::Display for hopper_schema::clientgen::TsKitClient<'_>
 impl core::fmt::Display for hopper_schema::codama::ManifestJsonWithIndexes<'_>
@@ -962,6 +964,13 @@ impl core::panic::unwind_safe::UnwindSafe for hopper_schema::anchor_idl::AnchorI
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::clientgen::TsNames [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::codama_idl::CodamaIdlError [auto]
 impl core::panic::unwind_safe::UnwindSafe for hopper_schema::cost_model::SlotTimeRegime [auto]
+impl<'a, O, T> core::marker::Freeze for hopper_schema::codama::RevisionJson<'a, O, T> [auto]
+impl<'a, O, T> core::marker::Send for hopper_schema::codama::RevisionJson<'a, O, T> where O: core::marker::Sync, T: core::marker::Sync [auto]
+impl<'a, O, T> core::marker::Sync for hopper_schema::codama::RevisionJson<'a, O, T> where O: core::marker::Sync, T: core::marker::Sync [auto]
+impl<'a, O, T> core::marker::Unpin for hopper_schema::codama::RevisionJson<'a, O, T> [auto]
+impl<'a, O, T> core::marker::UnsafeUnpin for hopper_schema::codama::RevisionJson<'a, O, T> [auto]
+impl<'a, O, T> core::panic::unwind_safe::RefUnwindSafe for hopper_schema::codama::RevisionJson<'a, O, T> where O: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, O, T> core::panic::unwind_safe::UnwindSafe for hopper_schema::codama::RevisionJson<'a, O, T> where O: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, const N: usize> core::fmt::Display for hopper_schema::MigrationPlan<'a, N>
 impl<'a, const N: usize> core::marker::Freeze for hopper_schema::FieldCompatReport<'a, N> [auto]
 impl<'a, const N: usize> core::marker::Freeze for hopper_schema::MigrationPlan<'a, N> [auto]
@@ -999,7 +1008,6 @@ impl<'a> core::fmt::Debug for hopper_schema::placement::RecipeSeed<'a>
 impl<'a> core::fmt::Display for hopper_schema::MigrationStep<'a>
 impl<'a> core::fmt::Display for hopper_schema::c_client::CClientGen<'a>
 impl<'a> core::fmt::Display for hopper_schema::clientgen::KtAccounts<'a>
-impl<'a> core::fmt::Display for hopper_schema::clientgen::KtClientGen<'a>
 impl<'a> core::fmt::Display for hopper_schema::clientgen::KtEvents<'a>
 impl<'a> core::fmt::Display for hopper_schema::clientgen::KtInstructions<'a>
 impl<'a> core::fmt::Display for hopper_schema::clientgen::KtTypes<'a>
@@ -1346,6 +1354,7 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::python_client::
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::python_client::PyTypes<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_schema::rust_client::RsClientGen<'a> [auto]
 impl<'info> hopper_schema::AccountSchemaExt for hopper_runtime::account::AccountView<'info>
+impl<O, T> core::fmt::Display for hopper_schema::codama::RevisionJson<'_, O, T> where O: hopper_runtime::migrate::revision::RevisionBody + hopper_runtime::layout::StoredBump, T: hopper_schema::codama::RevisionSchema
 impl<const N: usize> core::fmt::Display for hopper_schema::SegmentMap<N>
 impl<const N: usize> core::fmt::Display for hopper_schema::SegmentMigrationReport<N>
 impl<const N: usize> core::marker::Freeze for hopper_schema::ManifestRegistry<N> [auto]
@@ -1410,6 +1419,7 @@ pub const fn hopper_schema::LayoutManifest::has_tag9(&self) -> bool
 pub const fn hopper_schema::LayoutManifest::header_prefix_len(&self) -> usize
 pub const fn hopper_schema::LayoutManifest::initial_tag(&self) -> u8
 pub const fn hopper_schema::LayoutManifest::initial_version_byte(&self) -> u8
+pub const fn hopper_schema::LayoutManifest::kept_bump_offset(&self) -> core::option::Option<usize>
 pub const fn hopper_schema::LayoutManifest::layout_id_offset(&self) -> usize
 pub const fn hopper_schema::LayoutStabilityGrade::name(self) -> &'static str
 pub const fn hopper_schema::LintSeverity::name(self) -> &'static str
@@ -1540,6 +1550,7 @@ pub fn hopper_schema::ArgDescriptor::spelling_resolves(&self) -> bool
 pub fn hopper_schema::ArgDescriptor::value_type(&self) -> &'static str
 pub fn hopper_schema::ArgDescriptor::write_resolved(&self, f: &mut core::fmt::Formatter<'_>) -> core::result::Result<bool, core::fmt::Error>
 pub fn hopper_schema::ArgKind::from_resolved(resolved: &str) -> core::option::Option<hopper_schema::ArgKind>
+pub fn hopper_schema::Base58Address::parse(text: &str) -> core::option::Option<Self>
 pub fn hopper_schema::CompatibilityExplain::between(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> Self
 pub fn hopper_schema::CompatibilityVerdict::between(older: &hopper_schema::LayoutManifest, newer: &hopper_schema::LayoutManifest) -> Self
 pub fn hopper_schema::CompatibilityVerdict::refine_with_roles<const N: usize>(self, report: &hopper_schema::SegmentMigrationReport<N>) -> Self
@@ -1643,6 +1654,7 @@ pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_contracts(self, call
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_extensions(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_index_tables(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>]) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_placements(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>]) -> impl core::fmt::Display + 'a
+pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_revisions(self, calls: core::option::Option<&'a str>, recipes: core::option::Option<&'a str>, masks: &'a [core::option::Option<hopper_schema::MaskedLayoutIndex>], banks: &'a [core::option::Option<hopper_schema::BankedLayoutIndex>], facts: core::option::Option<&'a str>, revisions: core::option::Option<&'a str>) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama::ManifestJsonWithIndexes::with_source_calls(self, calls_json: &'a str) -> impl core::fmt::Display + 'a
 pub fn hopper_schema::codama_idl::CodamaIdl::validate(&self) -> core::result::Result<(), hopper_schema::codama_idl::CodamaIdlError>
 pub fn hopper_schema::decode_account_fields<'a, const N: usize>(data: &'a [u8], manifest: &'a hopper_schema::LayoutManifest) -> (usize, [core::option::Option<hopper_schema::DecodedField<'a>>; N])
@@ -2075,6 +2087,7 @@ pub struct hopper_schema::codama::IdlJsonFromManifest<'a>(pub &'a hopper_schema:
 pub struct hopper_schema::codama::ManifestJson<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::codama::ManifestJsonWithIndexes<'a>(pub &'a hopper_schema::ProgramManifest, pub &'a [hopper_schema::LayoutRules], pub &'a [core::option::Option<hopper_schema::LayoutIndex>])
 pub struct hopper_schema::codama::ManifestJsonWithRules<'a>(pub &'a hopper_schema::ProgramManifest, pub &'a [hopper_schema::LayoutRules])
+pub struct hopper_schema::codama::RevisionJson<'a, O, T>(pub &'a str, pub &'a hopper_runtime::migrate::shared::SharedRevision<O, T>)
 pub struct hopper_schema::codama_idl::CodamaIdl<'a> {}
 pub struct hopper_schema::go_client::GoClientGen<'a>(pub &'a hopper_schema::ProgramManifest)
 pub struct hopper_schema::placement::AddressRecipe<'a> {}
@@ -2087,6 +2100,7 @@ pub struct hopper_schema::python_client::PyTypes<'a>(pub &'a hopper_schema::Prog
 pub struct hopper_schema::rust_client::RsClientGen<'a>(pub &'a hopper_schema::ProgramManifest)
 pub trait hopper_schema::AccountSchemaExt
 pub trait hopper_schema::SchemaExport: hopper_runtime::layout::LayoutContract
+pub trait hopper_schema::codama::RevisionSchema: hopper_schema::SchemaExport + hopper_runtime::migrate::revision::RevisionBody
 pub use hopper_schema::AccountCheck = hopper_core::manifest::AccountCheck
 pub use hopper_schema::AccountDescriptor = hopper_core::manifest::AccountDescriptor
 pub use hopper_schema::AccountExpectation = hopper_core::manifest::AccountExpectation

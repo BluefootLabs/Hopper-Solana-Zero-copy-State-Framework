@@ -1,0 +1,160 @@
+{
+  "priorCommit": "be9d0e79e79dda054470f360ad91a6e1df8d9761",
+  "currentBase": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+  "rootFeatureDefinitionsIdentical": true,
+  "exampleLibsWithUnchangedSource": 46,
+  "libraryCheckExitCodes": {
+    "minimal": 0,
+    "all": 0,
+    "default": 0,
+    "framework": 0,
+    "systems": 0,
+    "proc-macros": 0,
+    "metaplex": 0,
+    "unguarded-raw-surfaces": 0,
+    "builtins": 0,
+    "finance": 0,
+    "lending": 0,
+    "staking": 0,
+    "vesting": 0,
+    "distribute": 0,
+    "multisig": 0,
+    "anchor-interop": 0,
+    "legacy-token-instructions": 0,
+    "advanced": 0,
+    "frame": 0,
+    "receipt": 0,
+    "policy": 0,
+    "graph": 0,
+    "migrate": 0,
+    "virtual-state": 0,
+    "diff": 0,
+    "explain": 0,
+    "collections": 0,
+    "cu-trace": 0,
+    "panic-location": 0,
+    "panic-message": 0,
+    "sha512-syscall": 0,
+    "touch-map": 0,
+    "validation-diagnostics": 0,
+    "check-logs": 0,
+    "remaining-compute-units-syscall": 0,
+    "simd-0321": 0,
+    "simd-0449": 0,
+    "account-walk": 0,
+    "legacy-disc-5d": 0,
+    "static-syscalls": 0
+  },
+  "selectedWorkspaceSuites": {
+    "borrowed_slices": {
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0
+    },
+    "constraint_integration": {
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    "declare_program_anchor": {
+      "passed": 23,
+      "failed": 0,
+      "ignored": 0
+    },
+    "declare_program_whirlpool": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "epoch_migrate_context_integration": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "event_cpi_dispatch_integration": {
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0
+    },
+    "migrate_integration": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    "migrating_context_integration": {
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0
+    },
+    "strict_writes_manifest_integration": {
+      "passed": 13,
+      "failed": 0,
+      "ignored": 0
+    },
+    "strict_writes_realloc_integration": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "one_of_integration": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 0
+    },
+    "account_groups_integration": {
+      "passed": 22,
+      "failed": 0,
+      "ignored": 0
+    },
+    "seed_pair": {
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    },
+    "headerless_layouts": {
+      "passed": 20,
+      "failed": 0,
+      "ignored": 0
+    },
+    "token_2022_docs": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "layout_lock": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "field_rules_integration": {
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0
+    },
+    "trybuild": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "fixed_header": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    "header11": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "header12": {
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    "schema_validate": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    }
+  }
+}

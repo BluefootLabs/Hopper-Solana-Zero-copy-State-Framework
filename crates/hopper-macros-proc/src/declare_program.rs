@@ -118,7 +118,6 @@ use std::path::PathBuf;
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use sha2::{Digest, Sha256};
 use syn::{parse2, Ident, LitStr, Token};
 mod accounts;
 mod anchor;
@@ -249,11 +248,7 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
         )
     })?;
 
-    let fingerprint: [u8; 32] = {
-        let mut h = Sha256::new();
-        h.update(&manifest_bytes);
-        h.finalize().into()
-    };
+    let fingerprint = hopper_native::sha256::sha256(&manifest_bytes);
     let fingerprint_bytes: Vec<u8> = fingerprint.to_vec();
     let source_path = resolved
         .to_str()
@@ -314,13 +309,8 @@ pub fn expand(input: TokenStream) -> syn::Result<TokenStream> {
     // which deployment it calls, and it has to be an address. A
     // `program_id` in the manifest is used when the macro call gives none
     // and the string decodes.
-    let decode_address = |text: &str| -> Option<Vec<u8>> {
-        bs58::decode(text)
-            .into_vec()
-            .ok()
-            .filter(|bytes| bytes.len() == 32)
-    };
-    let program_id_bytes: Option<Vec<u8>> = match &id {
+    let decode_address = |text: &str| hopper_schema::Base58Address::parse(text).map(|id| id.0);
+    let program_id_bytes = match &id {
         Some(literal) => Some(decode_address(&literal.value()).ok_or_else(|| {
             syn::Error::new_spanned(
                 literal,

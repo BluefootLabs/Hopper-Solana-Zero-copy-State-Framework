@@ -40,12 +40,14 @@ const hopper_runtime::HopperBehavior::RUN_EXIT: bool = false
 const hopper_runtime::HopperBehavior::RUN_UPDATE: bool = false
 const hopper_runtime::HopperBehavior::WRITES: &'static [hopper_runtime::BehaviorWrite]
 const hopper_runtime::InterfaceSpec::IDS: &'static [hopper_runtime::Address]
+const hopper_runtime::LayoutContract::BOUND_ORIGIN: bool = false
 const hopper_runtime::LayoutContract::DISC: u8
 const hopper_runtime::LayoutContract::EPOCH16: bool = false
 const hopper_runtime::LayoutContract::EPOCH8: bool = false
 const hopper_runtime::LayoutContract::EXTENSION_OFFSET: core::option::Option<usize> = None
 const hopper_runtime::LayoutContract::HEADER_IDENTITY: bool = false
 const hopper_runtime::LayoutContract::KEEPS_BUMP: bool = false
+const hopper_runtime::LayoutContract::LATER_LENGTHS: &'static [usize]
 const hopper_runtime::LayoutContract::LAYOUT_ID: [u8; 8]
 const hopper_runtime::LayoutContract::PACKED_EPOCH: bool = false
 const hopper_runtime::LayoutContract::PAIRED: bool
@@ -63,6 +65,7 @@ const hopper_runtime::LayoutContract::WIDE_PAIR_ID: [u8; 8]
 const hopper_runtime::LayoutMigration::MIGRATIONS: &'static [hopper_runtime::MigrationEdge]
 const hopper_runtime::ProgramId::BUILTIN: bool = false
 const hopper_runtime::ProgramId::ID: hopper_runtime::Address
+const hopper_runtime::RevisionBody::REVISION_ID: [u8; 8] = Self::LAYOUT_ID
 const hopper_runtime::SeqElement::STRIDE: usize
 const hopper_runtime::TailCodec::ENCODED_SHAPE: hopper_native::pod::WireShape = hopper_native::pod::WireShape::Opaque
 const hopper_runtime::TailCodec::FIXED_ENCODED_LEN: core::option::Option<usize> = None
@@ -128,6 +131,8 @@ fn hopper_runtime::LayoutContract::projected_len() -> usize { .. }
 fn hopper_runtime::LayoutContract::required_len() -> usize { .. }
 fn hopper_runtime::LayoutContract::validate(data: &[u8]) -> bool { .. }
 fn hopper_runtime::LayoutContract::validate_header(data: &[u8]) -> hopper_runtime::ProgramResult { .. }
+fn hopper_runtime::RevisionBody::check_revision_rules(&self) -> hopper_runtime::ProgramResult;
+fn hopper_runtime::SignerSeed::check_body(&self) -> hopper_runtime::ProgramResult;
 fn hopper_runtime::TailCodec::decode(input: &[u8]) -> core::result::Result<(Self, usize), hopper_runtime::ProgramError>;
 fn hopper_runtime::TailCodec::encode(&self, out: &mut [u8]) -> core::result::Result<usize, hopper_runtime::ProgramError>;
 fn hopper_runtime::UnitEnum::from_byte(byte: u8) -> core::option::Option<Self>;
@@ -1099,6 +1104,20 @@ impl<'a, 'x: 'a> hopper_runtime::token::TokenInstruction<'a> for hopper_runtime:
 impl<'a, 'x: 'a> hopper_runtime::token::TokenInstruction<'a> for hopper_runtime::token_metadata_ix::UpdateMetadataField<'x>
 impl<'a, 'x: 'a> hopper_runtime::token::TokenInstruction<'a> for hopper_runtime::token_metadata_ix::UpdateTokenGroupAuthority<'x>
 impl<'a, 'x: 'a> hopper_runtime::token::TokenInstruction<'a> for hopper_runtime::token_metadata_ix::UpdateTokenGroupMaxSize<'x>
+impl<'a, O, T> !core::marker::Send for hopper_runtime::OpenRevision<'a, O, T> [auto]
+impl<'a, O, T> !core::marker::Sync for hopper_runtime::OpenRevision<'a, O, T> [auto]
+impl<'a, O, T> core::marker::Freeze for hopper_runtime::OpenRevision<'a, O, T> [auto]
+impl<'a, O, T> core::marker::Unpin for hopper_runtime::OpenRevision<'a, O, T> [auto]
+impl<'a, O, T> core::marker::UnsafeUnpin for hopper_runtime::OpenRevision<'a, O, T> [auto]
+impl<'a, O, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::OpenRevision<'a, O, T> where O: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, O, T> core::panic::unwind_safe::UnwindSafe for hopper_runtime::OpenRevision<'a, O, T> where O: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, Origin> core::marker::Freeze for hopper_runtime::OriginSeeds<'a, Origin> [auto]
+impl<'a, Origin> core::marker::Send for hopper_runtime::OriginSeeds<'a, Origin> where <Origin as hopper_runtime::layout::StoredSeeds>::Seeds: core::marker::Sync [auto]
+impl<'a, Origin> core::marker::Sync for hopper_runtime::OriginSeeds<'a, Origin> where <Origin as hopper_runtime::layout::StoredSeeds>::Seeds: core::marker::Sync [auto]
+impl<'a, Origin> core::marker::Unpin for hopper_runtime::OriginSeeds<'a, Origin> [auto]
+impl<'a, Origin> core::marker::UnsafeUnpin for hopper_runtime::OriginSeeds<'a, Origin> [auto]
+impl<'a, Origin> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::OriginSeeds<'a, Origin> where <Origin as hopper_runtime::layout::StoredSeeds>::Seeds: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<'a, Origin> core::panic::unwind_safe::UnwindSafe for hopper_runtime::OriginSeeds<'a, Origin> where <Origin as hopper_runtime::layout::StoredSeeds>::Seeds: core::panic::unwind_safe::RefUnwindSafe [auto]
 impl<'a, P = hopper_runtime::Unchecked> !core::marker::Send for hopper_runtime::AccountProof<'a, P> [auto]
 impl<'a, P = hopper_runtime::Unchecked> !core::marker::Sync for hopper_runtime::AccountProof<'a, P> [auto]
 impl<'a, P: core::clone::Clone> core::clone::Clone for hopper_runtime::AccountProof<'a, P>
@@ -1505,6 +1524,7 @@ impl<'a> core::clone::Clone for hopper_runtime::AccountAudit<'a>
 impl<'a> core::clone::Clone for hopper_runtime::BorshReader<'a>
 impl<'a> core::clone::Clone for hopper_runtime::CpiAccount<'a>
 impl<'a> core::clone::Clone for hopper_runtime::InstructionAccount<'a>
+impl<'a> core::clone::Clone for hopper_runtime::RevisionSnapshot<'a>
 impl<'a> core::clone::Clone for hopper_runtime::Seed<'a>
 impl<'a> core::clone::Clone for hopper_runtime::StoredInstruction<'a>
 impl<'a> core::clone::Clone for hopper_runtime::TailBytes<'a>
@@ -1549,6 +1569,7 @@ impl<'a> core::marker::Copy for hopper_runtime::AccountAudit<'a>
 impl<'a> core::marker::Copy for hopper_runtime::BorshReader<'a>
 impl<'a> core::marker::Copy for hopper_runtime::CpiAccount<'a>
 impl<'a> core::marker::Copy for hopper_runtime::InstructionAccount<'a>
+impl<'a> core::marker::Copy for hopper_runtime::RevisionSnapshot<'a>
 impl<'a> core::marker::Copy for hopper_runtime::StoredInstruction<'a>
 impl<'a> core::marker::Copy for hopper_runtime::TailBytes<'a>
 impl<'a> core::marker::Copy for hopper_runtime::TailStr<'a>
@@ -1572,6 +1593,7 @@ impl<'a> core::marker::Freeze for hopper_runtime::RemainingGroup<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::RemainingLazy<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::RemainingLazySlot<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::RemainingTyped<'a> [auto]
+impl<'a> core::marker::Freeze for hopper_runtime::RevisionSnapshot<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::Seed<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::SegmentBorrowGuard<'a> [auto]
 impl<'a> core::marker::Freeze for hopper_runtime::SegmentLease<'a> [auto]
@@ -1683,6 +1705,7 @@ impl<'a> core::marker::Freeze for hopper_runtime::token_metadata_ix::UpdateToken
 impl<'a> core::marker::Freeze for hopper_runtime::token_mint::MintExtension<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::BorshReader<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::InstructionAccount<'a> [auto]
+impl<'a> core::marker::Send for hopper_runtime::RevisionSnapshot<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::SegmentBorrowGuard<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::StoredInstruction<'a> [auto]
 impl<'a> core::marker::Send for hopper_runtime::TailBytes<'a> [auto]
@@ -1705,6 +1728,7 @@ impl<'a> core::marker::StructuralPartialEq for hopper_runtime::token_2022_ext::E
 impl<'a> core::marker::StructuralPartialEq for hopper_runtime::token_metadata_ix::MetadataField<'a>
 impl<'a> core::marker::Sync for hopper_runtime::BorshReader<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::InstructionAccount<'a> [auto]
+impl<'a> core::marker::Sync for hopper_runtime::RevisionSnapshot<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::SegmentBorrowGuard<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::StoredInstruction<'a> [auto]
 impl<'a> core::marker::Sync for hopper_runtime::TailBytes<'a> [auto]
@@ -1730,6 +1754,7 @@ impl<'a> core::marker::Unpin for hopper_runtime::RemainingGroup<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::RemainingLazy<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::RemainingLazySlot<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::RemainingTyped<'a> [auto]
+impl<'a> core::marker::Unpin for hopper_runtime::RevisionSnapshot<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::Seed<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::SegmentBorrowGuard<'a> [auto]
 impl<'a> core::marker::Unpin for hopper_runtime::SegmentLease<'a> [auto]
@@ -1850,6 +1875,7 @@ impl<'a> core::marker::UnsafeUnpin for hopper_runtime::RemainingGroup<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::RemainingLazy<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::RemainingLazySlot<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::RemainingTyped<'a> [auto]
+impl<'a> core::marker::UnsafeUnpin for hopper_runtime::RevisionSnapshot<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::Seed<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::SegmentBorrowGuard<'a> [auto]
 impl<'a> core::marker::UnsafeUnpin for hopper_runtime::SegmentLease<'a> [auto]
@@ -1972,6 +1998,7 @@ impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::RemainingGr
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::RemainingLazy<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::RemainingLazySlot<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::RemainingTyped<'a> [auto]
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::RevisionSnapshot<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::Seed<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::SegmentBorrowGuard<'a> [auto]
 impl<'a> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::SegmentLease<'a> [auto]
@@ -2092,6 +2119,7 @@ impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RemainingGroup
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RemainingLazy<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RemainingLazySlot<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RemainingTyped<'a> [auto]
+impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::RevisionSnapshot<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::Seed<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::StoredInstruction<'a> [auto]
 impl<'a> core::panic::unwind_safe::UnwindSafe for hopper_runtime::TailBytes<'a> [auto]
@@ -2482,6 +2510,20 @@ impl<K: core::fmt::Debug, const MAX: usize> core::fmt::Debug for hopper_runtime:
 impl<K: core::marker::Copy, const MAX: usize> core::default::Default for hopper_runtime::RestKeys<K, MAX>
 impl<K: core::marker::Copy, const MAX: usize> core::marker::Copy for hopper_runtime::RestKeys<K, MAX>
 impl<K: core::marker::Copy, const N: usize, const MAX: usize> core::convert::From<[K; N]> for hopper_runtime::RestKeys<K, MAX>
+impl<O, T> core::marker::Freeze for hopper_runtime::SharedRevision<O, T> [auto]
+impl<O, T> core::marker::Send for hopper_runtime::SharedRevision<O, T> where O: core::marker::Send, T: core::marker::Send [auto]
+impl<O, T> core::marker::Sync for hopper_runtime::SharedRevision<O, T> where O: core::marker::Sync, T: core::marker::Sync [auto]
+impl<O, T> core::marker::Unpin for hopper_runtime::SharedRevision<O, T> where O: core::marker::Unpin, T: core::marker::Unpin [auto]
+impl<O, T> core::marker::UnsafeUnpin for hopper_runtime::SharedRevision<O, T> [auto]
+impl<O, T> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::SharedRevision<O, T> where O: core::panic::unwind_safe::RefUnwindSafe, T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<O, T> core::panic::unwind_safe::UnwindSafe for hopper_runtime::SharedRevision<O, T> where O: core::panic::unwind_safe::UnwindSafe, T: core::panic::unwind_safe::UnwindSafe [auto]
+impl<Origin, Body> core::marker::Freeze for hopper_runtime::Revision<Origin, Body> [auto]
+impl<Origin, Body> core::marker::Send for hopper_runtime::Revision<Origin, Body> where Origin: core::marker::Send, Body: core::marker::Send [auto]
+impl<Origin, Body> core::marker::Sync for hopper_runtime::Revision<Origin, Body> where Origin: core::marker::Sync, Body: core::marker::Sync [auto]
+impl<Origin, Body> core::marker::Unpin for hopper_runtime::Revision<Origin, Body> where Origin: core::marker::Unpin, Body: core::marker::Unpin [auto]
+impl<Origin, Body> core::marker::UnsafeUnpin for hopper_runtime::Revision<Origin, Body> [auto]
+impl<Origin, Body> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::Revision<Origin, Body> where Origin: core::panic::unwind_safe::RefUnwindSafe, Body: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<Origin, Body> core::panic::unwind_safe::UnwindSafe for hopper_runtime::Revision<Origin, Body> where Origin: core::panic::unwind_safe::UnwindSafe, Body: core::panic::unwind_safe::UnwindSafe [auto]
 impl<T, const N: usize> core::clone::Clone for hopper_runtime::BorshArray<'_, T, N>
 impl<T, const N: usize> core::clone::Clone for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::clone::Clone
 impl<T, const N: usize> core::cmp::Eq for hopper_runtime::BoundedVec<T, N> where T: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::cmp::Eq
@@ -2512,6 +2554,13 @@ impl<T, const OFFSET: u32> core::marker::Unpin for hopper_runtime::TypedSegment<
 impl<T, const OFFSET: u32> core::marker::UnsafeUnpin for hopper_runtime::TypedSegment<T, OFFSET> [auto]
 impl<T, const OFFSET: u32> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::TypedSegment<T, OFFSET> [auto]
 impl<T, const OFFSET: u32> core::panic::unwind_safe::UnwindSafe for hopper_runtime::TypedSegment<T, OFFSET> [auto]
+impl<T, const SPACE: usize, const REV: u8> core::marker::Freeze for hopper_runtime::SignerTail<T, SPACE, REV> [auto]
+impl<T, const SPACE: usize, const REV: u8> core::marker::Send for hopper_runtime::SignerTail<T, SPACE, REV> where T: core::marker::Send [auto]
+impl<T, const SPACE: usize, const REV: u8> core::marker::Sync for hopper_runtime::SignerTail<T, SPACE, REV> where T: core::marker::Sync [auto]
+impl<T, const SPACE: usize, const REV: u8> core::marker::Unpin for hopper_runtime::SignerTail<T, SPACE, REV> where T: core::marker::Unpin [auto]
+impl<T, const SPACE: usize, const REV: u8> core::marker::UnsafeUnpin for hopper_runtime::SignerTail<T, SPACE, REV> [auto]
+impl<T, const SPACE: usize, const REV: u8> core::panic::unwind_safe::RefUnwindSafe for hopper_runtime::SignerTail<T, SPACE, REV> where T: core::panic::unwind_safe::RefUnwindSafe [auto]
+impl<T, const SPACE: usize, const REV: u8> core::panic::unwind_safe::UnwindSafe for hopper_runtime::SignerTail<T, SPACE, REV> where T: core::panic::unwind_safe::UnwindSafe [auto]
 impl<T: ?core::marker::Sized> core::fmt::Debug for hopper_runtime::Ref<'_, T>
 impl<T: ?core::marker::Sized> core::fmt::Debug for hopper_runtime::RefMut<'_, T>
 impl<T: ?core::marker::Sized> core::fmt::Debug for hopper_runtime::SegRef<'_, T>
@@ -2749,6 +2798,10 @@ pub const fn hopper_runtime::SegmentBorrowRegistry::len(&self) -> usize
 pub const fn hopper_runtime::SegmentBorrowRegistry::new() -> Self
 pub const fn hopper_runtime::SegmentsMut::is_empty(&self) -> bool
 pub const fn hopper_runtime::SegmentsMut::len(&self) -> usize
+pub const fn hopper_runtime::SharedRevision::address(&self) -> hopper_runtime::Address
+pub const fn hopper_runtime::SharedRevision::creation_bump(&self, stored: u8) -> u8
+pub const fn hopper_runtime::SharedRevision::layout_id(&self) -> [u8; 8]
+pub const fn hopper_runtime::SharedRevision::new(program: hopper_runtime::Address, word: &[u8]) -> Self
 pub const fn hopper_runtime::StoredAccountMeta::is_signer(&self) -> bool
 pub const fn hopper_runtime::StoredAccountMeta::is_writable(&self) -> bool
 pub const fn hopper_runtime::StoredAccountMeta::new(pubkey: hopper_runtime::Address, is_signer: bool, is_writable: bool) -> Self
@@ -2868,8 +2921,14 @@ pub const hopper_runtime::HopperProgramProfile::TINY: Self = Self::Tiny
 pub const hopper_runtime::MAX_REMAINING_ACCOUNTS: usize = 64usize
 pub const hopper_runtime::MAX_STR_ARG_LEN: usize = 65_533usize
 pub const hopper_runtime::MAX_TX_ACCOUNTS: usize = 254usize
+pub const hopper_runtime::Revision::ID_OFFSET: usize
+pub const hopper_runtime::Revision::LAYOUT_ID: [u8; 8] = T::REVISION_ID
+pub const hopper_runtime::Revision::TAG: u8
+pub const hopper_runtime::Revision::WIDE_LAYOUT_ID: [u8; 8]
 pub const hopper_runtime::SEQ_LEN_PREFIX: usize = 4usize
 pub const hopper_runtime::SUCCESS: u64 = 0u64
+pub const hopper_runtime::SignerTail::ID_OFFSET: usize
+pub const hopper_runtime::SignerTail::TAG: u8
 pub const hopper_runtime::StoredAccountMeta::SIGNER: u8 = 0b0000_0001
 pub const hopper_runtime::StoredAccountMeta::WRITABLE: u8 = 0b0000_0010
 pub const hopper_runtime::WRITE_POLICY_VIOLATION_PAGE: u32 = 53_248u32
@@ -3357,6 +3416,10 @@ pub fn hopper_runtime::LazyContext::program_id(&self) -> &hopper_runtime::Addres
 pub fn hopper_runtime::LazyContext::remaining(&self) -> usize
 pub fn hopper_runtime::LazyContext::skip(&mut self, n: usize) -> core::result::Result<(), hopper_runtime::ProgramError>
 pub fn hopper_runtime::LazyContext::total_accounts(&self) -> usize
+pub fn hopper_runtime::OpenRevision::migrate_from<Previous: hopper_runtime::RevisionBody>(&self, previous: &hopper_runtime::OpenRevision<'_, O, Previous>, account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, f: impl core::ops::function::FnOnce(&Previous) -> core::result::Result<T, hopper_runtime::ProgramError>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::OpenRevision::migrate_from_origin(&self, account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, f: impl core::ops::function::FnOnce(&O) -> core::result::Result<T, hopper_runtime::ProgramError>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::OpenRevision::read<R>(&self, account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, f: impl core::ops::function::FnOnce(&T) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::OpenRevision::update(&self, account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, f: impl core::ops::function::FnOnce(&mut T) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::OptionByte::get(&self) -> core::result::Result<core::option::Option<&T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::OptionByte::validate_tag(&self) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::Program::as_account(&self) -> &'info hopper_runtime::AccountView<'info>
@@ -3433,6 +3496,11 @@ pub fn hopper_runtime::RestKeys::push(&mut self, keys: K) -> hopper_runtime::Pro
 pub fn hopper_runtime::ReturnData::copy_to(&self, dst: &mut [u8]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::ReturnData::data(&self) -> &[u8]
 pub fn hopper_runtime::ReturnData::read_pod<T: hopper_native::pod::Pod>(&self) -> core::result::Result<T, hopper_runtime::ProgramError>
+pub fn hopper_runtime::Revision::decode(data: &[u8]) -> core::result::Result<(&T, hopper_runtime::OriginSeeds<'_, O>), hopper_runtime::ProgramError>
+pub fn hopper_runtime::Revision::migrate_from<Previous: hopper_runtime::RevisionBody>(account: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, bump: u8, transform: impl core::ops::function::FnOnce(&Previous, hopper_runtime::OriginSeeds<'_, O>) -> core::result::Result<T, hopper_runtime::ProgramError>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::Revision::migrate_from_origin(account: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, bump: u8, transform: impl core::ops::function::FnOnce(&O, hopper_runtime::OriginSeeds<'_, O>) -> core::result::Result<T, hopper_runtime::ProgramError>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::Revision::read<R>(account: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, bump: u8, f: impl core::ops::function::FnOnce(&T, hopper_runtime::OriginSeeds<'_, O>) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::Revision::update(account: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, bump: u8, f: impl core::ops::function::FnOnce(&mut T, hopper_runtime::OriginSeeds<'_, O>) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::ScopedContext::account(&self, index: usize) -> core::result::Result<&'ctx hopper_runtime::AccountView<'a>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::ScopedContext::account_mut(&self, index: usize) -> core::result::Result<&'ctx hopper_runtime::AccountView<'a>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::ScopedContext::accounts(&self) -> &'ctx [hopper_runtime::AccountView<'a>]
@@ -3486,22 +3554,37 @@ pub fn hopper_runtime::SegmentsMut::get_mut(&mut self, i: usize) -> core::option
 pub fn hopper_runtime::SeqTailRead::seq(&self) -> core::result::Result<hopper_runtime::TailSeq<'_, T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::SeqTailWrite::seq(&self) -> core::result::Result<hopper_runtime::TailSeq<'_, T>, hopper_runtime::ProgramError>
 pub fn hopper_runtime::SeqTailWrite::seq_mut(&mut self) -> core::result::Result<hopper_runtime::TailSeqMut<'_, T>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::SharedRevision::decode<'a>(&self, instance: hopper_runtime::RevisionSnapshot<'a>, authority: &hopper_runtime::Address, record: hopper_runtime::RevisionSnapshot<'_>) -> core::result::Result<&'a T, hopper_runtime::ProgramError>
+pub fn hopper_runtime::SharedRevision::open<'a>(&'a self, program: &hopper_runtime::Address, record: &'a hopper_runtime::AccountView<'_>) -> core::result::Result<hopper_runtime::OpenRevision<'a, O, T>, hopper_runtime::ProgramError>
+pub fn hopper_runtime::SharedRevision::origin(&self) -> (hopper_runtime::Address, &[u8])
+pub fn hopper_runtime::SharedRevision::register(&self, program: &hopper_runtime::Address, record: &hopper_runtime::AccountView<'_>, payer: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::Signer::seeds(&self) -> &'b [hopper_runtime::Seed<'a>]
+pub fn hopper_runtime::SignerTail::adopt(account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, bump: u8) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::SignerTail::decode(data: &[u8]) -> core::result::Result<(&T, u8), hopper_runtime::ProgramError>
+pub fn hopper_runtime::SignerTail::migrate_from<Old: hopper_runtime::SignerSeed, const FROM: u8>(account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, transform: impl core::ops::function::FnOnce(&Old) -> core::result::Result<T, hopper_runtime::ProgramError>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::SignerTail::migrate_from_origin<Old: hopper_runtime::SignerSeed>(account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, bump: u8, transform: impl core::ops::function::FnOnce(&Old) -> core::result::Result<T, hopper_runtime::ProgramError>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::SignerTail::read<R>(account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, f: impl core::ops::function::FnOnce(&T) -> core::result::Result<R, hopper_runtime::ProgramError>) -> core::result::Result<R, hopper_runtime::ProgramError>
+pub fn hopper_runtime::SignerTail::update(account: &hopper_runtime::AccountView<'_>, signer: &hopper_runtime::AccountView<'_>, program_id: &hopper_runtime::Address, f: impl core::ops::function::FnOnce(&mut T) -> hopper_runtime::ProgramResult) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::State::address(&self) -> &hopper_runtime::Address
 pub fn hopper_runtime::State::as_account(&self) -> &'info hopper_runtime::AccountView<'info>
 pub fn hopper_runtime::State::key(&self) -> &hopper_runtime::Address
 pub fn hopper_runtime::State::lamports(&self) -> u64
+pub fn hopper_runtime::State::later(&self) -> &[u8]
 pub fn hopper_runtime::State::seed_pair(&self) -> core::result::Result<hopper_runtime::layout::SeedPair, hopper_runtime::ProgramError>
 pub fn hopper_runtime::State::seeds(&self) -> core::result::Result<&<T as hopper_runtime::layout::StoredSeeds>::Seeds, hopper_runtime::ProgramError>
 pub fn hopper_runtime::State::try_new(view: &'info hopper_runtime::AccountView<'info>, owner: &hopper_runtime::Address) -> core::result::Result<Self, hopper_runtime::ProgramError>
 pub fn hopper_runtime::StateMut::address(&self) -> &hopper_runtime::Address
 pub fn hopper_runtime::StateMut::as_account(&self) -> &'info hopper_runtime::AccountView<'info>
 pub fn hopper_runtime::StateMut::data_len(&self) -> usize
+pub fn hopper_runtime::StateMut::grow_paid_by(&mut self, new_len: usize, payer: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::StateMut::key(&self) -> &hopper_runtime::Address
 pub fn hopper_runtime::StateMut::lamports(&self) -> u64
+pub fn hopper_runtime::StateMut::later(&self) -> &[u8]
+pub fn hopper_runtime::StateMut::later_mut(&mut self) -> &mut [u8]
 pub fn hopper_runtime::StateMut::lend<R>(&mut self, f: impl core::ops::function::FnOnce(&'info hopper_runtime::AccountView<'info>, &T) -> R) -> R
 pub fn hopper_runtime::StateMut::lend_mut<R>(&mut self, f: impl core::ops::function::FnOnce(&'info hopper_runtime::AccountView<'info>) -> R) -> R
 pub fn hopper_runtime::StateMut::receive_system_transfer(&mut self, from: &hopper_runtime::AccountView<'_>, lamports: u64) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::StateMut::receive_system_transfer_growing(&mut self, from: &hopper_runtime::AccountView<'_>, lamports: u64, new_len: usize) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::StateMut::receive_system_transfer_signed(&mut self, from: &hopper_runtime::AccountView<'_>, lamports: u64, signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::StateMut::release(self) -> &'info hopper_runtime::AccountView<'info>
 pub fn hopper_runtime::StateMut::resize(&mut self, new_len: usize) -> hopper_runtime::ProgramResult
@@ -3703,6 +3786,7 @@ pub fn hopper_runtime::layout::check_packed_header(data: &[u8], disc: u8, versio
 pub fn hopper_runtime::layout::check_tag0<T: hopper_runtime::LayoutContract>(data: &[u8]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::layout::check_tag9(data: &[u8], disc: u8, version: u8, layout_id: &[u8; 8], epoch: u32) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::layout::init_header<T: hopper_runtime::LayoutContract>(data: &mut [u8]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::layout::later_length<T: hopper_runtime::LayoutContract>(len: usize) -> bool
 pub fn hopper_runtime::layout::read_disc(data: &[u8]) -> core::option::Option<u8>
 pub fn hopper_runtime::layout::read_flags(data: &[u8]) -> core::option::Option<u16>
 pub fn hopper_runtime::layout::read_layout_epoch<T: hopper_runtime::LayoutContract>(data: &[u8]) -> core::option::Option<u32>
@@ -3757,6 +3841,7 @@ pub fn hopper_runtime::read_tail_len(data: &[u8], body_end: usize) -> core::resu
 pub fn hopper_runtime::recover_ethereum_address(message_hash: &[u8; 32], recovery_id: u8, signature: &[u8; 64]) -> core::result::Result<hopper_runtime::crypto::EthereumAddress, hopper_runtime::ProgramError>
 pub fn hopper_runtime::remaining::strict<'a>(declared: &'a [hopper_runtime::AccountView<'a>], remaining: &'a [hopper_runtime::AccountView<'a>]) -> hopper_runtime::RemainingAccounts<'a>
 pub fn hopper_runtime::remaining_compute_units() -> u64
+pub fn hopper_runtime::rent::added_rent_once(added: usize) -> core::result::Result<u64, hopper_runtime::ProgramError>
 pub fn hopper_runtime::rent::check_rent_exempt(account: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::rent::funding_shortfall(target: u64, current: u64) -> u64
 pub fn hopper_runtime::rent::live_rent() -> core::result::Result<hopper_native::sysvar::Rent, hopper_runtime::ProgramError>
@@ -3954,6 +4039,8 @@ pub fn hopper_runtime::token::WithdrawExcessLamports::invoke_for_owner(&self, mu
 pub fn hopper_runtime::token::WithdrawExcessLamports::invoke_multisig(&self, multisig_signers: &[&hopper_runtime::AccountView<'_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::token::WithdrawExcessLamports::invoke_on(&self, program: hopper_runtime::token::TokenProgram, multisig_signers: &[&hopper_runtime::AccountView<'_>], signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::token::WithdrawExcessLamports::invoke_signed(&self, signers: &[hopper_runtime::Signer<'_, '_>]) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::token::require_initialized_mint(account: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
+pub fn hopper_runtime::token::require_initialized_token_account(account: &hopper_runtime::AccountView<'_>) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::token::require_mint_authority(mint_account: &hopper_runtime::AccountView<'_>, expected_authority: &hopper_runtime::Address) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::token::require_mint_decimals(mint_account: &hopper_runtime::AccountView<'_>, expected: u8) -> hopper_runtime::ProgramResult
 pub fn hopper_runtime::token::require_mint_freeze_authority(mint_account: &hopper_runtime::AccountView<'_>, expected_freeze: &hopper_runtime::Address) -> hopper_runtime::ProgramResult
@@ -4286,6 +4373,8 @@ pub hopper_runtime::LayoutInfo::version: u8
 pub hopper_runtime::MigrationEdge::from_epoch: u32
 pub hopper_runtime::MigrationEdge::migrator: fn(&mut [u8]) -> core::result::Result<(), hopper_runtime::ProgramError>
 pub hopper_runtime::MigrationEdge::to_epoch: u32
+pub hopper_runtime::OriginSeeds::pair: core::option::Option<hopper_runtime::layout::SeedPair>
+pub hopper_runtime::OriginSeeds::stored: &'a <Origin as hopper_runtime::layout::StoredSeeds>::Seeds
 pub hopper_runtime::ParametricWriteRange::account_index: u8
 pub hopper_runtime::ParametricWriteRange::argument_index: u8
 pub hopper_runtime::ParametricWriteRange::argument_name: &'static str
@@ -4294,6 +4383,9 @@ pub hopper_runtime::ParametricWriteRange::cell_size: u32
 pub hopper_runtime::ParametricWriteRange::count: u32
 pub hopper_runtime::ParametricWriteRange::segment_name: &'static str
 pub hopper_runtime::ParametricWriteRange::stride: u32
+pub hopper_runtime::RevisionSnapshot::address: &'a hopper_runtime::Address
+pub hopper_runtime::RevisionSnapshot::data: &'a [u8]
+pub hopper_runtime::RevisionSnapshot::owner: &'a hopper_runtime::Address
 pub hopper_runtime::Segment::offset: u32
 pub hopper_runtime::Segment::size: u32
 pub hopper_runtime::SegmentBorrow::key: hopper_runtime::Address
@@ -4827,7 +4919,9 @@ pub struct hopper_runtime::LayoutChecked<T>(_)
 pub struct hopper_runtime::LayoutInfo {}
 pub struct hopper_runtime::LazyContext<'a, 'info> { .. }
 pub struct hopper_runtime::MigrationEdge {}
+pub struct hopper_runtime::OpenRevision<'a, O, T> { .. }
 pub struct hopper_runtime::OptionByte<T: core::marker::Copy> { .. }
+pub struct hopper_runtime::OriginSeeds<'a, Origin: hopper_runtime::layout::StoredSeeds> {}
 pub struct hopper_runtime::OwnerChecked;
 pub struct hopper_runtime::ParametricWriteRange {}
 pub struct hopper_runtime::Program<'info, P: hopper_runtime::ProgramId> { .. }
@@ -4844,6 +4938,8 @@ pub struct hopper_runtime::RemainingTyped<'a> { .. }
 pub struct hopper_runtime::Rest<G, const MAX: usize> { .. }
 pub struct hopper_runtime::RestKeys<K, const MAX: usize> { .. }
 pub struct hopper_runtime::ReturnData { .. }
+pub struct hopper_runtime::Revision<Origin, Body>(_)
+pub struct hopper_runtime::RevisionSnapshot<'a> {}
 pub struct hopper_runtime::ScopedContext<'ctx, 'a> { .. }
 pub struct hopper_runtime::Seed<'a> { .. }
 pub struct hopper_runtime::SeedsChecked;
@@ -4857,8 +4953,10 @@ pub struct hopper_runtime::SegmentLease<'a> { .. }
 pub struct hopper_runtime::SegmentsMut<'a, T, const N: usize> { .. }
 pub struct hopper_runtime::SeqTailRead<'a, T: hopper_runtime::SeqElement> { .. }
 pub struct hopper_runtime::SeqTailWrite<'a, T: hopper_runtime::SeqElement> { .. }
+pub struct hopper_runtime::SharedRevision<O, T> { .. }
 pub struct hopper_runtime::Signer<'a, 'b> { .. }
 pub struct hopper_runtime::SignerChecked;
+pub struct hopper_runtime::SignerTail<T, const SPACE: usize, const REV: u8>(_)
 pub struct hopper_runtime::State<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> { .. }
 pub struct hopper_runtime::StateMut<'info, T: hopper_runtime::LayoutContract + hopper_native::pod::Pod> { .. }
 pub struct hopper_runtime::StoredAccountMeta {}
@@ -4958,6 +5056,12 @@ pub struct hopper_runtime::layout::SeedPair {}
 pub struct hopper_runtime::lazy::LazyContext<'a, 'info> { .. }
 pub struct hopper_runtime::log::StackWriter<'a> { .. }
 pub struct hopper_runtime::migrate::MigrationEdge {}
+pub struct hopper_runtime::migrate::OpenRevision<'a, O, T> { .. }
+pub struct hopper_runtime::migrate::OriginSeeds<'a, Origin: hopper_runtime::layout::StoredSeeds> {}
+pub struct hopper_runtime::migrate::Revision<Origin, Body>(_)
+pub struct hopper_runtime::migrate::RevisionSnapshot<'a> {}
+pub struct hopper_runtime::migrate::SharedRevision<O, T> { .. }
+pub struct hopper_runtime::migrate::SignerTail<T, const SPACE: usize, const REV: u8>(_)
 pub struct hopper_runtime::option_byte::OptionByte<T: core::marker::Copy> { .. }
 pub struct hopper_runtime::policy::HopperInstructionPolicy {}
 pub struct hopper_runtime::policy::HopperProgramPolicy {}
@@ -5193,7 +5297,9 @@ pub trait hopper_runtime::InterfaceSpec: 'static
 pub trait hopper_runtime::LayoutContract: core::marker::Sized + core::marker::Copy + hopper_runtime::FieldMap
 pub trait hopper_runtime::LayoutMigration
 pub trait hopper_runtime::ProgramId: 'static
+pub trait hopper_runtime::RevisionBody: hopper_runtime::LayoutContract + hopper_native::pod::Pod
 pub trait hopper_runtime::SeqElement: hopper_runtime::TailElement
+pub trait hopper_runtime::SignerSeed: hopper_runtime::LayoutContract + hopper_native::pod::Pod
 pub trait hopper_runtime::TailCodec: core::marker::Sized
 pub trait hopper_runtime::TailElement: hopper_runtime::TailCodec + core::marker::Copy + core::default::Default + core::cmp::PartialEq
 pub trait hopper_runtime::UnitEnum: core::marker::Copy + core::marker::Sized
@@ -5228,6 +5334,8 @@ pub trait hopper_runtime::layout::FixedSpace
 pub trait hopper_runtime::layout::LayoutContract: core::marker::Sized + core::marker::Copy + hopper_runtime::FieldMap
 pub trait hopper_runtime::layout::StoredBump
 pub trait hopper_runtime::migrate::LayoutMigration
+pub trait hopper_runtime::migrate::RevisionBody: hopper_runtime::LayoutContract + hopper_native::pod::Pod
+pub trait hopper_runtime::migrate::SignerSeed: hopper_runtime::LayoutContract + hopper_native::pod::Pod
 pub trait hopper_runtime::ref_only::HopperRefOnly: hopper_runtime::ref_only::sealed::Sealed [dyn compatible]
 pub trait hopper_runtime::return_data::LeReturn: core::marker::Sized + core::marker::Copy
 pub trait hopper_runtime::tail::SeqElement: hopper_runtime::TailElement

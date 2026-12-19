@@ -1,0 +1,47 @@
+{
+  "name": "vault-hopper",
+  "layouts": [
+    {
+      "name": "Vault",
+      "disc": 93,
+      "version": 1,
+      "layoutId": "40bddebdd2342f6e",
+      "totalSize": 49,
+      "hasDynamicTail": false,
+      "headerLen": 0,
+      "finalTag": 128,
+      "fieldCount": 4,
+      "fields": [
+        {
+          "name": "balance",
+          "type": "WireU64",
+          "size": 8,
+          "offset": 0,
+          "intent": "custom"
+        },
+        {
+          "name": "deposits",
+          "type": "WireU64",
+          "size": 8,
+          "offset": 8,
+          "intent": "custom"
+        },
+        {
+          "name": "authority",
+          "type": "Address",
+          "size": 32,
+          "offset": 16,
+          "intent": "pda_seed"
+        },
+        {
+          "name": "tag",
+          "type": "u8",
+          "size": 1,
+          "offset": 48,
+          "intent": "hash"
+        }
+      ],
+      "semanticFingerprint": "9af0f1733e2ef375"
+    }
+  ]
+}

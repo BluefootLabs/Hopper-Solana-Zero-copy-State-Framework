@@ -65,9 +65,10 @@ gimli = { version = "0.31", default-features = false, features = ["read", "std"]
 rustc-demangle = "0.1"
 
 # Source walking for `hopper lint` and `hopper expand`
-syn = { version = "2", features = ["full", "extra-traits", "parsing", "visit"] }
+syn = { version = "2", features = ["full", "extra-traits", "parsing", "visit", "visit-mut"] }
+prettyplease = { version = "0.2", features = ["verbatim"] }
 quote = "1"
-proc-macro2 = "1"
+proc-macro2 = { version = "1", features = ["span-locations"] }
 walkdir = "2"
 
 # Cross-platform host RNG for `hopper keys new`

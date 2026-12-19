@@ -7,6 +7,186 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once
 
 ## Unreleased
 
+- Host System transfers now reject a source carrying account data and
+  refuse to debit an account owned by another program. A refused transfer
+  leaves the payer balance, account length and state unchanged.
+
+- Add `#[since(N)]` for headerless accounts that store their seeds. A
+  marked field arrived in revision `N` and is stored between the stored
+  seeds and the final tag, so nothing the first revision wrote moves and
+  the tag stays the last byte. The length says which revision wrote an
+  account: the vault in the guide is 49, 50 or 58 bytes and the program
+  takes no other length. Accounts already on chain need no migration.
+  `init` creates the newest revision, as `INIT_SPACE` and `NEWEST_LEN`
+  say. A generated `<Name>Later` trait reads the fields on `State` and
+  `StateMut`, with the default on an older account, and `<Name>LaterMut`
+  writes them. `set_<field>_paid_by` grows an older account first, paid
+  by a System account that signs, and
+  `StateMut::receive_system_transfer_growing` grows it on a transfer the
+  program makes anyway. Core loaders and manifest descriptors take each
+  revision's length, and a kept bump stays at its original offset. Code
+  that builds `AccountDescriptor` or `AccountExpectation` with a struct
+  literal must set `later`: use `&[]` for a fixed layout. A field takes
+  one `#[since(N)]`, and its name must be new to the layout and to the
+  held account's methods. Direct `realloc` on a headerless account fails
+  at compile time. On the framework vault with one later field, set by
+  two added instructions, the binary is 8,880 bytes against 5,928.
+  Creation, deposit, withdrawal and close take 1,355, 1,233, 88 and 107
+  CU against 1,352, 1,230, 81 and 104, and growing an older account
+  takes 1,408. With no added instruction, where a deposit grows the
+  account on its own transfer, the binary is 7,112 bytes. A layout with
+  no marked field builds to the same bytes as before. Not done yet:
+  generated clients, Codama, the manager and the CLI refuse an account
+  longer than the first revision, which includes every account `init`
+  creates, and `layout_lock` compares the first revision only.
+
+- `hopper port --source` now reports untranslated checks in `PORTING.md`
+  and stops the generated build. It checks existing mints and token
+  accounts for initialization and layout. It reads the owner safely
+  and leaves unproven ownership changes for review.
+- A private helper reading one nested layout can take that layout directly.
+  The enclosing context still validates the group's signer and constraints.
+- `hopper init` keeps declared workspace members and makes a standalone
+  crate when an unrelated parent workspace rejects the new package.
+- The [December 18 comparison](audit/upgrade-review-2026-12-18/scorecard.md)
+  reports direct Pinocchio ports separately from managed programs.
+
+- `hopper port --source` reads Pinocchio programs written for 0.8 to 0.12,
+  with pinocchio-system and pinocchio-token, and writes the same program on
+  Hopper's raw layer: the same instruction data, account bytes and the
+  program's own error codes, so it can upgrade the deployed program.
+  `PORTING.md` names each call that behaves differently or refuses with
+  another code.
+- `hopper port --source` carries Anchor's zero-copy accounts over.
+  `AccountLoader` becomes `State` or `StateMut`, a `#[zero_copy]` struct
+  becomes a `#[hopper::pod]` struct with wire integers, an
+  `#[accessor(Pubkey)]` field becomes an `Address`, and the handler writes
+  the header of a `zero` account first. The `zero-copy` program of
+  Anchor's zero-copy example and its chat example port and build.
+- `hopper port --source` reads an Anchor `AccountInfo` as Hopper's
+  `AccountView`. Its `is_signer`, `is_writable`, `executable`, `key` and
+  `owner` fields become methods on the context's accounts, on the accounts
+  after the context and in helpers. `ctx.remaining_accounts` becomes
+  `ctx.remaining_accounts_raw()`, a slice that refuses no account, as
+  Anchor's did. A helper that took an `AccountLoader` takes the layout,
+  and an account checked with `AccountLoader::try_from` is checked with
+  the layout's `load`.
+- `hopper port --source` moves bounded `String` and `Vec` fields to the
+  account's tail, and reads Quasar's `Remaining` accounts and `ArrayString`
+  arguments. Quasar's multisig example ports and builds.
+- `hopper port --source` turns an Anchor struct serialized with Borsh into
+  a `#[hopper::pod]` struct when every field has a fixed size, so a layout
+  holds it in place and a handler takes it as an argument, read where it
+  sits in the instruction data. A `Vec` argument of fixed-size elements
+  becomes a `BoundedSlice`, bounded by the 10 KiB of data an instruction
+  can carry, so it refuses nothing a caller could send. An event that
+  holds a `String` or `Vec<u8>` logs its fields as Borsh wrote them, after
+  Hopper's one-byte event tag, and `emit_cpi!` sends them through Hopper's
+  self-CPI, up to 512 bytes.
+- `hopper port --source` flattens an Anchor context that nests another,
+  writes the standard library's `String` and `Vec` through `alloc` where
+  Hopper's prelude has types of those names, and maps library calls such
+  as `sol_log_data`, `get_associated_token_address` and
+  `Rent::from_account_info` to Hopper's.
+- `hopper port --source` follows a Pinocchio 0.8 or 0.9 program's views
+  and keys through `Option`s, tuples, `if` and `match`, through a lamport
+  borrow guard held over several statements, and through a module that
+  imports Pinocchio's names from its parent. Raw `syscalls` keep their
+  names under `hopper::substrate::syscalls`.
+- Fix the port's `Cargo.toml`, which wrote the scaffold's license and
+  description. It now keeps the original's version, authors, description,
+  license, links and `publish`, read through the workspace where the
+  original inherits them.
+- `hopper port --source` gives a Pinocchio program Hopper's
+  `fast_entrypoint!`, which takes the accounts from the table the loader
+  writes, where Pinocchio's entrypoint walks every account record. On
+  pina's Pinocchio counter the port's increment costs 1,717 compute units
+  against the original's 1,719, in 5,272 bytes against 5,336, and an
+  instruction refused at entry costs 18 with 32 accounts where the original
+  takes 268.
+- Fix `hopper init` and `hopper port`, which turned off `hopper-lang`'s
+  default features and with them the account table, so a new or ported
+  `#[program]` crate walked every account record at entry, about 13
+  compute units an account. The minimal template refused an instruction
+  with 32 accounts for 447; it now takes 40. The dependency line in
+  `docs/GETTING_STARTED_SERIOUS.md` had the same mistake.
+- Fix the `nft-mint`, `token-2022-vault` and `defi-vault` templates of
+  `hopper init`, which have not compiled since the prelude was split in May,
+  so not in 0.5.0 or 0.6.0 either. They named `hopper_load!`,
+  `TypedAddress`, `find_and_verify_pda` and `SegmentBorrowRegistry` without
+  importing them, and now import them from `hopper`, `hopper::account` and
+  `hopper::systems`.
+- Fix two Anchor ports that did not build: a context whose instruction
+  argument is a `String` now gets `ctx_args`, and a macro call keeps the
+  original's trailing comma.
+- Fix the deprecated `Transfer`, `MintTo`, `Burn` and `Approve` token
+  builders (`legacy-token-instructions`) with multisig signers. They listed
+  the multisig account as a signer. They now list it as a plain account,
+  as the checked builders and SPL Token's own constructors do.
+
+- Keep stored revision fingerprints stable when the managed import
+  chooses an 11-byte standalone header. This [restores both grant IDs](audit/revision-snapshots-2026-12-17/README.md#managed-grant-compatibility)
+  and removes 16 bytes from the affected build.
+- Generate the revision record address and authenticated snapshot reader
+  from the same declaration in Rust, Python, C, Go, Kotlin, web3.js and
+  Kit. The readers require both accounts and a matching slot. Missing or
+  out-of-range slots fail even in untyped JavaScript. The readers refuse
+  fields and checks they cannot validate. [Replay the shared cases](audit/revision-snapshots-2026-12-17/README.md).
+- Hash the 32-byte authority and its recovered bump as one slice and
+  move the invalid-seed return out of the common path. The shared
+  counter saves 7 CU on each upgrade, read and increment.
+
+- Fix `StateMut::resize` and `resize_paid_by` on a layout with no header.
+  They changed the length of an account that is loaded at one exact
+  length, after which no instruction took it. Both now return
+  `InvalidRealloc`.
+- Add `StateMut::grow_paid_by`. The payer sends the rent of the bytes
+  added, whatever the account holds. `resize_paid_by` counts lamports
+  above the rent toward the new rent, which spends a balance the program
+  tracks. It is unchanged. Use `grow_paid_by` for accounts that hold a
+  balance.
+- Managed layouts give a fixed declaration with a discriminator above 7,
+  a version above 7 or no discriminator an 11-byte header in place of 16.
+  A managed declaration that already has accounts on chain changes form:
+  keep `#[hopper::account]` on it.
+- A managed role with no constant first word is refused once, in the
+  words of the declaration.
+- The vault example builds its test account from the layout.
+
+- [Generate revision record addresses](audit/revision-clients-2026-12-17/README.md)
+  from `revisions = [record = CURRENT]` in `hopper::program_manifest!`.
+  `hopper client gen` now accepts `--kit` and `--rust`. Go fills required
+  fixed keys left at zero. Go and Python reject a
+  conflicting explicit key. Refresh generated clients after a role changes.
+- Reduce the shared counter upgrade ELF from 8,256 to 8,096 bytes.
+  Registration, migration, read and increment now take 1,402, 444, 439
+  and 548 CU, with the same nine-byte instance and eight-byte shared ID.
+- Use Hopper's SHA-256, canonical PDA search and Base58 parser in
+  `hopper-derive`. Remove its production dependencies on `sha2`,
+  `curve25519-dalek` and `bs58`.
+
+- Add [`SharedRevision`](audit/shared-revision-2026-12-17/README.md) for address-bound accounts with a leading bump. A nine-byte counter keeps its address and full value range. Each new revision has one shared eight-byte fingerprint record. The on-chain reader needs that record and the original signer. Rust clients can verify snapshots of both accounts together.
+
+- Add [`Revision<Origin, Body>`](audit/managed-revision-2026-12-17/README.md) for managed PDAs whose new body frees eight bytes. Each access checks the creation address, full current layout ID and version. The grant example keeps both stored keys and supports reads without a signer through two in-place upgrades. Hashing adjacent stored keys together saved 224 program bytes and 1 CU each on upgrade, active read, update and settlement.
+
+- Reduce the [signed vault upgrade](audit/origin-cost-2026-12-16/README.md) from 1,667 to 460 CU and its program from 9,864 to 9,536 bytes. The separate full origin check fell from 1,599 to 389 CU. Both still reject on-curve addresses and enforce the declared bump policy. Existing declarations, client recipes and account sizes are unchanged. The replay also compiles both upgrade examples in the program guide.
+
+- Add [managed layouts](docs/WRITING_HOPPER_PROGRAMS.md#managed-layouts-for-new-pdas) as a local import for new accounts. Seeded PDAs can bind their full layout ID at creation and recheck it on chain without the original seed accounts. A signed vault can migrate directly from that address to revision two. Existing declarations keep their addresses.
+
+- Add [`SignerTail`](docs/WRITING_HOPPER_PROGRAMS.md#upgrading-a-headerless-account) for headerless PDAs derived from a fixed seed and one signing authority. The account trades its copy of the authority for an eight-byte layout ID, a bump, a revision and space for new fields. Every access checks the signature and PDA. The [49-byte vault replay](audit/signer-tail-2026-12-16/README.md) preserves address and rent through adoption and migration.
+
+- Fix `validate_hot` for headerless bodies and packed discriminators. The CLI reads the matched header format and reports a missing signing bump without treating body bytes as a layout ID.
+- Check retained signing bumps in account identification, the SDK and all seven generated clients. Regenerated Rust clients with a `keep_bump` layout add `ClientError::InvalidBump`. [Decoder checks](audit/decoder-parity-2026-12-16/README.md)
+
+- Add [`#[program(layout_lock = "deploy/live.json")]`](docs/WRITING_HOPPER_PROGRAMS.md#checking-an-upgrade) to check full layout IDs against the typed accounts in an upgrade. The [vault replay](audit/layout-lock-2026-12-16/README.md) reproduces a field rename with an unchanged address, length and final tag. The lock rejects it during compilation.
+- Reuse resolved PDA recipes across host manifest exports. This fixes an allocation leak when resolving constant seeds.
+- Reject overlapping first seeds for equal-length address-bound types. Export field checks for both widths of a stored seed pair.
+
+- Reject a zero `keep_bump` value with `InvalidSeeds` even when the final tag is intact. The stipend ELF falls from 5,272 to 5,264 bytes. A draw costs 1,293 CU, up three. [Agave 4.5 verification](audit/header-review-2026-12-16/README.md)
+- Check all 64 bits of the bound counter seed and every bit of the any-bump counter tag in the compiled verifier. Both counter suites still replay the earlier nine-byte headers.
+- Add `hopper schema validate candidate.json --against live.json` to compare full layout IDs and fields across upgrades. Check mixed header forms and reject inconsistent tag and header metadata.
+- Read account tables through the loader frame and take the CPI metadata slice after initializing its entries. Both paths now pass Miri with the default borrow model.
+
 - Add `#[account(tag0, ..)]` for fixed accounts that store no header. With `bind = b"word"` the layout is bound to its address through `Type::BOUND_SEED`, the word and the eight fingerprint bytes, and stores nothing that names it. The default counter drops from 18 to 9 bytes. With declared seeds the account closes with one tag byte taken from the fingerprint. The vault drops from 58 to 49 bytes. Both forms load on the exact length. Existing accounts keep their declaration.
 - Add `keep_bump` to keep the creation bump before the final tag, so an account with no header can sign for its own address. The stipend fixture signs a token transfer from a 50-byte account.
 - Compare every layout a program's contexts name when the program builds. Two layouts that one account's bytes could satisfy stop the build. `salt = N` moves the tag of one of two tagged layouts that share a length.

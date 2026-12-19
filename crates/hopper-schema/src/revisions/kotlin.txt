@@ -1,0 +1,40 @@
+
+data class RevisionSnapshot(val address: PublicKey, val owner: PublicKey, val data: ByteArray, val slot: Long)
+
+// A stored creation bump need not be canonical. Test this point directly.
+private fun revisionOnCurve(point: ByteArray): Boolean {
+    val one = java.math.BigInteger.ONE
+    val p = one.shiftLeft(255) - 19.toBigInteger()
+    val y = java.math.BigInteger(1, point.reversedArray()).clearBit(255)
+    val yy = (y * y).mod(p)
+    val numerator = yy - one
+    val denominator = 121666.toBigInteger() - 121665.toBigInteger() * yy
+    val product = numerator * 121666.toBigInteger() * denominator
+    return product.modPow(p.shiftRight(1), p) <= one
+}
+@decoder
+fun @camelRevisionAddress(): PublicKey = PublicKey(byteArrayOf(@record))
+
+data class @NameRevision(
+@fields)
+
+fun decode@NameRevision(instance: RevisionSnapshot, authority: PublicKey, record: RevisionSnapshot): @NameRevision {
+    val program = byteArrayOf(@program)
+    val d = instance.data
+    require(instance.slot >= 0 && instance.slot == record.slot && instance.owner.bytes().contentEquals(program)
+        && record.owner.bytes().contentEquals(program) && d.size == @length
+        && record.address.bytes().contentEquals(@camelRevisionAddress().bytes())
+        && record.data.contentEquals(byteArrayOf(@id))) { "invalid revision snapshot" }
+    val hash = java.security.MessageDigest.getInstance("SHA-256")
+    hash.update(byteArrayOf(@seed))
+    val signer = authority.bytes()
+    require(signer.size == 32)
+    hash.update(signer)
+    hash.update((d[0].toInt() xor @mask).toByte())
+    hash.update(program)
+    val key = hash.digest("ProgramDerivedAddress".encodeToByteArray())
+    require(key.contentEquals(instance.address.bytes()) && !revisionOnCurve(key)
+        && (@end until d.size).all { d[it].toInt() == 0 }) { "invalid revision address or reserve" }
+@checks    return @NameRevision(
+@values    )
+}

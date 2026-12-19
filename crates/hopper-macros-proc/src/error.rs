@@ -40,7 +40,6 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
-use sha2::{Digest, Sha256};
 use syn::{parse2, Fields, ItemEnum, LitInt, LitStr};
 
 pub fn expand(_attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
@@ -318,12 +317,12 @@ fn is_reserved_code(code: u32) -> bool {
 }
 
 fn derive_code(enum_name: &str, variant_name: &str) -> u32 {
-    let mut h = Sha256::new();
-    h.update(b"hopper:error:");
-    h.update(enum_name.as_bytes());
-    h.update(b":");
-    h.update(variant_name.as_bytes());
-    let d = h.finalize();
+    let d = hopper_native::sha256::ConstSha256::new()
+        .update(b"hopper:error:")
+        .update(enum_name.as_bytes())
+        .update(b":")
+        .update(variant_name.as_bytes())
+        .finalize();
     // Low 31 bits only, to keep space for user-explicit high-bit codes.
     let code = u32::from_le_bytes([d[0], d[1], d[2], d[3]]) & 0x7FFF_FFFF;
     if code == 0 {

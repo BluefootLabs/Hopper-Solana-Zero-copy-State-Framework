@@ -25,6 +25,15 @@
 //! * **Deterministic**. edges are applied in strict
 // ---------------------------------------------------------------------
 
+mod shared;
+#[cfg(not(target_os = "solana"))]
+pub use shared::RevisionSnapshot;
+pub use shared::{OpenRevision, SharedRevision};
+mod revision;
+pub use revision::{OriginSeeds, Revision, RevisionBody};
+mod signer_tail;
+pub use signer_tail::{SignerSeed, SignerTail};
+
 use crate::account::AccountView;
 use crate::address::Address;
 use crate::error::ProgramError;
@@ -276,9 +285,8 @@ impl SavedSeedBlock {
 /// compiles to nothing.
 #[inline(always)]
 fn check_layout_step<Old: LayoutContract, New: LayoutContract>() -> Result<(), ProgramError> {
-    // A layout with no header is named by its address or by a final tag
-    // that holds no version. Its accounts move to a new layout by being
-    // created again, not by a change in place.
+    // Headerless migrations prove the source PDA in Revision,
+    // SharedRevision or SignerTail before projecting a body.
     if New::TAG0 || Old::TAG0 {
         return Err(ProgramError::InvalidAccountData);
     }

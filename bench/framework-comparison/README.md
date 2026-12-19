@@ -5,6 +5,11 @@ This directory contains Hopper hello/counter workloads and the host-side
 suites for token escrow, treasury, multisig, mint initialization, PDA validation,
 and tracked-write behavior.
 
+The [managed-layout replay](../../audit/managed-origin-2026-12-16/README.md)
+builds the same handlers with a local macro import and updates only the
+new address derivations in a private copy of the observer. It also checks
+a signed upgrade of a funded vault.
+
 Run a named suite with its documented ELF environment variables. The suite
 checks account state and failures as well as successful execution. The custody
 examples link their instructions and test commands from their own READMEs.
@@ -20,12 +25,14 @@ The test compares exact errors, balances, account bytes and CU on 29 inputs.
 The treasury fixture uses `seed_pair = amount`. The original number always
 signs as eight bytes. The two stored words share six bytes when the number
 fits u16 and the amount fits u32. They use sixteen bytes otherwise.
-The pair starts at offset 107. The final 33 bytes hold the treasury
-address and nonzero bump in either form.
+In the current fixture the pair starts at offset 98. The final 33 bytes
+hold the treasury address and the tag for that width. The short account
+uses 137 bytes and the wide one uses 147. The earlier nine-byte header
+puts the pair at offset 107 and ends the account with the bump.
 
 Set `HOPPER_TREASURY_FIXTURE_SBF` to the current treasury ELF and run
-`cargo test --locked -p hopper-framework-verifier --test treasury_fixture_sbf proposal_ -- --ignored --nocapture`.
-The two boundary tests inspect balances, PDA bumps, raw fields, cuts and refusal
+`cargo test --locked -p hopper-framework-verifier --features header0 --test treasury_fixture_sbf proposal_ -- --ignored --nocapture`.
+The two boundary tests inspect balances, PDA derivation, raw fields, cuts and refusal
 cases on Agave 4.5. [Scorecard and matched Pinocchio control](../../audit/account-tail-2026-12-15/README.md)
 
 ## Compare the two member formats
@@ -41,8 +48,8 @@ layouts. The current fixture uses `tag0`. The test checks the previous
 and current layouts independently, including rejection across layouts.
 [Programs and measurements](../../audit/member-storage-2026-12-15/README.md)
 
-With the same treasury ELF, run
-`cargo test --locked -p hopper-framework-verifier --test treasury_fixture_sbf approval_count_and_execution -- --ignored --nocapture`.
+With the current headerless treasury ELF, run
+`cargo test --locked -p hopper-framework-verifier --features header0 --test treasury_fixture_sbf approval_count_and_execution -- --ignored --nocapture`.
 The fixture counts approvals and rejects only consecutive votes from
 the same member. It does not enforce distinct voters. The test alternates
 two members to reach all 255 positive counts, checks the exact proposal
@@ -63,7 +70,18 @@ overflow at `u64::MAX`.
 
 With a leading header the counter, vault and treasury suites flip each of
 the 64 fingerprint bits. With `--features header0` the vault, treasury
-and stipend suites flip each bit of the final tag.
+and stipend suites flip each bit of the final tag. To check a valid
+tag with a zero retained bump, set `HOPPER_STIPEND_FIXTURE_SBF` to the
+current stipend ELF and run
+`cargo test --locked -p hopper-framework-verifier --features header0 --test stipend_fixture_sbf -- --ignored --nocapture`.
+The verifier checks for `InvalidSeeds` before the signed transfer.
+[Results and comparison](../../audit/header-review-2026-12-16/README.md)
+The [vault replay](../../audit/layout-lock-2026-12-16/README.md) uses two
+unlocked builds with the same tag and different full IDs. Set
+`HOPPER_VAULT_FIXTURE_SBF` and `HOPPER_VAULT_RENAMED_SBF` to those
+images and run
+`cargo test --locked -p hopper-framework-verifier --features header0 --test vault_fixture_sbf same_tag_across_vault_builds -- --ignored --nocapture`.
+
 The treasury suite also swaps intact fingerprints between the three types.
 For the [same-PDA test](../../audit/layout-identity-2026-12-15/README.md),
 set `HOPPER_LAYOUT_OLD_SBF` and `HOPPER_LAYOUT_NEW_SBF` to two compiled
@@ -96,14 +114,14 @@ agree on the compiler outputs, CU and counter allocation.
 
 The builder uses sBPF v3, platform-tools v1.57, fat LTO, one codegen unit,
 optimization level 3 and disabled overflow checks for every framework.
-The driver checks the 28 grid builds against [the retained measurements](../../audit/member-storage-2026-12-15/README.md).
+The driver checks the 28 grid builds against [the retained measurements](../../audit/header-forms-2026-12-16/README.md).
 Local variants, including the stored-authority counter, must also match
 or improve on both the retained results and the results at Git HEAD.
 Run `python scripts/test-framework-comparison.py` for the offline checks.
 Use `--require-clean` for a committed-source capture. `--skip-build` reuses
 artifacts for diagnosis and cannot establish source identity.
 
-The [size history](../../audit/binary-size-2026-12-15/sizes.md) reports defaults and optional entrypoints separately. The [scorecard](../../audit/member-storage-2026-12-15/scorecard.md) includes both, and [the run with no header](../../audit/header-forms-2026-12-16/README.md#the-grid) lists the pinned grid. Compare checked hello with checked r2 when matching the refusal contract.
+The [size history](../../audit/binary-size-2026-12-15/sizes.md) reports defaults and optional entrypoints separately. The [scorecard](../../audit/header-review-2026-12-16/scorecard.md) includes both, and [the run with no header](../../audit/header-forms-2026-12-16/README.md#the-grid) lists the pinned grid. Compare checked hello with checked r2 when matching the refusal contract.
 
 The address-hashed counter uses `tag0` with `bind` and stores no header:
 byte zero holds the bump and byte 1 starts the count. Its address
@@ -121,9 +139,18 @@ hashed counter, use `--features header10`. For earlier builds select
 to replay the 11-, 12- or 16-byte formats respectively.
 
 To compare two builds of the same format, set `HOPPER_COUNTER_CONTROL_SBF`
-and `HOPPER_COUNTER_FIXTURE_SBF` to the two counter binaries. Set the
-corresponding `HOPPER_VAULT_CONTROL_SBF` and `HOPPER_VAULT_FIXTURE_SBF`
-for the vault. For the earlier 20-byte counter, run only
+and `HOPPER_COUNTER_FIXTURE_SBF` to the two counter binaries. For the
+nine-byte counter, use the following command. It compares the full seed
+in the two images, tries a valid PDA for each one-bit change to the
+fingerprint and checks the old unbound address.
+
+```sh
+cargo test -p hopper-framework-verifier --locked --features header0 --test counter_frame -- --ignored --nocapture
+```
+
+For the older builds with a leading header, set the corresponding
+`HOPPER_VAULT_CONTROL_SBF` and `HOPPER_VAULT_FIXTURE_SBF` for the vault.
+For the earlier 20-byte counter, run only
 `counter_frame` with `--features header11` and two matching binaries.
 The [comparison](../../audit/seeded-tag-2026-12-15/README.md)
 checks the packed layout against the previous run by field and rent boundary. Both suites compare return values and account state, and
@@ -136,10 +163,12 @@ cargo test -p hopper-framework-verifier --locked --test counter_frame --test vau
 For the [stored-authority counter](../../audit/counter-size-2026-12-15/history.md)
 with a caller-supplied bump and live rent, compare two builds of the same
 layout. The test checks a canonical address and a second valid address,
-six starting balances, two rent rates and an incorrect signer.
+six starting balances, two rent rates and an incorrect signer. With
+`--features header0` it also checks each bit of the final tag on the
+41-byte counter. Omit the feature for the 50-byte version.
 
 ```sh
 HOPPER_ANY_CONTROL_SBF=target/control/sbf/v3/counter_hopper_seeded_any.so \
 HOPPER_ANY_COUNTER_SBF=target/comparison/sbf/v3/counter_hopper_seeded_any.so \
-cargo test -p hopper-framework-verifier --locked --test seeded_counter_sbf -- --ignored --nocapture stored_authority_with_live_rent
+cargo test -p hopper-framework-verifier --locked --features header0 --test seeded_counter_sbf -- --ignored --nocapture stored_authority_with_live_rent
 ```

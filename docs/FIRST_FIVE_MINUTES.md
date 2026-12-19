@@ -16,6 +16,11 @@ hopper build
 
 Open `src/lib.rs`. The `Initialize` account struct declares the authority as a writable signer and the payer for `config`. The context creates `config` when it binds, so the handler only writes the authority and bump. Look for `config_constants_are_stable` in the test output and `target/deploy/my_config.so` after the SBF build.
 
+The [December 18 benchmark](../audit/upgrade-review-2026-12-18/README.md)
+uses `cargo-build-sbf` 4.6.0 and sBPF v3. To try the current checkout's
+starter or source port, use the [local CLI](../tools/hopper-cli/README.md)
+instead of the pinned 0.6.0 command above.
+
 The examples below show how to extend that pattern to an existing counter and a funded vault.
 
 ## 1. Counter

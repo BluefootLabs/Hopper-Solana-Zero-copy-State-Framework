@@ -1,0 +1,26 @@
+--- a/crates/hopper-runtime/src/migrate/signer_tail.rs
++++ b/crates/hopper-runtime/src/migrate/signer_tail.rs
+@@ -10,22 +10,9 @@
+ };
+ use core::mem::size_of;
+ 
+-// Compare each complete word and the last eight bytes. Overlap keeps a
+-// short non-word-aligned reserve from becoming a byte loop on sBPF.
+ #[inline(always)]
+ fn reserved_zero(bytes: &[u8]) -> bool {
+-    if bytes.len() < 8 {
+-        return bytes.iter().all(|b| *b == 0);
+-    }
+-    let end = bytes.len() - 8;
+-    let mut i = 0;
+-    while i < end {
+-        if bytes[i..i + 8] != [0; 8] {
+-            return false;
+-        }
+-        i += 8;
+-    }
+-    bytes[end..] == [0; 8]
++    !bytes.iter().any(|b| *b != 0)
+ }
+ 
+ #[cfg(kani)]

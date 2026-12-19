@@ -1,10 +1,8 @@
 //! Explicit literal inputs keep expansion independent of filesystem discovery,
 //! environment-selected program IDs, and untracked source files.
 
-use curve25519_dalek::edwards::CompressedEdwardsY;
 use proc_macro2::TokenStream;
 use quote::quote;
-use sha2::{Digest, Sha256};
 use syn::{bracketed, parse::Parse, parse::ParseStream, LitByteStr, LitStr, Token};
 
 struct LiteralPda {
@@ -30,13 +28,9 @@ impl Parse for LiteralPda {
 }
 
 pub(crate) fn program_bytes(literal: &LitStr) -> syn::Result<[u8; 32]> {
-    let invalid_program =
-        || syn::Error::new(literal.span(), "expected a 32-byte base58 program ID");
-    bs58::decode(literal.value())
-        .into_vec()
-        .map_err(|_| invalid_program())?
-        .try_into()
-        .map_err(|_| invalid_program())
+    hopper_schema::Base58Address::parse(&literal.value())
+        .map(|address| address.0)
+        .ok_or_else(|| syn::Error::new(literal.span(), "expected a 32-byte base58 program ID"))
 }
 
 fn derive(input: &LiteralPda) -> syn::Result<([u8; 32], u8)> {
@@ -55,26 +49,11 @@ fn derive(input: &LiteralPda) -> syn::Result<([u8; 32], u8)> {
         }
         seeds.push(bytes);
     }
-    // Solana's signing domain and canonical descending bump search. This
-    // host-only path uses the same SHA-256 and Edwards decompression primitives
-    // as the SDK; differential tests below guard byte-for-byte compatibility.
-    for bump in (0..=255u8).rev() {
-        let mut hash = Sha256::new();
-        for seed in &seeds {
-            hash.update(seed);
-        }
-        hash.update([bump]);
-        hash.update(program);
-        hash.update(b"ProgramDerivedAddress");
-        let bytes: [u8; 32] = hash.finalize().into();
-        if CompressedEdwardsY(bytes).decompress().is_none() {
-            return Ok((bytes, bump));
-        }
-    }
-    Err(syn::Error::new(
-        input.program.span(),
-        "no off-curve PDA bump exists",
-    ))
+    let slices: Vec<_> = seeds.iter().map(Vec::as_slice).collect();
+    let id = hopper_native::Address::new_from_array(program);
+    hopper_native::pda::based_try_find_program_address(&slices, &id)
+        .map(|(key, bump)| (key.to_bytes(), bump))
+        .map_err(|_| syn::Error::new(input.program.span(), "no off-curve PDA bump exists"))
 }
 
 pub(crate) fn expand(tokens: TokenStream) -> syn::Result<TokenStream> {
@@ -121,20 +100,25 @@ mod tests {
 
     #[test]
     fn canonical_search_matches_sdk_across_keys_and_bumps() {
-        for key in 0..64u8 {
+        for key in 0..=u8::MAX {
             let program = [key; 32];
             let literal = LitStr::new(
-                &bs58::encode(program).into_string(),
+                &Address::new_from_array(program).to_string(),
                 proc_macro2::Span::call_site(),
             );
             for seed_len in [0, 1, 16, 32] {
                 let seed = vec![key.wrapping_add(1); seed_len];
                 let input = LiteralPda {
                     program: literal.clone(),
-                    seeds: vec![LitByteStr::new(&seed, literal.span())],
+                    seeds: vec![
+                        LitByteStr::new(b"meter", literal.span()),
+                        LitByteStr::new(&seed, literal.span()),
+                    ],
                 };
-                let expected =
-                    Address::find_program_address(&[&seed], &Address::new_from_array(program));
+                let expected = Address::find_program_address(
+                    &[b"meter", &seed],
+                    &Address::new_from_array(program),
+                );
                 assert_eq!(derive(&input).unwrap(), (expected.0.to_bytes(), expected.1));
             }
         }

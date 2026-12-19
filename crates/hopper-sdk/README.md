@@ -18,6 +18,9 @@ running on-chain.
   Seeded `tag9` accounts require the exact byte `0x5d` before the layout ID.
   A `tag0` account stores no fingerprint: the reader holds it to its exact
   length and, when the layout stores its seeds, to its final tag.
+  For `keep_bump`, `SegmentReader::new` also requires a nonzero bump
+  immediately before the tag. A PDA bound to its address still needs a
+  separate address check.
 - **Fingerprint** - runtime layout-id verification helpers symmetric with
   Hopper's compile-time pinning.
 - **Diff** - snapshot-to-snapshot field-level diff matching the on-chain

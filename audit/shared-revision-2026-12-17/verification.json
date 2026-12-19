@@ -1,0 +1,638 @@
+{
+  "baseline": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+  "clean": false,
+  "time": "2026-12-17 08:40 UTC",
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+    "platform-tools": "v1.57",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "agave": "4.5.0",
+  "mollusk": "0.18.1",
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "arch": "sbpf-v3",
+  "lockSha256": "b71a12fec1e450d3548d66234f3dccfdd4086b22ee57fc3b517ed42cbe950f78",
+  "peer": {
+    "fixture_commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "flows": "flows.json",
+    "flows_sha256": "b99a530cb03378b67f2626038c95f862c1ea57ff341a4bf518efcd0c93d3708b"
+  },
+  "ordinaryGrid": {
+    "elfs": 28,
+    "localRows": 10,
+    "matches": "../header-forms-2026-12-16",
+    "sha256": {
+      "flows.json": "b99a530cb03378b67f2626038c95f862c1ea57ff341a4bf518efcd0c93d3708b",
+      "builds.json": "699a96dd4788da5c081b8e168ebdbe7c40e280fa54e26997270b1aef265b16b8",
+      "results.json": "cfff3b39224dfbfd18027cb31167d954f509b349cce0ecf1ca40a24c6ad4a899"
+    }
+  },
+  "managed": {
+    "sha256": "3422ecb49ba090e92ec1597345cdf12f890276c888c407ce699e7ae7318d9a9a",
+    "reference": "../origin-cost-2026-12-16/report.json",
+    "curveMatrix": {
+      "direct": {
+        "offCurve": 132,
+        "onCurve": 123,
+        "zeroRefused": 1
+      },
+      "staged": {
+        "offCurve": 132,
+        "onCurve": 123,
+        "zeroRefused": 1
+      }
+    }
+  },
+  "grantSha256LF": "a6d8877877fb1350f4301aa08bc9ec9a0e08a39556270a86f6af1d4e3325e061",
+  "tests": {
+    "guideExamples": [
+      "managed origin",
+      "signed revision"
+    ],
+    "workspace": {
+      "passed": 3698,
+      "failed": 0,
+      "ignored": 156
+    },
+    "docs": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 304
+    },
+    "targeted": {
+      "passed": 24,
+      "failed": 0,
+      "ignored": 0
+    },
+    "miri": {
+      "passed": 30,
+      "failed": 0,
+      "ignored": 0
+    },
+    "treeBorrows": {
+      "passed": 20,
+      "failed": 0,
+      "ignored": 0
+    },
+    "linuxTools": [
+      "rustc 1.102.0-nightly (995a63205 2026-12-14)",
+      "binary: rustc",
+      "commit-hash: 995a63205eff9820d50bcdd66137a222c8f67cc2",
+      "commit-date: 2026-12-14",
+      "host: x86_64-unknown-linux-gnu",
+      "release: 1.102.0-nightly",
+      "LLVM version: 23.1.7",
+      "miri 0.1.0 (995a63205e 2026-12-14)",
+      "cargo-kani 0.67.0"
+    ],
+    "runtimeKani": [
+      "error::custom_error_matches_loader_code",
+      "layout::header12_checks_all_identity_bytes",
+      "layout::header11_checks_all_identity_bytes",
+      "layout::packed_header_checks_each_component",
+      "layout::tag9_checks_each_component",
+      "layout::kept_bump_requires_both_the_tag_and_a_nonzero_bump",
+      "layout::seed_pair_preserves_both_words",
+      "layout::origin::joined_keys_cover_exactly_the_valid_seed_bytes",
+      "layout::origin::longest_word_preserves_every_byte_of_both_inputs",
+      "rejected_count_keeps_the_direction_of_the_error",
+      "migrate::shared::every_revision_recovers_one_distinct_nonce",
+      "migrate::signer_tail::reserve_check_matches_every_byte_of_an_adopted_seed_slot",
+      "rent::funding_shortfall_never_overcharges",
+      "rent::local_rent_scale_matches_native",
+      "segment_borrow::kani_proofs::release_removes_exact_borrow_and_preserves_others",
+      "segment_borrow::kani_proofs::fingerprint_collision_different_addresses_do_not_conflict",
+      "segment_borrow::kani_proofs::overlapping_reads_are_shared_for_same_account",
+      "segment_borrow::kani_proofs::overlapping_write_blocks_same_account_accesses",
+      "segment_borrow::kani_proofs::range_overlap_is_symmetric_for_arbitrary_u32s",
+      "tail::kani_proofs::tail_payload_bounds_checks_arbitrary_prefixes",
+      "tail::kani_proofs::bounded_vec_mutators_preserve_capacity",
+      "tail::kani_proofs::bounded_string_decode_never_exceeds_capacity"
+    ],
+    "fuzzRuns": {
+      "fuzz_account_view_load": 1198446,
+      "fuzz_decode_header": 7860975,
+      "fuzz_decode_segments": 14210544,
+      "fuzz_instruction_frame": 14787410,
+      "fuzz_pod_overlay": 23609932
+    },
+    "clippy": "--workspace --all-targets --locked --keep-going -- -D warnings",
+    "api": "public API lock is current: 28 packages",
+    "unsafe": "unsafe map is current: 1096 sites, each justified, each host site reached by a test",
+    "comments": "checked 411 Rust files across 29 public packages for unsafe contracts",
+    "guideAndMigrationChecks": {
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "sourceSha256LF": {
+    "Cargo.lock": "2c0d5dcb7ceef3ba2222b6ed6a7aa7424ce941faef277e74977e84ac4ada3e0b",
+    "Cargo.toml": "66b670be24862dcc762c2450ae7884e899f81bb1d2f3497b9d06e76d9b45faad",
+    "audit/UNSAFE_MAP.md": "7584691d36ee98426872915cc888832a04933087a09e347895481edac807654f",
+    "audit/api/hopper-lang.txt": "ea62b98184c6237a0b8e372ba94a82a98f325f90130b6cc0ac5ba9802a71a244",
+    "audit/api/hopper-runtime.txt": "1f5509e5249b2c7a88ecfaa480210c5b32731e753c724357dc31409863000268",
+    "audit/framework-baseline-2026-12-11/measure.py": "e717c2b07403fd0d46ad151461b06e7d2c65e4b87eab90bf245b7c72fb284fe9",
+    "audit/header-review-2026-12-16/check.py": "c9e79ba0c96fdbd26feca4064be09e66eb2d9cd39326de3fa74341b645981372",
+    "audit/header-review-2026-12-16/scorecard.md": "43beec64d2bbbf20d6f64314c527cde91e9d82f93512201698a83d72cbd2c49d",
+    "audit/layout-lock-2026-12-16/replay.py": "79efa99fc9fabddeba96e9b4409f3e96bd7af5816f8fefda812c74988da4ce99",
+    "audit/managed-origin-2026-12-16/check.py": "fedb74292269def73c09946a108ca97de856a2075134bedd538e63e738ab99f8",
+    "audit/managed-origin-2026-12-16/check.rs": "4838bef49ab2db60f9bd077e26c2b8104bd0bcfbda5c884ee4fce4dfb0b3dc0f",
+    "audit/managed-origin-2026-12-16/diagnostics.json": "5135a0789d2f65ea68d2f6a5db0279f5f423bff3015a51d206a38d5424e1278f",
+    "audit/managed-origin-2026-12-16/inspect.rs": "5507fbb7a1eba4e8d26f38cf00d4bd938ecaeeafebc0bd17d257ba33286ee601",
+    "audit/managed-origin-2026-12-16/replay.py": "1c7a08e002dec7a7bdcd11eafd253a477d123588dabf57c00f3152fc2c0df8a9",
+    "audit/managed-origin-2026-12-16/report.json": "f3ede69dac3e021e54dc7151bcda1e50602c5443f07daaab6cedbca0ed619f88",
+    "audit/managed-origin-2026-12-16/scorecard.md": "0b3317e2f99a8613f8edaf66e5a3fc72555e3e957a800ac1e7ea153c39bd33ec",
+    "audit/managed-revision-2026-12-17/check.py": "d22cd969a2a60f089a818ee44cb3b9282e206511b4599d5ae7f8a66f66c8ee6a",
+    "audit/managed-revision-2026-12-17/grant.json": "a6d8877877fb1350f4301aa08bc9ec9a0e08a39556270a86f6af1d4e3325e061",
+    "audit/managed-revision-2026-12-17/grant.rs": "5081ec74701e93238349208a65c49752b34e6a98225585377697f91945ae8ecc",
+    "audit/managed-revision-2026-12-17/lifecycle.rs": "be0121aa11cf86725ab466ef0d73f96389494459f516fef2377989e8e4b334f8",
+    "audit/origin-cost-2026-12-16/check.py": "807bc956d108b19ee6fedb1af1113809dfc0d4bde10615f25488fea13fb65bc2",
+    "audit/origin-cost-2026-12-16/curve.json": "804fc20fbabd29be6c4de7191ac6ce63d6fe87a635d4b98461386861bba4b606",
+    "audit/origin-cost-2026-12-16/curve.rs": "9ccc32bfc00e56da5d0c0441c15f31d02d0e93a9c1681ea68bf658fe6773a89c",
+    "audit/origin-cost-2026-12-16/diagnostics.json": "5135a0789d2f65ea68d2f6a5db0279f5f423bff3015a51d206a38d5424e1278f",
+    "audit/origin-cost-2026-12-16/report.json": "3422ecb49ba090e92ec1597345cdf12f890276c888c407ce699e7ae7318d9a9a",
+    "audit/shared-revision-2026-12-17/check.py": "13224872d1f524c551b4c446821563744d81d25697caef999d0de533d07176de",
+    "audit/shared-revision-2026-12-17/counter.rs": "bf3e2f2089527ee39421d4c158c299f2ba8b26da5c1df76b3f26c83e583451f1",
+    "audit/shared-revision-2026-12-17/lifecycle.rs": "12afbece4e2c585675119c20c7799b0ed38d15bbc9fbb093f59cc6a1ae2ab610",
+    "audit/signer-tail-2026-12-16/lifecycle.rs": "327895e57789d53ef35e8e9965e16babcb78cc2ad4e2a546899aaa6b68cb775b",
+    "audit/signer-tail-2026-12-16/vault.rs": "4fc94b1829ec9f5fbd7c76e706ea2f8da040289eca61c34f33a5dea03ef15301",
+    "bench/framework-comparison/programs/counter/hopper/Cargo.toml": "901942aa02d842c9c00f8c62b9ccb57b2c114a0dff875772ed4c0a8693bbd9a5",
+    "bench/framework-comparison/programs/counter/hopper/src/lib.rs": "efafd375663ea19cf17c6c9141e2622c28d91bc53224433af845923aa89d468e",
+    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs": "b12c263a727d88dddeef31670fc56f1756867444310fac360f47c30d76be192d",
+    "bench/framework-comparison/programs/vault/hopper/src/lib.rs": "1835179bd56fc5111af43d0cf4b724f7c28c463f9fd9bb6c0dcb95cb9da1e317",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "e74406398b21acff4a837caf59bf43a50650d62c2db6a5ca9573cd71341eaf2e",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "98dc913e2309f93135c515f0568718ec5d451ec39e6d94f687f2a3a7742055f6",
+    "bench/framework-comparison/verifier/tests/stipend_fixture_sbf.rs": "c9ef0990722d89d5c17f85636c4b2296a9b4023ec127bca55e844aef9e5b056b",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "35bf4bc38db2d65074a4d487befb939906433a30a68730033e1f08897b1c61c2",
+    "crates/hopper-core/src/manifest.rs": "d0437373ebb952509ffca96a4116a4637e43af4e57fac70f112f2e5ddef0361c",
+    "crates/hopper-macros-proc/src/context.rs": "8f246290c6489c28c9af50f1dbabfb2b3bb3522f02529abd4064249fabe0e951",
+    "crates/hopper-macros-proc/src/context/alias_plan.rs": "9b8f4b03eb3d5ae826ce7de76670c16126fb7b71a8acc9f43ab2fed72588595a",
+    "crates/hopper-macros-proc/src/lib.rs": "e7353866a173195767d092d001a786de7806b1017f1230a549b9f89756eeba5e",
+    "crates/hopper-macros-proc/src/program.rs": "55e47565d6cf36f3035acb24e99bfe83776c926c0ab5fbcc6058e4026fae4b39",
+    "crates/hopper-macros-proc/src/program/layout_lock.rs": "ef5b37c75ee44087b22bb77360ea17030735d558697531ba5b2eb29d2c4ce4a8",
+    "crates/hopper-macros-proc/src/state.rs": "dc422362f8a45df1efa162fdd5f97f9582ac8b5f9160c7340b6fdc15a5553137",
+    "crates/hopper-macros-proc/src/state/managed.rs": "db21de5e08e2555e73eeefe25c1ace7a513fac7247a3dd9d7230c5a23d66cc8b",
+    "crates/hopper-native/src/cpi.rs": "74780a3b8db8c23a686534cd03b219bd58b0a85b40b862a482c3749ce8596ad7",
+    "crates/hopper-native/src/entrypoint.rs": "e3ae91975270c25f6875935097c38d09cb1ce14bc81c918b45e00dd66221fbac",
+    "crates/hopper-native/src/pda.rs": "8aa66abdc1fd2d1ed8cc0db5bda85a25aa3a176d80928633dd8fb5812bf3f639",
+    "crates/hopper-native/src/project.rs": "e0c193b8c37b0cda12358559bc4cc7064681b5ef5b6706b76d879ae222139f9b",
+    "crates/hopper-native/src/raw_input.rs": "2d4a301358f00fb03ae55d7125b5ded7daf8b1b546b12b547283b49fef491d03",
+    "crates/hopper-native/src/sysvar.rs": "ee0c048357f55dab532defb07a3ff91ce2ed8b695f303daf1b2feb62417b0882",
+    "crates/hopper-runtime/src/cpi.rs": "2072cb32d18e22c8623c821a6a0ce9cce7063b5408152923c1faebd42ebc2146",
+    "crates/hopper-runtime/src/crypto.rs": "1193ac8fbe432eccdeddbbcd74da3fac397b500b0d37eabc926dbf4fcfdf4b77",
+    "crates/hopper-runtime/src/layout.rs": "065d0fb0d12d731ee4d26c52728d9115a019556aaa090647784a7225389b03fb",
+    "crates/hopper-runtime/src/layout/origin.rs": "d4be4fc7c9b72f4ca12b622a99fd6b1075a281ec1f7faa29c21d5146cb2be037",
+    "crates/hopper-runtime/src/lib.rs": "d94f9c59ad9be8938dc563e6298ffe8fce016118f5485564acccbc6f76a6a502",
+    "crates/hopper-runtime/src/migrate.rs": "b0a259f88b046bc6d7bc560f555fbf8f8f591ff6d38d46054f81eb50661c8bf9",
+    "crates/hopper-runtime/src/migrate/revision.rs": "f6be6e3ab3b350c7ec66354e424c095ebcff257d78174087910047143a3a52ec",
+    "crates/hopper-runtime/src/migrate/shared.rs": "4dcbbbc2e8bafa89f2f954ccdf17778a83637582b677ccf9a126d4451976b094",
+    "crates/hopper-runtime/src/migrate/signer_tail.rs": "4e8cd89f796d0b72950db1142837263797cba9a7a16503b8f092c12723a8c85c",
+    "crates/hopper-runtime/src/pda.rs": "6d488e7d196f05847face8679f7b0124533ea48c464143a9be0bfde9aac8c55f",
+    "crates/hopper-schema/src/c_client.rs": "cb149983b127974cadb32585d25148bd400b23b9106e44e8c223f1006d97f2ea",
+    "crates/hopper-schema/src/clientgen.rs": "db3f5ce6355834b921aaede52f981e581f46d4fbb3e9ac19900e4e3611f52e50",
+    "crates/hopper-schema/src/go_client.rs": "024b1da97b7fefaaab37b015493988b915499dce66191bfa8c36f97936e5128d",
+    "crates/hopper-schema/src/lib.rs": "81a2a9e73f8b4a35509790f3b416bd4c0bd0cfa0a954b126a86c9fdd45b54acb",
+    "crates/hopper-schema/src/python_client.rs": "0ad85cb68236d1b68419e933484083855d337de01e4af63369a33f1dd1bd83cd",
+    "crates/hopper-schema/src/rust_client.rs": "79eb2680706e36fab4f751e96c84f5da6d007a216ef8df9830570ad86e18002a",
+    "crates/hopper-schema/tests/headerless_layouts.rs": "b97034ae4001c150128842d6f06faea45e0518a53ef5cdd21ca98b2068e8c8f8",
+    "crates/hopper-sdk/src/fingerprint.rs": "5fef76208bcc0d569f1a2ef5157904f90634531adfd0dadb009a9b5c5a970f2e",
+    "docs/PROGRAM_MIGRATION.md": "5de6dcab97472fa633f18bb2a1fb14cd88e1be12aab7d68575a50feef702152a",
+    "docs/WRITING_HOPPER_PROGRAMS.md": "8fa38d27d4c0fc7bcc60e5ad9bf684a0a4d388662ab6c596ab604674ebaaa37f",
+    "rust-toolchain.toml": "5eb1372beacb7cd67e88a1cbd38195518d906537e5fc7c8134d0e46859dc3062",
+    "scripts/bench-framework-comparison.py": "957a843d726d859a00c6bad57f23d4ac94adf4b02928bf02d41c26bda51bbf22",
+    "src/lib.rs": "1af405f053e38b7d2c5f993264fc87c37d365b5da7f8bc4a9f2aeee95891f5dc",
+    "tests/fixtures/layout-lock.json": "a89eaa58ac73e5cf2c19c3338279b7cdb056710890793a9d81f42fe0bb7b99e7",
+    "tests/headerless_layouts.rs": "ed9d0c5004b3f47ab83fd97cc961e2b759bf6bfb8059ec54ea95d28959ebd364",
+    "tests/layout_lock.rs": "d4833f81303fd5c85c2e547539fa569395e2720bffb60e48161b592faad6cfc5",
+    "tests/managed_layouts.rs": "ad1711fb66f2f87bc3fc729fe66dd28bb5f80400d334de34849d48c7fb0291bb",
+    "tests/managed_revisions.rs": "09fb9e9b0458c303ba831e7fb2016ca543f3f742344b5f4b5046fad99af8bfc1",
+    "tests/shared_revisions.rs": "e9395a2ae4385bbf8f2540a0b1135c1657b84c95a955696872a11a3457ca9155",
+    "tests/signer_tail.rs": "a375871f91cc874d0d586f8a9583fccc2e0d2d67b9a28eb5dbc0fd472d1039ac",
+    "tools/hopper-cli/src/cmd/mod.rs": "6b94c9fccd79a77e19a46592916420b3147ce5cb0c4b64380eb854c65a075f95",
+    "tools/hopper-cli/src/cmd/schema_validate.rs": "634b1db0f87a15d0b4d5c528e458597f84e295eaf6073519fec8850d2582c346",
+    "tools/hopper-cli/src/main.rs": "4d8cfa168175736e736bd74e937dd64343b418808123f38c6336ff714d33ea0d",
+    "tools/hopper-cli/tests/schema_validate.rs": "5c1bf1275be74d0539e5c30a9cd29ca931ff8fb8083f23c5ccc0796d81b5b492"
+  },
+  "before": {
+    "measured": {
+      "original": {
+        "bytes": 3128,
+        "sha256": "5919a413dd2efc89d9f4374c8482501c099f09d4f71e010972f72bd83cdaefc5"
+      },
+      "revision": {
+        "bytes": 8536,
+        "sha256": "64b0e624945da73c93c04864c3cf14f9166e0dd9c8bcc36346b653074d981e4a",
+        "ids": [
+          "636f756e7465723eb4fc28f9ae7dad",
+          "5178965913a2904d",
+          "ced20b6c7218918b9e37613f487851eb6d068597d1a37eee6b8ceb25a007df47"
+        ]
+      },
+      "conflict": {
+        "bytes": 8536,
+        "sha256": "6cbf68296cb078c5f46578dfe08c45e1164f9c4c2b9367ba54ee8ca4c817977e",
+        "ids": [
+          "636f756e7465723eb4fc28f9ae7dad",
+          "a9641c424ca28ad9",
+          "ced20b6c7218918b9e37613f487851eb6d068597d1a37eee6b8ceb25a007df47"
+        ]
+      },
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 556,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "peerTotalRent": 48682950,
+        "prefundedCu": [
+          1434,
+          1432
+        ],
+        "readCu": 448,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1419,
+        "rentParityCount": 136,
+        "sharedInstances": 137,
+        "sharedLamports": 350200,
+        "totalRent": 48680375,
+        "upgradeCu": 452,
+        "validBumps": 141,
+        "writerConflicts": 3
+      }
+    },
+    "sourceSha256LF": "0a97a6cb3811a95cf411ba9f8707baa681438bef6bf2a9a989cfb468b991da95",
+    "grid": {
+      "builds.json": "699a96dd4788da5c081b8e168ebdbe7c40e280fa54e26997270b1aef265b16b8",
+      "flows.json": "b99a530cb03378b67f2626038c95f862c1ea57ff341a4bf518efcd0c93d3708b",
+      "results.json": "f277d8257842e14fa82794ee45ee16cea93cf6a7700fe10cfd7e31792f7edb8a"
+    },
+    "generated": "2026-12-17 08:30 UTC"
+  },
+  "shared": {
+    "original": {
+      "bytes": 3128,
+      "sha256": "5919a413dd2efc89d9f4374c8482501c099f09d4f71e010972f72bd83cdaefc5"
+    },
+    "revision": {
+      "bytes": 8256,
+      "sha256": "1fe5dffcae1cbf3b341217aa6afae9617006c6417cff5cd9b763d8846f183e37",
+      "ids": [
+        "636f756e7465723eb4fc28f9ae7dad",
+        "5178965913a2904d",
+        "ced20b6c7218918b9e37613f487851eb6d068597d1a37eee6b8ceb25a007df47"
+      ]
+    },
+    "conflict": {
+      "bytes": 8256,
+      "sha256": "61f80d3d5c7050f67620bcd674d01273320b85668a66afeff252b85ccca9ddb1",
+      "ids": [
+        "636f756e7465723eb4fc28f9ae7dad",
+        "a9641c424ca28ad9",
+        "ced20b6c7218918b9e37613f487851eb6d068597d1a37eee6b8ceb25a007df47"
+      ]
+    },
+    "vm": {
+      "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+      "bump": 255,
+      "incrementCu": 556,
+      "incrementV1Cu": 320,
+      "initV1Cu": 1444,
+      "instanceBytes": 9,
+      "minimumLamports": 352775,
+      "onCurve": 115,
+      "peerMinimumLamports": 355350,
+      "peerTotalRent": 48682950,
+      "prefundedCu": [
+        1411,
+        1411
+      ],
+      "readCu": 448,
+      "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+      "recordBytes": 8,
+      "refusals": 1225,
+      "registerCu": 1408,
+      "rentParityCount": 136,
+      "sharedInstances": 137,
+      "sharedLamports": 350200,
+      "totalRent": 48680375,
+      "upgradeCu": 452,
+      "validBumps": 141,
+      "writerConflicts": 3
+    }
+  },
+  "experiments": {
+    "control": {
+      "bytes": 8536,
+      "sha256": "64b0e624945da73c93c04864c3cf14f9166e0dd9c8bcc36346b653074d981e4a",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 556,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 448,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1419,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 452,
+        "validBumps": 141
+      },
+      "source": "0a97a6cb3811a95cf411ba9f8707baa681438bef6bf2a9a989cfb468b991da95"
+    },
+    "fixed-join": {
+      "bytes": 8336,
+      "sha256": "85f0ee04d2212dad08169e86b3ef67db726d756a8e70762d4e12f71b54723f47",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 556,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 448,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 452,
+        "validBumps": 141
+      },
+      "source": "4c551064e6ebfbda0709c29513f352be71fcd892e0cd06e06ee2e9ee9b756599"
+    },
+    "fixed-join-fund": {
+      "bytes": 8264,
+      "sha256": "acdcb21e85399e2844fbb492f7a6b8d2e2d4c354e792df1a926bd0548233ee6c",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 556,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 448,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 452,
+        "validBumps": 141
+      },
+      "source": "9416b95af6e3949cf2b7d6423b61f8363a12dd87c591db1fc34ce976cecfd076"
+    },
+    "fixed-join-io-fund": {
+      "bytes": 8560,
+      "sha256": "44a3af55aa68ac74b7cc25c55d2acfbc5280e5a58b2efa093bbb747d7cf3d2c1",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 554,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 447,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 450,
+        "validBumps": 141
+      },
+      "source": "45684d8898a3a134031dd92c69ac2e8631b8cfeae19741d24ec5c074a1112454"
+    },
+    "fixed-join-io-iv": {
+      "bytes": 8584,
+      "sha256": "b74b9e815a43ee92636113d7a0c32b645796ce96f09a52fdfa424eea69f9a4f1",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 554,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 447,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 450,
+        "validBumps": 141
+      },
+      "source": "005a72334458ea62fec620775166d8950280972ca8700a9a6dae68cb12fe49bd"
+    },
+    "fixed-join-io-iv-fund": {
+      "bytes": 8512,
+      "sha256": "e6776eab196c87e2c18c2210c6399ea83f030f27f7f8e67cce9e67c9c553baa6",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 554,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 447,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 450,
+        "validBumps": 141
+      },
+      "source": "ef3c73cad183699769327e083e4bfbd444e22a5ac7cc016bcf8227c14115c463"
+    },
+    "fixed-join-io-na": {
+      "bytes": 8584,
+      "sha256": "898898db03f5532076e5d1d1464f35c46110223a4e937e3eee1f7e327a6dbacf",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 588,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 484,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 480,
+        "validBumps": 141
+      },
+      "source": "9bf7e2cf7812d0e1648b37977c73607dedbc33fcf7a8a9f98b7218116fc7721b"
+    },
+    "fixed-join-iv-fund": {
+      "bytes": 8296,
+      "sha256": "d2e37639310a9392ff2d1557b5b758ad1fd946a4f9f082ced33ebebe738341df",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 556,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 448,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 452,
+        "validBumps": 141
+      },
+      "source": "c4d6385be0f544de5af708c8a485d84f791cebf95b1048f306992c6d13dd4401"
+    },
+    "fixed-join-keys": {
+      "bytes": 8336,
+      "sha256": "85f0ee04d2212dad08169e86b3ef67db726d756a8e70762d4e12f71b54723f47",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 556,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 448,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 452,
+        "validBumps": 141
+      },
+      "source": "a99b6c7611c83bc3af961ae25501dac6d55b1533d7a6f46fbc7da94e3bee90a5"
+    },
+    "fixed-join-na": {
+      "bytes": 8296,
+      "sha256": "e31f805d22d94e09940a62358d496fcb870d5a8ee571ee9f042be52b1ba2d671",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 590,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 485,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 482,
+        "validBumps": 141
+      },
+      "source": "645f1cc120e86199b1896ff75a1d2a4a00ca921a0678a81a5a796aadb6718a1c"
+    },
+    "fixed-join-nk": {
+      "bytes": 7904,
+      "sha256": "9961a2bc7d96e1ee917ba9089aea862df5641fe5025f3873e115eb6d651f06a9",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 568,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 463,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1415,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 464,
+        "validBumps": 141
+      },
+      "source": "081e885e7b884db848c2da2b8f6101ed0cd1c996e6f493b85c14982217040a9b"
+    },
+    "fixed-join-no": {
+      "bytes": 7856,
+      "sha256": "611833eb30ce89d997e54dfb2d9c04ce51130500bc49a1e376495b397774016e",
+      "vm": {
+        "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+        "bump": 255,
+        "incrementCu": 580,
+        "incrementV1Cu": 320,
+        "initV1Cu": 1444,
+        "instanceBytes": 9,
+        "minimumLamports": 352775,
+        "onCurve": 115,
+        "peerMinimumLamports": 355350,
+        "readCu": 471,
+        "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+        "recordBytes": 8,
+        "refusals": 1225,
+        "registerCu": 1408,
+        "rentParityCount": 136,
+        "sharedLamports": 350200,
+        "upgradeCu": 475,
+        "validBumps": 141
+      },
+      "source": "8754e0f4ec660b98616f1d71a467309464ea324468ad6afb3c197a5f10a24830"
+    }
+  },
+  "compiledMigrationModuleSha256LF": "bd86d9bb2e8eed840ca0eaada6dbaa30fdbfb121f1f3ca77b17c7600b39f5936"
+}

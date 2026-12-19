@@ -1,0 +1,47 @@
+{
+  "hello-pinocchio": {
+    "bytes": 1344,
+    "sha256": "538633387e178cb39921b6f0443233bbf46977aa6758effa75ff1f799c89b0be",
+    "lockSha256": "c9a8462faa48779da5e3960d4b912b9e8905ab7995bc2be19df326eb65271a77"
+  },
+  "counter-pinocchio": {
+    "bytes": 5272,
+    "sha256": "2e1fb095d3f555698b446e0bc20aa8dc5bbf0e5f2d121a594ad6a75783729130",
+    "lockSha256": "19838540db40fc747b96c94bf2aaf3d723a16124d0585869a9a122574eaafb62"
+  },
+  "vault-pinocchio": {
+    "bytes": 8752,
+    "sha256": "0f88b2d0213b61297a400bff00d6f38eb0b3d202f863450d29b2f4f70b56eb7b",
+    "lockSha256": "b21b581145534fd429767104bcc3fbe2789d94f50e7c2e0e88ae57d471c8e7f2"
+  },
+  "treasury-pinocchio": {
+    "bytes": 26080,
+    "sha256": "f69f09e0350cffc0176ecc27f9526d3dd42c00e8913b9948bdcc1f4f2a25b53c",
+    "lockSha256": "c36b2912d3a88c5ae610b160003369d390a6c467da1d486ab038ef8e95e5cff1"
+  },
+  "init-minimal": {
+    "bytes": 4248,
+    "sha256": "18008c451a3e23fdff94145f585eb73b9ed5cc026fde1e257f59623343848fcf",
+    "lockSha256": "8dd428d9897db2f14649b1109862c11e838b647dd51d2d335627e39e9166eb61"
+  },
+  "init-defi-vault": {
+    "bytes": 4248,
+    "sha256": "a0cf1d837c2ac4daea7ae3933156905d1ade59bfef7de2a78843f3c86405359a",
+    "lockSha256": "1032bd8c93f56eefd84e2b9ad10cc72f12455c10b774fa748d552ec745080772"
+  },
+  "init-token-2022-vault": {
+    "bytes": 2488,
+    "sha256": "66394936629acfa8bf0c76544d76df595ea86f555a962e3c03a4af2ff9dd3e24",
+    "lockSha256": "b84392a75c9f9ad2616470079bb88b170dac7863ae95e2146b74caf2933afa78"
+  },
+  "init-nft-mint": {
+    "bytes": 17296,
+    "sha256": "edfa4d4d259f627b4658972ae4c4c5bf7aeec27ee4f9968d6c4b9ad89a5b5381",
+    "lockSha256": "f3fc17f9d184aeaf1b268cdaafd316c412a43b46527d2209f571d0f59f43e6a4"
+  },
+  "init-quasar-port": {
+    "bytes": 12336,
+    "sha256": "b3091ae93774245940dcc7a8049880d53c3e0da037a72322c27bdc46e1432322",
+    "lockSha256": "2a68bbdd58b5a22b5a1eb8257e67e44a3d78cec41179e6a751da7a36f822880b"
+  }
+}

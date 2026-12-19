@@ -2331,6 +2331,7 @@ dependencies = [
  "hopper-schema",
  "hopper-systems",
  "object 0.36.7",
+ "prettyplease",
  "proc-macro2",
  "quote",
  "rustc-demangle",
@@ -2430,15 +2431,13 @@ dependencies = [
 name = "hopper-derive"
 version = "0.7.0"
 dependencies = [
- "bs58",
- "curve25519-dalek",
+ "hopper-native",
  "hopper-schema",
  "hopper-systems",
  "proc-macro2",
  "quote",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "solana-address 2.9.1",
  "syn 2.0.117",
 ]

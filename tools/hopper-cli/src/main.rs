@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! hopper schema export --anchor-idl <manifest> --program-id <id>  Export current Solana/Anchor IDL
-//! hopper schema validate <manifest-json>            Validate a manifest
+//! hopper schema validate <manifest> [--against <live>]   Validate a manifest and live layouts
 //! hopper schema diff <old> <new>                    Field-level diff
 //!
 //! hopper compile --emit <rust|ts|kit|kt|py|go|c|rust-client|idl|codama|schema|manifest> [<manifest>|--package <name>|--program-id ...]
@@ -71,6 +71,8 @@
 //! hopper interactive <manifest>                      Interactive terminal explorer
 //!
 //! hopper client gen --ts <manifest>                 Generate TypeScript client
+//! hopper client gen --kit <manifest>                Generate Solana Kit client
+//! hopper client gen --rust <manifest>               Generate Rust client
 //! hopper client gen --kt <manifest>                 Generate Kotlin client
 //! hopper client gen --py <manifest>                 Generate Python client
 //! hopper client gen --go <manifest>                 Generate Go client
@@ -84,10 +86,6 @@
 //! Manifest arguments accept inline JSON or `@path/to/file.json`.
 
 use hopper_schema::accounts::{AccountLifecycle, ContextAccountDescriptor, ContextDescriptor};
-use hopper_schema::c_client::CClientGen;
-use hopper_schema::clientgen::KtClientGen;
-use hopper_schema::go_client::GoClientGen;
-use hopper_schema::python_client::PyClientGen;
 use hopper_schema::{
     compare_fields,
     decode_account_fields,
@@ -247,7 +245,7 @@ fn cmd_schema_family(args: &[String]) {
         eprintln!(
             "  export [--manifest|--idl]           Export schema; --codama and --anchor-idl also require --program-id"
         );
-        eprintln!("  validate <manifest-json>            Validate a program manifest");
+        eprintln!("  validate <manifest> [--against <live>]  Check program and live layouts");
         eprintln!("  diff <old-json> <new-json>          Field-level diff between versions");
         process::exit(1);
     }
@@ -401,10 +399,14 @@ fn cmd_explain_instruction(args: &[String]) {
 
 fn cmd_client_family(args: &[String]) {
     if args.is_empty() {
-        eprintln!("Usage: hopper client gen [--ts|--kt|--py|--go|--c] <manifest-json>");
+        eprintln!(
+            "Usage: hopper client gen [--ts|--kit|--rust|--kt|--py|--go|--c] <manifest-json>"
+        );
         eprintln!();
         eprintln!("Subcommands:");
         eprintln!("  gen --ts <manifest>   Generate TypeScript client SDK");
+        eprintln!("  gen --kit <manifest>  Generate Solana Kit client");
+        eprintln!("  gen --rust <manifest> Generate Rust client SDK");
         eprintln!("  gen --kt <manifest>   Generate Kotlin client SDK");
         eprintln!("  gen --py <manifest>   Generate Python client SDK");
         eprintln!("  gen --go <manifest>   Generate Go client SDK");
@@ -562,7 +564,6 @@ fn emit_compile_bundle(
     let prog = document.program;
     // Constant seeds written out as their bytes, for the generators that
     // derive an address from seed text.
-    let resolved = document.client_program();
     let (artifact, label): (String, &'static str) = match target {
         "rust" => match render_program_rust_preview(&prog, &options.filters) {
             Ok(text) => (text, "lowered Rust preview"),
@@ -573,14 +574,11 @@ fn emit_compile_bundle(
         },
         "ts" => (document.typescript(), "TypeScript client SDK"),
         "kit" => (document.kit_client(), "Solana Kit client"),
-        "kt" => (format!("{}", KtClientGen(&resolved)), "Kotlin client SDK"),
-        "py" => (format!("{}", PyClientGen(&resolved)), "Python client SDK"),
-        "go" => (format!("{}", GoClientGen(&resolved)), "Go client SDK"),
-        "c" => (format!("{}", CClientGen(&resolved)), "C client header"),
-        "rust-client" => (
-            format!("{}", hopper_schema::rust_client::RsClientGen(&resolved)),
-            "Rust off-chain client",
-        ),
+        "kt" => (document.kotlin_client(), "Kotlin client SDK"),
+        "py" => (document.python_client(), "Python client SDK"),
+        "go" => (document.go_client(), "Go client SDK"),
+        "c" => (document.c_client(), "C client header"),
+        "rust-client" => (document.rust_client(), "Rust off-chain client"),
         "idl" => (
             format!("{}", hopper_schema::codama::IdlJsonFromManifest(&prog)),
             "Hopper public IDL JSON",
@@ -860,13 +858,17 @@ fn load_compile_manifest(
 
 fn cmd_client_gen(args: &[String]) {
     if args.is_empty() {
-        eprintln!("Usage: hopper client gen [--ts|--kt|--py|--go|--c] <manifest-json>");
+        eprintln!(
+            "Usage: hopper client gen [--ts|--kit|--rust|--kt|--py|--go|--c] <manifest-json>"
+        );
         process::exit(1);
     }
 
     let (lang, manifest_arg) = if args[0].starts_with("--") {
         if args.len() < 2 {
-            eprintln!("Usage: hopper client gen [--ts|--kt|--py|--go|--c] <manifest-json>");
+            eprintln!(
+                "Usage: hopper client gen [--ts|--kit|--rust|--kt|--py|--go|--c] <manifest-json>"
+            );
             process::exit(1);
         }
         (args[0].as_str(), &args[1])
@@ -880,28 +882,28 @@ fn cmd_client_gen(args: &[String]) {
             eprintln!("client generation: {err}");
             process::exit(1)
         });
-    let manifest = document.client_program();
-
     match lang {
         "--ts" => {
             println!("{}", document.typescript());
         }
+        "--kit" => print!("{}", document.kit_client()),
+        "--rust" => print!("{}", document.rust_client()),
         "--kt" => {
-            println!("{}", KtClientGen(&manifest));
+            println!("{}", document.kotlin_client());
         }
         "--py" => {
-            println!("{}", PyClientGen(&manifest));
+            println!("{}", document.python_client());
         }
         "--go" => {
             // The Go text ends with its own newline, as `gofmt` leaves it.
-            print!("{}", GoClientGen(&manifest));
+            print!("{}", document.go_client());
         }
         "--c" => {
-            println!("{}", CClientGen(&manifest));
+            println!("{}", document.c_client());
         }
         other => {
             eprintln!(
-                "Unknown language flag: {}. Use --ts, --kt, --py, --go, or --c.",
+                "Unknown language flag: {}. Use --ts, --kit, --rust, --kt, --py, --go, or --c.",
                 other
             );
             process::exit(1);
@@ -910,11 +912,16 @@ fn cmd_client_gen(args: &[String]) {
 }
 
 fn cmd_schema_validate(args: &[String]) {
-    if args.is_empty() {
-        eprintln!("Usage: hopper schema validate <manifest-json>");
-        process::exit(1);
-    }
-    let manifest = load_program_manifest(&args[0]);
+    let (candidate, baseline) = match args {
+        [candidate] => (candidate, None),
+        [candidate, option, live] if option == "--against" => (candidate, Some(live)),
+        _ => {
+            eprintln!("Usage: hopper schema validate <manifest> [--against <live-manifest>]");
+            process::exit(1);
+        }
+    };
+    let manifest = load_program_manifest(candidate);
+    let live = baseline.map(|path| load_program_manifest(path));
     println!("=== Manifest Validation ===");
     println!();
     println!("  Program: {} v{}", manifest.name, manifest.version);
@@ -925,37 +932,17 @@ fn cmd_schema_validate(args: &[String]) {
     println!();
 
     let mut errors = 0u32;
-    // Check layouts have unique discriminators. Layouts that declare
-    // seeds all carry one and are told apart by the version and the
-    // fingerprint in their header.
-    for (i, l1) in manifest.layouts.iter().enumerate() {
-        for l2 in manifest.layouts[i + 1..].iter() {
-            let told_apart_by_header = l1.named_by_fingerprint()
-                && l2.named_by_fingerprint()
-                && (l1.version != l2.version || l1.layout_id != l2.layout_id);
-            // A layout with no header stores no discriminator. Two of
-            // them that store their seeds must differ in length or in the
-            // byte that closes the account.
-            if l1.has_tag0() || l2.has_tag0() {
-                if let (Some(t1), Some(t2)) = (l1.final_tag(), l2.final_tag()) {
-                    if t1 == t2 && l1.total_size == l2.total_size {
-                        println!(
-                            "  ERROR: {} and {} have one length ({} bytes) and one final tag (0x{:02x}); give one of them `salt = 1`",
-                            l1.name, l2.name, l1.total_size, t1
-                        );
-                        errors += 1;
-                    }
-                }
-                continue;
-            }
-            if l1.disc == l2.disc && !told_apart_by_header {
-                println!(
-                    "  ERROR: Duplicate discriminator {} for {} and {}",
-                    l1.disc, l1.name, l2.name
-                );
-                errors += 1;
-            }
-        }
+    if let Some(old) = &live {
+        println!(
+            "  Live layouts: {} from {} v{}",
+            old.layouts.len(),
+            old.name,
+            old.version
+        );
+    }
+    for issue in cmd::schema_validate::layout_errors(&manifest, live.as_ref()) {
+        println!("  ERROR: {issue}");
+        errors += 1;
     }
     // Check instructions have unique tags
     for (i, ix1) in manifest.instructions.iter().enumerate() {
@@ -2521,6 +2508,7 @@ fn print_compile_usage() {
     eprintln!("  rust    Lowered Rust preview (accessors, offsets, pointer path)");
     eprintln!("  ts      TypeScript client SDK");
     eprintln!("          --out-dir writes importable modules into a new or empty directory");
+    eprintln!("  kit     Solana Kit client");
     eprintln!("  kt      Kotlin client SDK");
     eprintln!("  py      Python client SDK");
     eprintln!("  go      Go client SDK");
@@ -2607,7 +2595,7 @@ fn print_usage() {
     println!();
     println!("  Schema:");
     println!("    hopper schema export               Schema format reference");
-    println!("    hopper schema validate <manifest>   Validate a program manifest");
+    println!("    hopper schema validate <manifest> [--against <live>]   Validate layouts");
     println!("    hopper schema diff <old> <new>      Field-level diff");
     println!();
     println!("  Inspect:");
@@ -2690,6 +2678,8 @@ fn print_usage() {
     println!();
     println!("  Client:");
     println!("    hopper client gen --ts <manifest>  Generate TypeScript client SDK");
+    println!("    hopper client gen --kit <manifest> Generate Solana Kit client");
+    println!("    hopper client gen --rust <manifest> Generate Rust client SDK");
     println!("    hopper client gen --kt <manifest>  Generate Kotlin client SDK");
     println!("    hopper client gen --py <manifest>  Generate Python client SDK");
     println!("    hopper client gen --go <manifest>  Generate Go client SDK");
@@ -4484,7 +4474,7 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
             fields.len() as u64,
         )?)
         .map_err(|_| "fieldCount exceeds usize".to_string())?;
-        layouts.push(OwnedManifest {
+        let row = OwnedManifest {
             name: required_string(layout, &["name"])?,
             disc: as_u8(number(layout, &["disc"], 0)?, "layout disc")?,
             version: as_u8(number(layout, &["version"], 0)?, "layout version")?,
@@ -4494,7 +4484,30 @@ fn parse_program_manifest_json(json: &str) -> Result<OwnedProgramManifest, Strin
             has_dynamic_tail: boolean(layout, &["hasDynamicTail", "has_dynamic_tail"], false)?,
             field_count,
             fields,
-        });
+        };
+        // Older exports omit both keys. When present they must agree
+        // with the offsets and layout ID used by the generated readers.
+        if layout.contains_key("headerLen") || layout.contains_key("finalTag") {
+            let (wire, _) = to_manifest(&row);
+            if layout.contains_key("headerLen")
+                && number(layout, &["headerLen"], 0)? != wire.header_len() as u64
+            {
+                return Err(format!(
+                    "{} headerLen disagrees with the field offsets",
+                    row.name
+                ));
+            }
+            if layout.contains_key("finalTag") {
+                let tag = as_u8(number(layout, &["finalTag"], 0)?, "finalTag")?;
+                if wire.final_tag() != Some(tag) {
+                    return Err(format!(
+                        "{} finalTag disagrees with the layout ID or fields",
+                        row.name
+                    ));
+                }
+            }
+        }
+        layouts.push(row);
     }
 
     let mut instructions = Vec::new();
@@ -5635,16 +5648,17 @@ fn cmd_manager_identify(args: &[String]) {
 
     println!("=== Account Identification ===");
     println!("  Data size    : {} bytes", data.len());
-    // The sixteen-byte header, when the data is long enough to hold one.
-    // A layout with a shorter header, or none, is named by the match.
-    if let Some(header) = decode_header(&data) {
+    let matched = prog.identify_from_data(&data);
+    if let Some(header) =
+        matched.and_then(|layout| hopper_schema::decode_layout_header(&data, layout))
+    {
         println!("  Header disc  : {}", header.disc);
         println!("  Header ver   : {}", header.version);
         println!("  Layout ID    : {}", hex_encode(&header.layout_id));
     }
     println!();
 
-    match prog.identify_from_data(&data) {
+    match matched {
         Some(layout) => {
             println!("  MATCH: {} v{}", layout.name, layout.version);
             println!("  Told by      : {}", stored_identity_text(layout));
@@ -5662,6 +5676,9 @@ fn cmd_manager_identify(args: &[String]) {
         }
         None => {
             println!("  NO MATCH: This account does not match any layout in the manifest.");
+            if let Some(name) = zero_bump_candidate(prog.layouts, &data) {
+                println!("  The size and tag fit {name}, but its retained signing bump is zero.");
+            }
             println!();
             println!("Known layouts:");
             for l in prog.layouts.iter() {
@@ -5677,10 +5694,25 @@ fn cmd_manager_identify(args: &[String]) {
     }
 }
 
+// Only diagnose the bump after both the exact length and the tag match.
+fn zero_bump_candidate(layouts: &[LayoutManifest], data: &[u8]) -> Option<&'static str> {
+    layouts.iter().find_map(|layout| {
+        let offset = layout.kept_bump_offset()?;
+        (layout.total_size == data.len()
+            && layout.final_tag() == data.last().copied()
+            && data.get(offset) == Some(&0))
+        .then_some(layout.name)
+    })
+}
+
 /// What an account of this layout stores that names it, in words.
 fn stored_identity_text(layout: &LayoutManifest) -> String {
     if layout.has_tag0() {
         return match layout.final_tag() {
+            Some(tag) if layout.kept_bump_offset().is_some() => format!(
+                "length {}, final tag 0x{tag:02x} and nonzero signing bump (no header)",
+                layout.total_size
+            ),
             Some(tag) => format!(
                 "length {} and final tag 0x{tag:02x} (no header)",
                 layout.total_size
@@ -5726,16 +5758,13 @@ fn decode_layout_from_source(args: &[String], usage: &str, heading: &str) {
     let layout = match prog.identify_from_data(&data) {
         Some(layout) => layout,
         None => {
-            match decode_header(&data) {
-                Some(header) => eprintln!(
-                    "Cannot identify account type (disc={}, layout_id={})",
-                    header.disc,
-                    hex_encode(&header.layout_id)
-                ),
-                None => eprintln!(
+            if let Some(name) = zero_bump_candidate(prog.layouts, &data) {
+                eprintln!("Cannot identify account type. The size and tag fit {name}, but its retained signing bump is zero.");
+            } else {
+                eprintln!(
                     "Cannot identify account type ({} bytes match no layout)",
                     data.len()
-                ),
+                );
             }
             eprintln!("Use 'hopper manager identify' for diagnostics.");
             process::exit(1);

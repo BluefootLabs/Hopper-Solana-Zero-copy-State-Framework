@@ -16,7 +16,6 @@
 
 use proc_macro2::TokenStream;
 use quote::{quote, ToTokens};
-use sha2::{Digest, Sha256};
 use syn::{
     parse::Parser, parse2, punctuated::Punctuated, Attribute, ItemStruct, LitInt, LitStr, Meta,
     Token,
@@ -273,10 +272,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
 /// Derive a 1-byte tag from a name by SHA-256 → first non-zero byte.
 fn derive_tag(name: &str) -> u8 {
-    let mut h = Sha256::new();
-    h.update(b"hopper:event:");
-    h.update(name.as_bytes());
-    let digest = h.finalize();
+    let digest = hopper_native::sha256::sha256_concat(b"hopper:event:", name.as_bytes());
     let mut i = 0;
     while i < digest.len() {
         if digest[i] != 0 {

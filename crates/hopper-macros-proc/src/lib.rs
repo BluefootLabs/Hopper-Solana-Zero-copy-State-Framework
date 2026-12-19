@@ -234,14 +234,24 @@ pub fn derive_account_group(input: TokenStream) -> TokenStream {
 /// at schema epoch one. Existing declarations retain their 16-byte header.
 #[proc_macro_attribute]
 pub fn account(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let attr: TokenStream = attr;
+    expand_account(attr, item, false)
+}
+
+/// Choose a fixed account representation locally for a new program.
+/// Import together with `ManagedAccounts` from the facade's managed module.
+#[proc_macro_attribute]
+pub fn managed_account(attr: TokenStream, item: TokenStream) -> TokenStream {
+    expand_account(attr, item, true)
+}
+
+fn expand_account(attr: TokenStream, item: TokenStream, managed: bool) -> TokenStream {
     let item: proc_macro2::TokenStream = item.into();
     if dynamic_account::looks_dynamic_account(&item) {
         dynamic_account::expand(attr.into(), item)
             .unwrap_or_else(|e| e.to_compile_error())
             .into()
     } else {
-        state::expand(attr.into(), item)
+        state::expand_account(attr.into(), item, managed)
             .unwrap_or_else(|e| e.to_compile_error())
             .into()
     }
@@ -349,6 +359,17 @@ pub fn accounts(attr: TokenStream, item: TokenStream) -> TokenStream {
 )]
 pub fn derive_accounts(input: TokenStream) -> TokenStream {
     context::expand_for_derive(input.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
+/// Use the first seed selected by a managed account in checks and address recipes.
+#[proc_macro_derive(
+    ManagedAccounts,
+    attributes(account, accounts, signer, instruction, validate, composite)
+)]
+pub fn derive_managed_accounts(input: TokenStream) -> TokenStream {
+    context::expand_managed(input.into())
         .unwrap_or_else(|e| e.to_compile_error())
         .into()
 }

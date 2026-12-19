@@ -1993,6 +1993,7 @@ pub unsafe fn hopper_native::raw::memcpy(dst: *mut u8, src: *const u8, n: usize)
 pub unsafe fn hopper_native::raw::memmove(dst: *mut u8, src: *const u8, n: usize)
 pub unsafe fn hopper_native::raw::memset(dst: *mut u8, byte: u8, n: usize)
 pub unsafe fn hopper_native::raw_input::account_table<'info>(instruction_data: &'info [u8]) -> *const hopper_native::AccountView<'info>
+pub unsafe fn hopper_native::raw_input::account_table_in_frame<'info, const ALIGNED: bool>(frame: *const u8, instruction_data: &'info [u8]) -> *const hopper_native::AccountView<'info>
 pub unsafe fn hopper_native::raw_input::account_table_len<const MAX: usize>(input: *const u8) -> usize
 pub unsafe fn hopper_native::raw_input::deserialize_accounts<'info, const MAX: usize>(input: *mut u8, accounts: &mut [core::mem::maybe_uninit::MaybeUninit<hopper_native::AccountView<'info>>; MAX]) -> (&'info hopper_native::Address, usize, &'info [u8])
 pub unsafe fn hopper_native::raw_input::deserialize_accounts_0449<'info>(input: *mut u8, instruction_data: &'info [u8]) -> &'info [hopper_native::AccountView<'info>]

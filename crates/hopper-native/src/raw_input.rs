@@ -838,7 +838,7 @@ pub unsafe fn deserialize_accounts_0449<'info>(
     let num_accounts = unsafe { core::ptr::read_unaligned(input as *const u64) as usize };
     // Table start: first 8-aligned byte after `[ix_data][program_id]`.
     // SAFETY: the instruction and the table belong to this loader frame.
-    let table = unsafe { account_table(instruction_data) };
+    let table = unsafe { account_table_in_frame::<false>(input, instruction_data) };
     // SAFETY: with the SIMD active, the runtime serialized exactly
     // `num_accounts` pre-deduplicated canonical record pointers at
     // `table`; the layout const-assert above proves `AccountView` is
@@ -846,8 +846,36 @@ pub unsafe fn deserialize_accounts_0449<'info>(
     unsafe { core::slice::from_raw_parts(table, num_accounts) }
 }
 
+/// Resolve the table using the loader pointer that covers the table.
+/// The instruction slice supplies its address and length, but its borrow
+/// does not extend past the instruction, even for an empty instruction.
+///
+/// # Safety
+///
+/// `frame` must carry access to the whole SIMD-0449 table following
+/// `instruction_data` and the program ID for this invocation. When
+/// `ALIGNED` is true the instruction must start on an eight-byte boundary.
+#[inline(always)]
+pub unsafe fn account_table_in_frame<'info, const ALIGNED: bool>(
+    frame: *const u8,
+    instruction_data: &'info [u8],
+) -> *const AccountView<'info> {
+    // SAFETY: the caller supplies an in-frame instruction and guarantees
+    // its alignment when selecting the constant-offset calculation.
+    let location = unsafe {
+        if ALIGNED {
+            aligned_account_table(instruction_data)
+        } else {
+            account_table(instruction_data)
+        }
+    };
+    frame.with_addr(location.addr()).cast()
+}
+
 /// Where the SIMD-0449 account-pointer table starts: the first 8-aligned
 /// byte after the instruction data and the program id that trails it.
+/// Use this pointer only for its address. For reads, use
+/// [`account_table_in_frame`] with the original loader pointer.
 ///
 /// # Safety
 ///
@@ -855,7 +883,6 @@ pub unsafe fn deserialize_accounts_0449<'info>(
 /// this invocation, and the runtime must have serialized the table.
 #[inline(always)]
 pub unsafe fn account_table<'info>(instruction_data: &'info [u8]) -> *const AccountView<'info> {
-    // Keep the frame pointer's provenance while rounding its address.
     let end = instruction_data
         .as_ptr()
         .wrapping_add(instruction_data.len() + 32);
@@ -864,7 +891,8 @@ pub unsafe fn account_table<'info>(instruction_data: &'info [u8]) -> *const Acco
 }
 
 /// Locate the SIMD-0449 table relative to the aligned instruction start.
-/// A known instruction width makes this a constant offset.
+/// A known instruction width makes this a constant offset. For reads,
+/// use [`account_table_in_frame`] with the original loader pointer.
 ///
 /// # Safety
 ///
@@ -878,9 +906,7 @@ pub unsafe fn aligned_account_table<'info>(
     instruction_data: &'info [u8],
 ) -> *const AccountView<'info> {
     let offset = (instruction_data.len() + 32 + BPF_ALIGN_OF_U128 - 1) & !(BPF_ALIGN_OF_U128 - 1);
-    // SAFETY: rounding the relative offset on the aligned input reaches
-    // the table inside this frame, or its end when there are no accounts.
-    unsafe { instruction_data.as_ptr().add(offset).cast() }
+    instruction_data.as_ptr().wrapping_add(offset).cast()
 }
 
 /// How many entries of the table an entrypoint with room for `MAX` accounts
@@ -1512,6 +1538,14 @@ mod fused_walk_tests {
                         let (_, _, ix) = deserialize_accounts::<2>(input, &mut uninit_views());
                         let walked = account_pair::<false>(input, ix);
                         let tabled = account_pair::<true>(input, ix);
+                        // Both entrypoint paths read the table through the loader pointer.
+                        for located in [
+                            account_table_in_frame::<false>(input, ix),
+                            account_table_in_frame::<true>(input, ix),
+                        ] {
+                            assert_eq!(located, table.cast::<AccountView<'_>>());
+                            assert!(core::slice::from_raw_parts(located, 2) == expected);
+                        }
                         assert!(walked == expected && tabled == expected);
                         for (a, b) in [(&walked, &tabled), (&tabled, &walked)] {
                             let shared = a[0].try_borrow().unwrap();

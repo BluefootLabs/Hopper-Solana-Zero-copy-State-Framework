@@ -1,0 +1,884 @@
+{
+  "control": {
+    "bytes": 8096,
+    "sha256": "ae6fa8080baff15601395368ba2aa68a15c755cbb05c07d577fdc456fdac60ce",
+    "source": "1a23c9d540addc462e0a195e2ab349265a3b8948d03cc0a3e725dc6520282d9b",
+    "incrementCu": 555,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 446,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 451,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "fixed": {
+    "bytes": 8096,
+    "sha256": "229b8ffddf3f0b95439c26081d56ce50acc77d2ebd39a927d6f901e453017f78",
+    "source": "8640d9d066ba2d29c01b04bc2d34a1d39b428f8917389da9698105e711f2b94b",
+    "incrementCu": 556,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 446,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 450,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "flags": {
+    "bytes": 8112,
+    "sha256": "7e9f787410dda9f1786ff1353d2899ac1e309344997a7073e30492ed87ce5be3",
+    "source": "6f989b2b2d5c78ed72659db1d86ca52c04a34a262d08b39a05ef106e1c8e932a",
+    "incrementCu": 558,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 446,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 451,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "fold": {
+    "bytes": 7760,
+    "sha256": "4a7db9677db3dfafc8b783df9bd8873437909f267e1bd8e46f0e4730acf4d991",
+    "source": "0ee842f050057ab44e2e6aaf02eb87ee81825e46ca7a629f69eff02f2f9b9d9b",
+    "incrementCu": 577,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 471,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 475,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "label": {
+    "bytes": 8096,
+    "sha256": "ae6fa8080baff15601395368ba2aa68a15c755cbb05c07d577fdc456fdac60ce",
+    "source": "a71e91100c6d1d77e57d7ace1fa0f78953ce7741c1da43be2e17cfb3004f2977",
+    "incrementCu": 555,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 446,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 451,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "ok": {
+    "bytes": 8096,
+    "sha256": "ae6fa8080baff15601395368ba2aa68a15c755cbb05c07d577fdc456fdac60ce",
+    "source": "bc61b313fc78825fdb20eea4fa4555ed27e8d7fc39afe86c42921bddf55d718f",
+    "incrementCu": 555,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 446,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 451,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "owner": {
+    "bytes": 8680,
+    "sha256": "95d6c25bf3f8891d3dfbe51aa68cd78b60a5725692218c10f94e1a7149a7d24b",
+    "source": "ad8a98c30652a774330804456d130491c25a89ed5bd95cbdc024044f528672c0",
+    "incrementCu": 562,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 453,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 457,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "prefix": {
+    "bytes": 8272,
+    "sha256": "12a297e1487987a2bebbd9b7a5a263cf8e5484cdda7c5bbf638eb3b25110c309",
+    "source": "7aa3c2bb8ee07a94e4768c05b6d28ccc5aa869cbd695d78388423f26689c6f5c",
+    "incrementCu": 550,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 443,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 446,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "result": {
+    "bytes": 8096,
+    "sha256": "ae6fa8080baff15601395368ba2aa68a15c755cbb05c07d577fdc456fdac60ce",
+    "source": "bae2f08bc3361f1a68cf3a6735c8b1f9d55d761542d9247bb3f00b01a382a5a6",
+    "incrementCu": 555,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 446,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 451,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "signer": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "e1077d192350f324a706c67e6127f4431c558c7dd43f30a3ee4ff8068398eabc",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "span": {
+    "bytes": 8168,
+    "sha256": "11582f4ca02ccca99e96cfa72396c7d19060f9605d366e7dc9d976f867ca66e3",
+    "source": "6b7b8b1de6aa8d08885d727b660a6bed57ab9baf09ad988b48fe0043d6acb518",
+    "incrementCu": 555,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 446,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 451,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "tail": {
+    "bytes": 8160,
+    "sha256": "3d1808238ff78e54ab48d77ee1df02c83f2fbc1ebbb6f5789a5284565ec44cfe",
+    "source": "d5da837dc2ba6057e8bca79c201a345c63df3186f7d463bae5fa58f242452273",
+    "incrementCu": 562,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 455,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 458,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "whole": {
+    "bytes": 8352,
+    "sha256": "3f8d53ed70d47ff3877383f2aefe56401a8e11bc669e7dcbd227217ee3ee0b58",
+    "source": "73ea9f1643fd73fad01bcebd9da88541707f4a7e898748b69e571d342b7e2a1b",
+    "incrementCu": 566,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 459,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 462,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": null
+  },
+  "signer-extract": {
+    "bytes": 7640,
+    "sha256": "b63e2906c62f2fbf7de7c559ff4cef7d07401eac6a956a2a1d73885474749633",
+    "source": "2c60c110652b1d1ef0700e77fb43f28c695acfd753a67fb967b42a7481e66252",
+    "incrementCu": 559,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 453,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 455,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-extract-key": {
+    "bytes": 7240,
+    "sha256": "0eeaeab1593994f1351d5a25043649cdbe77fd80aaed1eba85f6536d4b20d73d",
+    "source": "0d8efa8305e000fe2c56c1b2974db4bd311b602f7cffe9b7203b42c6f63282fc",
+    "incrementCu": 571,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1415,
+      1415
+    ],
+    "readCu": 466,
+    "refusals": 1225,
+    "registerCu": 1412,
+    "upgradeCu": 467,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-fold": {
+    "bytes": 7888,
+    "sha256": "f2a3cf71258df68c2398c9a68daa2d0036d277c0094c9027f073dcacb90d903e",
+    "source": "ed4f484d1ff83d1a7fb1d36e1d1a6e2e94df751a38611355ccbe3c94faf4d254",
+    "incrementCu": 571,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 464,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 467,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-hash": {
+    "bytes": 8320,
+    "sha256": "fc7aca6601dbf669c06b81a17b89ad8b5ec16ec91aa31edba768fb35caff48d9",
+    "source": "9092b2947a8ab02abafd126124a77577ba19e29aceaa5550d62fdff8286296cd",
+    "incrementCu": 569,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 463,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 465,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-key": {
+    "bytes": 7744,
+    "sha256": "1b87a927e06751674b1aa620ba53e8be47a767064ef5b26f345a305a84c8c857",
+    "source": "9b3e9b25f70c419aa8c7d2ad684e1323ea8442e2d2ccc5a60f4aebdb6925bd57",
+    "incrementCu": 560,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1415,
+      1415
+    ],
+    "readCu": 456,
+    "refusals": 1225,
+    "registerCu": 1412,
+    "upgradeCu": 456,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-outline": {
+    "bytes": 8168,
+    "sha256": "52b5b2bca06411e887d0e7858a0dabab9e862335b27692048a3eb60b3ec8f336",
+    "source": "aa1880667dc73e215c3021c161381b7f1343468bcdbe4d7af411c7b903ccdcdd",
+    "incrementCu": 584,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 481,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 476,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-owner": {
+    "bytes": 8840,
+    "sha256": "2ac5573d5fee1c4cec1bea42dcedc1d808784cd508174683eaa62f19a2825a48",
+    "source": "6c9018545ba6c5c4c97c82100c44b35fba0bd09917ea2c7f1122c4863a9d8d60",
+    "incrementCu": 555,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 449,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 451,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-static": {
+    "bytes": 8240,
+    "sha256": "d80154f6c97c814d6805a9f57f42e0547132dc440e3bd125c344ca3a27ec6122",
+    "source": "61938dd36c5dde79bf44381e9fc9b941e4272ee531b1317d231d7ce21d22a44d",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 440,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-verify": {
+    "bytes": 8080,
+    "sha256": "1fe3cb5b31fdd433119a4a5a0eb897e486f0b3e12a014ef03720a783d0aba9bf",
+    "source": "49a43b2cc3a6e05fb2660d02daf55457fca51bd8b1072c832b782568d69f7f57",
+    "incrementCu": 572,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 460,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-verify-key": {
+    "bytes": 7696,
+    "sha256": "da2da9213d12bdfaf552e4f1c03bb2f450664e727864fbee2facdb567db18026",
+    "source": "5e5375ee6c2fb2fe3456d8061ce55b766275a71d80f8323764c45b6d2d38c8da",
+    "incrementCu": 584,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1415,
+      1415
+    ],
+    "readCu": 475,
+    "refusals": 1225,
+    "registerCu": 1412,
+    "upgradeCu": 456,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-word": {
+    "bytes": 8176,
+    "sha256": "bbe94c2a05f0d9004e6ec6c34aed33a868ab4974099bafcb9fe9f9a5f1af80eb",
+    "source": "19c381bf2b1a437cd8c04bfd0a65fe1aa822993434013f12c64d933ef550193f",
+    "incrementCu": 550,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 443,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 446,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-addr": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "a270f8d1e7c9abc7f2c54eadbda57f12ba72427f467a8a480dfc7d5741e38525",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-body": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "eddc5835a91bbbb25d3b37a25c0d2b15e3c7317282ca2dbd25b346d6ba41364d",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-constant": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "544e10af5528bf950c84165934b4be0a9fd2db995c8f4d93199be0e63962f626",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-curve": {
+    "bytes": 8224,
+    "sha256": "946a05a604a33ffcbc139a5d96b583d90a2f2288d4cf77a153139b75b9efaa2f",
+    "source": "74c20d7a69c40cd1ac2dc563aaf5ad25511f369004a2ef9a220e55de5ecb5ba1",
+    "incrementCu": 551,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 445,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 447,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-defer": {
+    "bytes": 9024,
+    "sha256": "955b16a9a58c07d71b024f619272f50cb0f59d63a931da5d8cca98b824d0b7f1",
+    "source": "089aece5160ce9405d4907e78e583e5d079ecddf91e95109ee7a2fdc7a197e85",
+    "incrementCu": 546,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1415,
+      1415
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1412,
+    "upgradeCu": 442,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-defer-guard": {
+    "bytes": 8080,
+    "sha256": "93a75ecbef603df5c19ef3178692060a4663322ec0b1948e23980826f151b967",
+    "source": "68dc8cb1def800626f8e9e8b594c75735fe329c5d6b9bf1bd94bca75abb908bf",
+    "incrementCu": 572,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1415,
+      1415
+    ],
+    "readCu": 465,
+    "refusals": 1225,
+    "registerCu": 1412,
+    "upgradeCu": 468,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-guard": {
+    "bytes": 7752,
+    "sha256": "c8a4f8602c58bfcbbd88957a857d5de00425ecc6949c045928ee65cbc346472a",
+    "source": "6892313006c40294fe53218ad5b89af614f15aa8d4a455d41a86920ed15aa762",
+    "incrementCu": 572,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 465,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 468,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-lease": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "e8a8aaa02aebe10d97e34442df29aecf4a5e6cda22d8908be440626f1fad5ccf",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-reg": {
+    "bytes": 8136,
+    "sha256": "8443def7cbe93febcba637d48fa313d4acebb12b87a210940d95132e64a9816c",
+    "source": "8e64e2ef6ddcf39ecc25a9fb354b9940454ee6e63ba83183eeb67f2c9d523acb",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1406,
+      1406
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1403,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-seed": {
+    "bytes": 8096,
+    "sha256": "3223cd92cdfc05c0350bddc53bbceaeabb485f1f5e0936323a474bd18eaf7248",
+    "source": "cfcc2111f1fa85e75a4c58cb0600db832a3404ce8a0ab102d558abb51ed89605",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 439,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-acct": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "7b6773d98edaa1afc655ee406f4b25fb32ceb148ed53b3159f8fba68336561cf",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-bad": {
+    "bytes": 7736,
+    "sha256": "77f8c5f3bc2b1757533e51df5f9c2975003289389e9c3baab3b225b5b0d0d75f",
+    "source": "213d5207f9dc3f761587e6d0a79078a5032906cf64b3ba0b0ea22404d07ca7a6",
+    "incrementCu": 572,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 464,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 468,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-batch": {
+    "bytes": 8176,
+    "sha256": "5dff0171fff358763b03bbcdf73657c360ba1120daca3cc00f7347e08c657f40",
+    "source": "0e60af4450d7b628801c3ec14c24580a4f78c02b0cd56e7a626e2682b5ef215d",
+    "incrementCu": 550,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 451,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-compact": {
+    "bytes": 8128,
+    "sha256": "ce7357fb39eacc41c8ab681a5db1f98cb6edd56a8d6c72d06208c789fc78e5cb",
+    "source": "0abe3d87468532d0ad10a559469c449bfc9c56c31f02d0da65cc588fab805713",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-demand": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "cd9adae643b61667ef1b58bde7071cdafb1aae84e1e536a5e8ca3665e709bd13",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-iderr": {
+    "bytes": 7760,
+    "sha256": "bdacca8ebbe50d2246bfa72213d3fc2531520d88d97b7651e5399e245f31fdee",
+    "source": "3b97ac1b856f58ee9886f5cc015c41e14bccad90dcab9fa2caabd6968cdbca3b",
+    "incrementCu": 572,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 465,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 468,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-inc": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "925026f153eb80933c5850164cbdc3ef95361fd639cab344f330af0b468204d4",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-invoke": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "ff19428fca6f929bc1aae58b024ce332be1c254622d8f379940a6d94618ab162",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-len": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "50bde89bc075087c930fa6d3e26401f3ced50349665278407bfcbf3bff5c10b4",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-pre": {
+    "bytes": 8128,
+    "sha256": "ce7357fb39eacc41c8ab681a5db1f98cb6edd56a8d6c72d06208c789fc78e5cb",
+    "source": "d8f56000d2432c9b26ac0540b38ec523a2f8d1af8e21f9450826018806c9e83f",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-rev": {
+    "bytes": 8128,
+    "sha256": "5b1277a78e93d241a9ec89a43a69c5ad17d8fbf340347a2fc8808dae00c77835",
+    "source": "a23cdc438bc61b8ff0c3a8f6dc8cf1d7b4658879de1ad124fb815685a5405da5",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-seedid": {
+    "bytes": 8128,
+    "sha256": "8106d9338416f1e7bcac3c70196a9b0e960e6f578287e4c7eb462487c3245c26",
+    "source": "748e0def0565d6cd6af24e945ffff15fd9982efe8a489b419b38ea361caafc1f",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-sig": {
+    "bytes": 8128,
+    "sha256": "f064d8ce7429308442d257ca2315a58b726afb88a4a3198cd87296ac3f6a6e0d",
+    "source": "3b56415c431094d68f314f645dc803bcce466dbf361445f8cf4ae42c142a984a",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-space": {
+    "bytes": 8128,
+    "sha256": "5b80d75e036ca67a8706cef958076b8bbd5f4aab05149424ecf629a306b09521",
+    "source": "f7b7e2551692043aa4d299e4c8c987af3a7edafb47092c962172febe8d5d22cf",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  },
+  "signer-szerr": {
+    "bytes": 8216,
+    "sha256": "fc9dd2e67bb5701f940c6b25f79edb4086ee98d0b0870de5a9a6d79179128b7e",
+    "source": "8938515035f62732a375fc154cec9a0a3a2e109e5ac9efc1c74a7a86880bcbcd",
+    "incrementCu": 548,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "prefundedCu": [
+      1405,
+      1405
+    ],
+    "readCu": 441,
+    "refusals": 1225,
+    "registerCu": 1402,
+    "upgradeCu": 444,
+    "writerConflicts": 3,
+    "buildOverrideOptLevel": 0
+  }
+}

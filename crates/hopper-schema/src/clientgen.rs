@@ -2591,12 +2591,13 @@ fn write_ts_accounts(
         f.write_str(&n.pascal("assert", "Layout"))?;
         writeln!(f, "(data: Uint8Array): void {{")?;
         if layout.has_tag0() {
-            // Nothing stored names the layout but the length and, when
-            // the layout stores its seeds, the tag in the last byte.
             let size = n.upper("", "_SIZE");
             writeln!(f, "  if (data.length !== {size}) throw new Error(`Hopper account size mismatch for {}: ${{data.length}} !== ${{{size}}}`);", layout.name)?;
             if let Some(tag) = layout.final_tag() {
                 writeln!(f, "  if (data[{size} - 1] !== {tag}) throw new Error(\"Hopper final tag mismatch for {}\");", layout.name)?;
+                if layout.kept_bump_offset().is_some() {
+                    writeln!(f, "  if (data[{size} - 2] === 0) throw new Error(\"Hopper retained bump is zero for {}\");", layout.name)?;
+                }
             }
         } else if layout_is_compact(layout) {
             write!(f, "  assertCompactLayout(data, ")?;
@@ -5130,6 +5131,9 @@ impl fmt::Display for KtAccountsNamed<'_> {
                 writeln!(f, "    require(data.size == {size}) {{ \"Hopper account size mismatch for {}\" }}", layout.name)?;
                 if let Some(tag) = layout.final_tag() {
                     writeln!(f, "    require((data[{size} - 1].toInt() and 0xFF) == {tag}) {{ \"Hopper final tag mismatch for {}\" }}", layout.name)?;
+                    if layout.kept_bump_offset().is_some() {
+                        writeln!(f, "    require(data[{size} - 2].toInt() != 0) {{ \"Hopper retained bump is zero for {}\" }}", layout.name)?;
+                    }
                 }
             } else if layout_is_compact(layout) {
                 writeln!(
@@ -5250,7 +5254,7 @@ fn kt_variant_enum_name(names: &Roll, parts: [&'static str; 3]) -> alloc::string
 /// bundle.
 fn kt_names(prog: &ProgramManifest) -> Result<Roll, fmt::Error> {
     roll::heard(crate::reserved::KOTLIN_KEPT, &|f, names| {
-        write_kt_client(f, prog, names)
+        write_kt_client(f, prog, names, "")
     })
 }
 
@@ -5259,6 +5263,7 @@ fn write_kt_client(
     f: &mut fmt::Formatter<'_>,
     prog: &ProgramManifest,
     names: &Roll,
+    snapshots: &str,
 ) -> fmt::Result {
     writeln!(f, "=== Types.kt ===")?;
     write!(f, "{}", KtTypes(prog))?;
@@ -5266,6 +5271,7 @@ fn write_kt_client(
 
     writeln!(f, "=== Accounts.kt ===")?;
     write!(f, "{}", KtAccountsNamed(prog, names))?;
+    f.write_str(snapshots)?;
     writeln!(f)?;
 
     writeln!(f, "=== Instructions.kt ===")?;
@@ -6240,11 +6246,18 @@ impl<'a> fmt::Display for KtTypes<'a> {
 /// ```
 pub struct KtClientGen<'a>(pub &'a ProgramManifest);
 
-impl<'a> fmt::Display for KtClientGen<'a> {
+impl fmt::Display for KtClientGen<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        KtWithSnapshots(self.0, "").fmt(f)
+    }
+}
+
+pub(crate) struct KtWithSnapshots<'a>(pub(crate) &'a ProgramManifest, pub(crate) &'a str);
+impl fmt::Display for KtWithSnapshots<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let prog = self.0;
         roll::settled(f, crate::reserved::KOTLIN_KEPT, |f, names| {
-            write_kt_client(f, prog, names)
+            write_kt_client(f, prog, names, self.1)
         })
     }
 }

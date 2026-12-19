@@ -1,0 +1,210 @@
+{
+  "baseline": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+  "clean": false,
+  "time": "2026-12-17 05:46 UTC",
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+    "platform-tools": "v1.57",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "agave": "4.5.0",
+  "mollusk": "0.18.1",
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "arch": "sbpf-v3",
+  "lockSha256": "b71a12fec1e450d3548d66234f3dccfdd4086b22ee57fc3b517ed42cbe950f78",
+  "peer": {
+    "fixture_commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "flows": "flows.json",
+    "flows_sha256": "b99a530cb03378b67f2626038c95f862c1ea57ff341a4bf518efcd0c93d3708b"
+  },
+  "ordinaryGrid": {
+    "elfs": 28,
+    "localRows": 10,
+    "matches": "../header-forms-2026-12-16",
+    "sha256": {
+      "flows.json": "b99a530cb03378b67f2626038c95f862c1ea57ff341a4bf518efcd0c93d3708b",
+      "builds.json": "699a96dd4788da5c081b8e168ebdbe7c40e280fa54e26997270b1aef265b16b8",
+      "results.json": "b03648ecb221bbc6a44cea571384ac7078c6e988d8626103b1de0c2b2233692b"
+    }
+  },
+  "managed": {
+    "sha256": "3422ecb49ba090e92ec1597345cdf12f890276c888c407ce699e7ae7318d9a9a",
+    "matchesFirstRun": true,
+    "reference": "../managed-origin-2026-12-16/report.json",
+    "curveMatrix": {
+      "direct": {
+        "offCurve": 132,
+        "onCurve": 123,
+        "zeroRefused": 1
+      },
+      "staged": {
+        "offCurve": 132,
+        "onCurve": 123,
+        "zeroRefused": 1
+      }
+    }
+  },
+  "tests": {
+    "guideExamples": [
+      "managed origin",
+      "signed revision"
+    ],
+    "guideParity": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "workspace": {
+      "passed": 3691,
+      "failed": 0,
+      "ignored": 156
+    },
+    "docs": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 304
+    },
+    "targeted": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 0
+    },
+    "runtimeOrigin": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "miri": {
+      "passed": 23,
+      "failed": 0,
+      "ignored": 0
+    },
+    "treeBorrows": {
+      "passed": 13,
+      "failed": 0,
+      "ignored": 0
+    },
+    "linuxTools": [
+      "rustc 1.102.0-nightly (995a63205 2026-12-14)",
+      "binary: rustc",
+      "commit-hash: 995a63205eff9820d50bcdd66137a222c8f67cc2",
+      "commit-date: 2026-12-14",
+      "host: x86_64-unknown-linux-gnu",
+      "release: 1.102.0-nightly",
+      "LLVM version: 23.1.7",
+      "miri 0.1.0 (995a63205e 2026-12-14)",
+      "cargo-kani 0.67.0"
+    ],
+    "runtimeKani": [
+      "error::custom_error_matches_loader_code",
+      "layout::header12_checks_all_identity_bytes",
+      "layout::header11_checks_all_identity_bytes",
+      "layout::packed_header_checks_each_component",
+      "layout::tag9_checks_each_component",
+      "layout::kept_bump_requires_both_the_tag_and_a_nonzero_bump",
+      "layout::seed_pair_preserves_both_words",
+      "layout::origin::longest_word_preserves_every_byte_of_both_inputs",
+      "rejected_count_keeps_the_direction_of_the_error",
+      "migrate::signer_tail::reserve_check_matches_every_byte_of_an_adopted_seed_slot",
+      "rent::funding_shortfall_never_overcharges",
+      "rent::local_rent_scale_matches_native",
+      "segment_borrow::kani_proofs::release_removes_exact_borrow_and_preserves_others",
+      "segment_borrow::kani_proofs::fingerprint_collision_different_addresses_do_not_conflict",
+      "segment_borrow::kani_proofs::overlapping_reads_are_shared_for_same_account",
+      "segment_borrow::kani_proofs::overlapping_write_blocks_same_account_accesses",
+      "segment_borrow::kani_proofs::range_overlap_is_symmetric_for_arbitrary_u32s",
+      "tail::kani_proofs::tail_payload_bounds_checks_arbitrary_prefixes",
+      "tail::kani_proofs::bounded_vec_mutators_preserve_capacity",
+      "tail::kani_proofs::bounded_string_decode_never_exceeds_capacity"
+    ],
+    "fuzzRuns": {
+      "fuzz_account_view_load": 779241,
+      "fuzz_decode_header": 5893470,
+      "fuzz_decode_segments": 9878339,
+      "fuzz_instruction_frame": 9349040,
+      "fuzz_pod_overlay": 14842432
+    },
+    "clippy": "--workspace --all-targets --locked --keep-going -- -D warnings",
+    "api": "public API lock is current: 28 packages",
+    "unsafe": "unsafe map is current: 1096 sites, each justified, each host site reached by a test",
+    "comments": "checked 409 Rust files across 29 public packages for unsafe contracts"
+  },
+  "sourceSha256LF": {
+    "Cargo.lock": "2c0d5dcb7ceef3ba2222b6ed6a7aa7424ce941faef277e74977e84ac4ada3e0b",
+    "Cargo.toml": "66b670be24862dcc762c2450ae7884e899f81bb1d2f3497b9d06e76d9b45faad",
+    "audit/framework-baseline-2026-12-11/measure.py": "e717c2b07403fd0d46ad151461b06e7d2c65e4b87eab90bf245b7c72fb284fe9",
+    "audit/header-review-2026-12-16/check.py": "c9e79ba0c96fdbd26feca4064be09e66eb2d9cd39326de3fa74341b645981372",
+    "audit/header-review-2026-12-16/scorecard.md": "43beec64d2bbbf20d6f64314c527cde91e9d82f93512201698a83d72cbd2c49d",
+    "audit/layout-lock-2026-12-16/replay.py": "79efa99fc9fabddeba96e9b4409f3e96bd7af5816f8fefda812c74988da4ce99",
+    "audit/managed-origin-2026-12-16/check.py": "fedb74292269def73c09946a108ca97de856a2075134bedd538e63e738ab99f8",
+    "audit/managed-origin-2026-12-16/check.rs": "4838bef49ab2db60f9bd077e26c2b8104bd0bcfbda5c884ee4fce4dfb0b3dc0f",
+    "audit/managed-origin-2026-12-16/diagnostics.json": "5135a0789d2f65ea68d2f6a5db0279f5f423bff3015a51d206a38d5424e1278f",
+    "audit/managed-origin-2026-12-16/inspect.rs": "5507fbb7a1eba4e8d26f38cf00d4bd938ecaeeafebc0bd17d257ba33286ee601",
+    "audit/managed-origin-2026-12-16/replay.py": "1c7a08e002dec7a7bdcd11eafd253a477d123588dabf57c00f3152fc2c0df8a9",
+    "audit/managed-origin-2026-12-16/report.json": "f3ede69dac3e021e54dc7151bcda1e50602c5443f07daaab6cedbca0ed619f88",
+    "audit/managed-origin-2026-12-16/scorecard.md": "0b3317e2f99a8613f8edaf66e5a3fc72555e3e957a800ac1e7ea153c39bd33ec",
+    "audit/origin-cost-2026-12-16/check.py": "807bc956d108b19ee6fedb1af1113809dfc0d4bde10615f25488fea13fb65bc2",
+    "audit/origin-cost-2026-12-16/curve.json": "804fc20fbabd29be6c4de7191ac6ce63d6fe87a635d4b98461386861bba4b606",
+    "audit/origin-cost-2026-12-16/curve.rs": "9ccc32bfc00e56da5d0c0441c15f31d02d0e93a9c1681ea68bf658fe6773a89c",
+    "audit/origin-cost-2026-12-16/diagnostics.json": "5135a0789d2f65ea68d2f6a5db0279f5f423bff3015a51d206a38d5424e1278f",
+    "audit/origin-cost-2026-12-16/report.json": "3422ecb49ba090e92ec1597345cdf12f890276c888c407ce699e7ae7318d9a9a",
+    "audit/signer-tail-2026-12-16/lifecycle.rs": "327895e57789d53ef35e8e9965e16babcb78cc2ad4e2a546899aaa6b68cb775b",
+    "audit/signer-tail-2026-12-16/vault.rs": "4fc94b1829ec9f5fbd7c76e706ea2f8da040289eca61c34f33a5dea03ef15301",
+    "bench/framework-comparison/programs/counter/hopper/Cargo.toml": "901942aa02d842c9c00f8c62b9ccb57b2c114a0dff875772ed4c0a8693bbd9a5",
+    "bench/framework-comparison/programs/counter/hopper/src/lib.rs": "efafd375663ea19cf17c6c9141e2622c28d91bc53224433af845923aa89d468e",
+    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs": "b12c263a727d88dddeef31670fc56f1756867444310fac360f47c30d76be192d",
+    "bench/framework-comparison/programs/vault/hopper/src/lib.rs": "1835179bd56fc5111af43d0cf4b724f7c28c463f9fd9bb6c0dcb95cb9da1e317",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "e74406398b21acff4a837caf59bf43a50650d62c2db6a5ca9573cd71341eaf2e",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "98dc913e2309f93135c515f0568718ec5d451ec39e6d94f687f2a3a7742055f6",
+    "bench/framework-comparison/verifier/tests/stipend_fixture_sbf.rs": "c9ef0990722d89d5c17f85636c4b2296a9b4023ec127bca55e844aef9e5b056b",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "35bf4bc38db2d65074a4d487befb939906433a30a68730033e1f08897b1c61c2",
+    "crates/hopper-core/src/manifest.rs": "d0437373ebb952509ffca96a4116a4637e43af4e57fac70f112f2e5ddef0361c",
+    "crates/hopper-macros-proc/src/context.rs": "8f246290c6489c28c9af50f1dbabfb2b3bb3522f02529abd4064249fabe0e951",
+    "crates/hopper-macros-proc/src/context/alias_plan.rs": "9b8f4b03eb3d5ae826ce7de76670c16126fb7b71a8acc9f43ab2fed72588595a",
+    "crates/hopper-macros-proc/src/lib.rs": "e7353866a173195767d092d001a786de7806b1017f1230a549b9f89756eeba5e",
+    "crates/hopper-macros-proc/src/program.rs": "55e47565d6cf36f3035acb24e99bfe83776c926c0ab5fbcc6058e4026fae4b39",
+    "crates/hopper-macros-proc/src/program/layout_lock.rs": "ef5b37c75ee44087b22bb77360ea17030735d558697531ba5b2eb29d2c4ce4a8",
+    "crates/hopper-macros-proc/src/state.rs": "30daf1e3f4e09a787ddde995f375ea5d20bd332fb36a4a358f85bf9740772fd9",
+    "crates/hopper-macros-proc/src/state/managed.rs": "db21de5e08e2555e73eeefe25c1ace7a513fac7247a3dd9d7230c5a23d66cc8b",
+    "crates/hopper-native/src/cpi.rs": "74780a3b8db8c23a686534cd03b219bd58b0a85b40b862a482c3749ce8596ad7",
+    "crates/hopper-native/src/entrypoint.rs": "e3ae91975270c25f6875935097c38d09cb1ce14bc81c918b45e00dd66221fbac",
+    "crates/hopper-native/src/pda.rs": "8aa66abdc1fd2d1ed8cc0db5bda85a25aa3a176d80928633dd8fb5812bf3f639",
+    "crates/hopper-native/src/project.rs": "e0c193b8c37b0cda12358559bc4cc7064681b5ef5b6706b76d879ae222139f9b",
+    "crates/hopper-native/src/raw_input.rs": "2d4a301358f00fb03ae55d7125b5ded7daf8b1b546b12b547283b49fef491d03",
+    "crates/hopper-native/src/sysvar.rs": "ee0c048357f55dab532defb07a3ff91ce2ed8b695f303daf1b2feb62417b0882",
+    "crates/hopper-runtime/src/cpi.rs": "2072cb32d18e22c8623c821a6a0ce9cce7063b5408152923c1faebd42ebc2146",
+    "crates/hopper-runtime/src/crypto.rs": "1193ac8fbe432eccdeddbbcd74da3fac397b500b0d37eabc926dbf4fcfdf4b77",
+    "crates/hopper-runtime/src/layout.rs": "36ce716c82f71917dcaf55760f5c13ae6f70d84b210bbc335d3d8bc92ec1e899",
+    "crates/hopper-runtime/src/layout/origin.rs": "7a8153c0bd4f130f1ba44857160113ef639b1091d341d419c92f40e42582d476",
+    "crates/hopper-runtime/src/lib.rs": "533fe70e37873872f4153b26d98120343f5dcbe05eba9a7dbde3bf59ca82e9ff",
+    "crates/hopper-runtime/src/migrate.rs": "7d0bd802ec2a6e30f9b4fa3f97aa1b8b779b5ce6e6848185d869bb987f699f93",
+    "crates/hopper-runtime/src/migrate/signer_tail.rs": "50c41cee069874943178104c874b0fb7c6b46dc3d482988070c9d61cd1859144",
+    "crates/hopper-runtime/src/pda.rs": "6d488e7d196f05847face8679f7b0124533ea48c464143a9be0bfde9aac8c55f",
+    "crates/hopper-schema/src/c_client.rs": "cb149983b127974cadb32585d25148bd400b23b9106e44e8c223f1006d97f2ea",
+    "crates/hopper-schema/src/clientgen.rs": "db3f5ce6355834b921aaede52f981e581f46d4fbb3e9ac19900e4e3611f52e50",
+    "crates/hopper-schema/src/go_client.rs": "024b1da97b7fefaaab37b015493988b915499dce66191bfa8c36f97936e5128d",
+    "crates/hopper-schema/src/lib.rs": "81a2a9e73f8b4a35509790f3b416bd4c0bd0cfa0a954b126a86c9fdd45b54acb",
+    "crates/hopper-schema/src/python_client.rs": "0ad85cb68236d1b68419e933484083855d337de01e4af63369a33f1dd1bd83cd",
+    "crates/hopper-schema/src/rust_client.rs": "79eb2680706e36fab4f751e96c84f5da6d007a216ef8df9830570ad86e18002a",
+    "crates/hopper-schema/tests/headerless_layouts.rs": "b97034ae4001c150128842d6f06faea45e0518a53ef5cdd21ca98b2068e8c8f8",
+    "crates/hopper-sdk/src/fingerprint.rs": "5fef76208bcc0d569f1a2ef5157904f90634531adfd0dadb009a9b5c5a970f2e",
+    "docs/WRITING_HOPPER_PROGRAMS.md": "512753e261f1c1e7060f68eb55b7fa304edbcf2b6533cfc26e666dc6660ee527",
+    "rust-toolchain.toml": "5eb1372beacb7cd67e88a1cbd38195518d906537e5fc7c8134d0e46859dc3062",
+    "scripts/bench-framework-comparison.py": "957a843d726d859a00c6bad57f23d4ac94adf4b02928bf02d41c26bda51bbf22",
+    "src/lib.rs": "5c9a69cb52a385b67d9c4967ad0dceac343b8b267bdc75eef28cbb7402f348bb",
+    "tests/fixtures/layout-lock.json": "a89eaa58ac73e5cf2c19c3338279b7cdb056710890793a9d81f42fe0bb7b99e7",
+    "tests/headerless_layouts.rs": "ed9d0c5004b3f47ab83fd97cc961e2b759bf6bfb8059ec54ea95d28959ebd364",
+    "tests/layout_lock.rs": "d4833f81303fd5c85c2e547539fa569395e2720bffb60e48161b592faad6cfc5",
+    "tests/managed_layouts.rs": "ad1711fb66f2f87bc3fc729fe66dd28bb5f80400d334de34849d48c7fb0291bb",
+    "tests/signer_tail.rs": "a375871f91cc874d0d586f8a9583fccc2e0d2d67b9a28eb5dbc0fd472d1039ac",
+    "tools/hopper-cli/src/cmd/mod.rs": "6b94c9fccd79a77e19a46592916420b3147ce5cb0c4b64380eb854c65a075f95",
+    "tools/hopper-cli/src/cmd/schema_validate.rs": "634b1db0f87a15d0b4d5c528e458597f84e295eaf6073519fec8850d2582c346",
+    "tools/hopper-cli/src/main.rs": "4d8cfa168175736e736bd74e937dd64343b418808123f38c6336ff714d33ea0d",
+    "tools/hopper-cli/tests/schema_validate.rs": "5c1bf1275be74d0539e5c30a9cd29ca931ff8fb8083f23c5ccc0796d81b5b492"
+  }
+}

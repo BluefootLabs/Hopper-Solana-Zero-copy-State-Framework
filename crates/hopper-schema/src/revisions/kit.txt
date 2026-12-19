@@ -1,0 +1,37 @@
+
+import { isOffCurveAddress as revisionOffCurve } from "@solana/kit";
+
+export interface RevisionSnapshot {
+  address: Address;
+  owner: Address;
+  data: Uint8Array;
+  slot: bigint;
+}
+@decoder
+export function @camelRevisionAddress(): Address {
+  return getAddressDecoder().decode(new Uint8Array([@record]));
+}
+
+export async function decode@NameRevision(instance: RevisionSnapshot, authority: Address, record: RevisionSnapshot) {
+  const decode = getAddressDecoder();
+  const program = new Uint8Array([@program]);
+  const owner = decode.decode(program);
+  const key = instance.address;
+  if (typeof instance.slot !== "bigint" || instance.slot < 0n || instance.slot > 0xffffffffffffffffn
+      || instance.slot !== record.slot || instance.owner !== owner || record.owner !== owner
+      || record.address !== @camelRevisionAddress() || instance.data.length !== @length
+      || record.data.length !== 8 || ![@id].every((v, i) => v === record.data[i])) {
+    throw new Error("invalid revision snapshot");
+  }
+  // Retain exactly the bytes checked before yielding to Web Crypto.
+  const d = new Uint8Array(instance.data);
+  const message = new Uint8Array([@seed, ...getAddressEncoder().encode(authority),
+    d[0]! ^ @mask, ...program, ...new TextEncoder().encode("ProgramDerivedAddress")]);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", message));
+  if (decode.decode(digest) !== key || !revisionOffCurve(key) || d.subarray(@end).some(b => b !== 0)) {
+    throw new Error("invalid revision address or reserve");
+  }
+@checks  const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  return {
+@values  };
+}

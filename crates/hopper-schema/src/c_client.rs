@@ -21,9 +21,16 @@ pub struct CClientGen<'a>(pub &'a ProgramManifest);
 
 impl<'a> fmt::Display for CClientGen<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let prog = self.0;
+        WithSnapshots(self.0, "").fmt(f)
+    }
+}
+
+pub(crate) struct WithSnapshots<'a>(pub(crate) &'a ProgramManifest, pub(crate) &'a str);
+
+impl fmt::Display for WithSnapshots<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         roll::settled(f, crate::reserved::C_KEPT, |f, names| {
-            write_client(f, prog, names)
+            write_client(f, self.0, names, self.1)
         })
     }
 }
@@ -33,7 +40,12 @@ fn cases(name: &str) -> [String; 3] {
     [pascal_case(name), snake_case(name), upper_snake_case(name)]
 }
 
-fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll) -> fmt::Result {
+fn write_client(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    names: &Roll,
+    snapshots: &str,
+) -> fmt::Result {
     let guard = names.name(
         Owner::program(),
         format_args!("HOPPER_{}_CLIENT_H", upper_snake_case(prog.name)),
@@ -75,7 +87,7 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
         .iter()
         .any(|ix| !ix.typed_groups().is_empty());
     let returns_values = prog.instructions.iter().any(|ix| ix.returns.is_some());
-    let finds = finds_addresses(prog);
+    let finds = !snapshots.is_empty() || finds_addresses(prog);
     let comma = |more: bool| if more { "," } else { "" };
     writeln!(
         f,
@@ -112,6 +124,7 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
         write_event(f, event, names)?;
     }
 
+    f.write_str(snapshots)?;
     writeln!(f, "#endif /* {} */", guard)?;
     Ok(())
 }
@@ -270,6 +283,12 @@ fn write_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Rol
                 f,
                 "    if (data[{total} - 1u] != 0x{tag:02x}u) return HOPPER_CLIENT_LAYOUT_MISMATCH;"
             )?;
+            if layout.kept_bump_offset().is_some() {
+                writeln!(
+                    f,
+                    "    if (data[{total} - 2u] == 0u) return HOPPER_CLIENT_LAYOUT_MISMATCH;"
+                )?;
+            }
         } else {
             // Nothing stored names a layout bound to its address, so the
             // check reads no byte. A strict build refuses an unused
@@ -2250,7 +2269,7 @@ mod tests {
         for manifest in &manifests {
             let out = CClientGen(manifest).to_string();
             let roll = roll::heard(crate::reserved::C_KEPT, &|f, names| {
-                write_client(f, manifest, names)
+                write_client(f, manifest, names, "")
             })
             .unwrap();
             let given = roll.written();

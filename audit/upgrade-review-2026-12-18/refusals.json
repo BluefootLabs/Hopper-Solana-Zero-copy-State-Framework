@@ -1,0 +1,80 @@
+[
+  {
+    "input": "empty-8",
+    "error": "InvalidInstructionData",
+    "pinocchioCU": 85,
+    "portCU": 18
+  },
+  {
+    "input": "empty-32",
+    "error": "InvalidInstructionData",
+    "pinocchioCU": 268,
+    "portCU": 18
+  },
+  {
+    "input": "empty-64",
+    "error": "InvalidInstructionData",
+    "pinocchioCU": 511,
+    "portCU": 18
+  },
+  {
+    "input": "selector",
+    "error": "InvalidInstructionData",
+    "pinocchioCU": 34,
+    "portCU": 20
+  },
+  {
+    "input": "missing",
+    "error": "NotEnoughAccountKeys",
+    "pinocchioCU": 27,
+    "portCU": 21
+  },
+  {
+    "input": "unsigned",
+    "error": "MissingRequiredSignature",
+    "pinocchioCU": 38,
+    "portCU": 25
+  },
+  {
+    "input": "foreign",
+    "error": "IncorrectProgramId",
+    "pinocchioCU": 42,
+    "portCU": 29
+  },
+  {
+    "input": "short",
+    "error": "InvalidAccountData",
+    "pinocchioCU": 57,
+    "portCU": 52
+  },
+  {
+    "input": "long",
+    "error": "InvalidAccountData",
+    "pinocchioCU": 57,
+    "portCU": 52
+  },
+  {
+    "input": "discriminator",
+    "error": "InvalidAccountData",
+    "pinocchioCU": 59,
+    "portCU": 54
+  },
+  {
+    "input": "address",
+    "error": "InvalidSeeds",
+    "pinocchioCU": 1596,
+    "portCU": 1592
+  },
+  {
+    "input": "bump",
+    "error": "InvalidSeeds",
+    "pinocchioCU": 1584,
+    "portCU": 1578
+  },
+  {
+    "input": "overflow",
+    "error": "ArithmeticOverflow",
+    "pinocchioCU": 1611,
+    "portCU": 1609
+  }
+]

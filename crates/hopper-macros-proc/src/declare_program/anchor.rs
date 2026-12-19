@@ -46,7 +46,6 @@
 //! generation.
 
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use syn::LitStr;
 
 use super::{camel_to_snake, snake_to_pascal};
@@ -107,10 +106,8 @@ pub(crate) fn instruction_discriminator(
             )
         })?,
         None => {
-            let mut hash = Sha256::new();
-            hash.update(b"global:");
-            hash.update(camel_to_snake(written).as_bytes());
-            hash.finalize()[..8].to_vec()
+            hopper_native::sha256::sha256_prefix8(b"global:", camel_to_snake(written).as_bytes())
+                .to_vec()
         }
     };
     if !(1..=8).contains(&bytes.len()) {
@@ -1380,9 +1377,7 @@ mod tests {
         let ix = &manifest["instructions"][0];
         assert_eq!(ix["name"], "CreateVault");
         // sha256("global:create_vault")[..8]
-        let mut hash = Sha256::new();
-        hash.update(b"global:create_vault");
-        let expected: Vec<u8> = hash.finalize()[..8].to_vec();
+        let expected = hopper_native::sha256::sha256(b"global:create_vault")[..8].to_vec();
         assert_eq!(ix["discriminatorBytes"], json!(expected));
         assert_eq!(ix["tag"], json!(expected[0]));
         assert_eq!(ix["accounts"][0]["name"], "vault_owner");

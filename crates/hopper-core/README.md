@@ -13,10 +13,18 @@ require the exact reserved byte `0x5d`.
 [Tag limits and migration](../../docs/WRITING_HOPPER_PROGRAMS.md)
 
 A `tag0` layout has `ENTRY_FLAG_TAG0`, a body offset of zero and
-`LayoutKind::Bare`. `AccountExpectation::check_decodable` takes its
-exact length. With `ENTRY_FLAG_FINAL_TAG` the last byte must equal
-`AccountDescriptor::final_tag()`. `Migrating` refuses the form on either
-side.
+`LayoutKind::Bare`. The loader and descriptor accept `min_size` and the
+exact lengths in `AccountDescriptor::later`. The derive supplies these
+lengths for fields added with `#[since(N)]`. When building a descriptor
+by hand, use `with_later` before `expect_owned_by`. A layout with no
+appended fields accepts only its original length.
+
+With `ENTRY_FLAG_FINAL_TAG` the last byte must equal
+`AccountDescriptor::final_tag()`. With `keep_bump`, the signing bump
+stays at `min_size - 2` and must be nonzero. Both `validate_hot` and
+`check_decodable` use these checks. The registry entry and advertised
+fingerprint still describe the original layout. `Migrating` refuses
+this form on either side.
 [No header](../../docs/WRITING_HOPPER_PROGRAMS.md#leave-the-header-out)
 
 Closing a program-owned account holds the source data exclusively until

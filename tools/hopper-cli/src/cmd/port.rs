@@ -1,5 +1,7 @@
 //! Start a replacement crate from the interface its clients already use.
+mod manifest;
 mod source;
+mod translate;
 
 use super::lifecycle::{render_cargo_toml, render_hopper_dependency, Template};
 use serde_json::Value;
@@ -8,7 +10,252 @@ use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 
-const USAGE: &str = "hopper port --idl <anchor.json> --out <new-directory> [--crate <anchor-directory>] [--local-hopper <directory>] [--pda-bumps canonical]";
+const USAGE: &str = "hopper port --idl <anchor.json> --out <new-directory> [--crate <anchor-directory>] [--local-hopper <directory>] [--pda-bumps canonical]\nhopper port --source <program-crate-directory> --out <new-directory> [--local-hopper <directory>]\n\n--idl keeps a deployed program's interface and leaves each handler to write.\n--source rewrites an Anchor, Quasar or Pinocchio program's crate as a Hopper\nprogram and lists what it left for you in PORTING.md.";
+
+/// The porting notes: what changed for every port, then what this one
+/// left for the author.
+fn porting(
+    root: &Path,
+    translated: &translate::Translation,
+    original: &manifest::Original,
+) -> String {
+    if let Some(views) = translated.pinocchio {
+        return porting_pinocchio(root, translated, original, views);
+    }
+    let mut text = format!(
+        "# Porting notes\n\n`hopper port --source` wrote this crate from the program in\n\n    {}\n\nThe state, the account contexts and the handlers were carried over, each\nrewritten to its Hopper form.\n\nThis is a new program, not an upgrade of the old one:\n\n",
+        root.display().to_string().replace('\\', "/")
+    );
+    text.push_str("- Instructions. A handler keeps the number its original wrote. The others\n  take one byte each, in the order they were declared. Rebuild clients from\n  this program's manifest.\n");
+    text.push_str("- Accounts. A Hopper account starts with a 16-byte header, so accounts the\n  original created on chain do not load here. A program with accounts on\n  chain keeps its interface with `hopper port --idl`.\n");
+    text.push_str("- Errors. Custom errors keep their numbers. Hopper's own checks refuse with\n  Hopper's codes: a failed `has_one` or `address` is `InvalidAccountData`,\n  failed seeds are `InvalidSeeds`, and a `constraint` with no error of its\n  own is `Custom(0xC000 + n)`, n the field's place in the context counted\n  from 0, one code for every such constraint on the field.\n");
+    overflow(original, &mut text);
+    if translated.required != 0 {
+        text.push_str("\n## Checks required before the first build\n\nEach entry marked **Build blocked** has a matching `compile_error!` in the generated source. Restore that check, test the refusal, then remove its diagnostic.\n\n");
+    }
+    text.push_str("- Not carried over: tests and `[dev-dependencies]`. Comments stay beside\n  the code they were on; a comment on code the port rewrote sits where the\n  rewrite begins, so read it again there.\n\n");
+    let notes: Vec<&String> = original.notes.iter().chain(&translated.notes).collect();
+    if notes.is_empty() {
+        text.push_str("Nothing else was left for you. Build it, port the tests and run them.\n");
+    } else {
+        text.push_str("Left for you, by where it is:\n\n");
+        for note in notes {
+            text.push_str(note);
+            text.push('\n');
+        }
+    }
+    text
+}
+
+/// The overflow line both kinds of port write.
+fn overflow(original: &manifest::Original, text: &mut String) {
+    if original.overflow_checks {
+        let _ = writeln!(
+            text,
+            "- Overflow. The original checked arithmetic overflow in release builds\n  ({}), and so does this program.",
+            original.overflow_from
+        );
+    } else {
+        let _ = writeln!(
+            text,
+            "- Overflow. The original did not check arithmetic overflow in release\n  builds ({}), so this program does not either. Set\n  `overflow-checks = true` under `[profile.release]` to check it.",
+            original.overflow_from
+        );
+    }
+}
+
+/// The porting notes for a Pinocchio program, which keeps its interface.
+fn porting_pinocchio(
+    root: &Path,
+    translated: &translate::Translation,
+    original: &manifest::Original,
+    views: translate::Views,
+) -> String {
+    let mut text = format!(
+        "# Porting notes\n\n`hopper port --source` wrote this crate from the Pinocchio program in\n\n    {}\n\nIt is the same program on Hopper's raw layer. Each Pinocchio name became\nits Hopper name: the entrypoint, the account views, the derivation\nfunctions, the CPI builders, the sysvars.\n\n",
+        root.display().to_string().replace('\\', "/")
+    );
+    text.push_str("- Interface. The instruction data, the account bytes and the program's\n  own error codes are the original's. Deployed as an upgrade, at the same\n  address, it keeps the original's clients and accounts. At a new address\n  it has neither: those accounts belong to the old program and their\n  addresses derive from its id. Where a call refuses with another code\n  than Pinocchio's, a note below says so.\n");
+    text.push_str(match views {
+        translate::Views::Info => "- Accounts. A handler takes `&[AccountView]` where Pinocchio took\n  `&[AccountInfo]`: the same views, under Hopper's name. An address is an\n  `Address`, where Pinocchio wrote one as its bytes, `[u8; 32]`. The port\n  converts between the two where the program mixed them.\n",
+        translate::Views::Shared => "- Accounts. A handler takes `&[AccountView]`, as the original's did:\n  every change to an account goes through a method that takes `&self`.\n",
+        translate::Views::Exclusive => "- Accounts. A handler takes `&[AccountView]` where Pinocchio took\n  `&mut [AccountView]`: every change to an account goes through a method\n  that takes `&self`.\n",
+    });
+    overflow(original, &mut text);
+    text.push_str("- Not carried over: tests and `[dev-dependencies]`. Comments stay beside\n  the code they were on.\n\n");
+    text.push_str("From here, docs/FROM_PINOCCHIO.md moves the program onto typed accounts,\nthe one-hash address check and the framework's generated checks, one step\nat a time.\n\n");
+    let notes: Vec<&String> = original.notes.iter().chain(&translated.notes).collect();
+    if notes.is_empty() {
+        text.push_str("Nothing else was left for you. Build it, port the tests and run them.\n");
+    } else {
+        text.push_str("Left for you, by where it is:\n\n");
+        for note in notes {
+            text.push_str(note);
+            text.push('\n');
+        }
+    }
+    text
+}
+
+/// The port's manifest: Hopper's release profile, with the original's
+/// name, version, edition, what its package says about itself, other
+/// dependencies, features and overflow setting. The scaffold's own license,
+/// description and `publish` are the template's, not the program's, so
+/// they go: the port says what the original said, and nothing it did not.
+fn port_manifest(original: &manifest::Original, dependency: &str) -> Result<String, String> {
+    let mut cargo = render_cargo_toml(&original.name, dependency);
+    let replace = |cargo: &mut String, from: &str, to: &str| -> Result<(), String> {
+        if !cargo.contains(from) {
+            return Err(format!("the Cargo.toml template has no `{}`", from.trim()));
+        }
+        *cargo = cargo.replacen(from, to, 1);
+        Ok(())
+    };
+    let mut package = format!(
+        "version = {}\nedition = \"{}\"\n",
+        original.version, original.edition
+    );
+    for line in &original.package {
+        package.push_str(line);
+        package.push('\n');
+    }
+    replace(
+        &mut cargo,
+        "version = \"0.1.0\"\nedition = \"2021\"\nlicense = \"Apache-2.0\"\npublish = false\ndescription = \"Hopper program scaffold\"\n",
+        &package,
+    )?;
+    if !original.dependencies.is_empty() {
+        replace(
+            &mut cargo,
+            &format!("{dependency}\n"),
+            &format!("{dependency}\n{}\n", original.dependencies.join("\n")),
+        )?;
+    }
+    if !original.overflow_checks {
+        replace(
+            &mut cargo,
+            "# Application arithmetic keeps overflow checks enabled.\n[profile.release]\noverflow-checks = true\n",
+            "# The original program did not check arithmetic overflow in release\n# builds, so this one does not either. Set `true` to check it.\n[profile.release]\noverflow-checks = false\n",
+        )?;
+        // With the checks off for the whole build, the overrides that turn
+        // them off for Hopper's own crates say nothing, and their comment
+        // would claim the program keeps them.
+        replace(
+            &mut cargo,
+            "\n# The reviewed Hopper substrate opts back out of overflow checks: its\n# arithmetic is explicitly checked/widened where it matters and its parsing\n# loops are bounds-guarded by construction, so the flag only adds flat CU\n# there. YOUR program crate keeps full checking. This mirrors the Hopper\n# workspace's own release profile, which is the configuration used for its\n# published CU figures.\n[profile.release.package.hopper-native]\noverflow-checks = false\n[profile.release.package.hopper-runtime]\noverflow-checks = false\n[profile.release.package.hopper-lang]\noverflow-checks = false\n",
+            "",
+        )?;
+    }
+    if !original.features.is_empty() {
+        cargo.push_str("\n[features]\n");
+        for line in &original.features {
+            cargo.push_str(line);
+            cargo.push('\n');
+        }
+    }
+    cargo.push_str("\n[workspace]\n");
+    Ok(cargo)
+}
+
+/// The Hopper dependency with the features the port uses added to its
+/// list.
+fn with_features(dependency: &str, features: &[String]) -> Result<String, String> {
+    if features.is_empty() {
+        return Ok(dependency.to_owned());
+    }
+    let at = dependency
+        .rfind("] }")
+        .ok_or("the Hopper dependency has no feature list")?;
+    let empty = dependency[..at].trim_end().ends_with('[');
+    let added: Vec<String> = features.iter().map(|f| format!("\"{f}\"")).collect();
+    let mut out = dependency.to_owned();
+    out.insert_str(
+        at,
+        &if empty {
+            added.join(", ")
+        } else {
+            format!(", {}", added.join(", "))
+        },
+    );
+    Ok(out)
+}
+
+/// Rewrite an Anchor, Quasar or Pinocchio crate's source as a Hopper crate.
+fn rewrite(args: &[String]) -> Result<String, String> {
+    let mut opts = BTreeMap::new();
+    for pair in args.chunks(2) {
+        if pair.len() != 2
+            || !matches!(pair[0].as_str(), "--source" | "--out" | "--local-hopper")
+            || opts.insert(pair[0].as_str(), Path::new(&pair[1])).is_some()
+        {
+            return Err(USAGE.into());
+        }
+    }
+    let root = *opts.get("--source").ok_or(USAGE)?;
+    let out = *opts.get("--out").ok_or(USAGE)?;
+    let translated = translate::translate(root)?;
+    let local = opts
+        .get("--local-hopper")
+        .map(|p| std::path::absolute(p).map_err(|e| e.to_string()))
+        .transpose()?;
+    let path = local
+        .as_ref()
+        .map(|p| p.to_str().ok_or("invalid local Hopper path"))
+        .transpose()?;
+    if path.is_some_and(|s| s.contains(['"', '\n', '\r'])) {
+        return Err("invalid local Hopper path".into());
+    }
+    if let Some(local) = &local {
+        if !local.join("Cargo.toml").is_file() {
+            return Err(format!(
+                "{} has no Cargo.toml. --local-hopper names the root of a Hopper checkout",
+                local.display()
+            ));
+        }
+    }
+    let original = manifest::read_original(root, &translated.names(), translated.replaced())?;
+    let dependency = with_features(
+        &render_hopper_dependency(path, Template::Minimal),
+        &translated.features,
+    )?;
+    let cargo = port_manifest(&original, &dependency)?;
+    let porting = porting(root, &translated, &original);
+    let left = original.notes.len() + translated.notes.len();
+    let write = || -> std::io::Result<()> {
+        if out.try_exists()? {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                "port destination already exists",
+            ));
+        }
+        let parent = out
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        fs::create_dir_all(parent)?;
+        let mut stage = crate::sdk_dir::Staging::new(parent, out)?;
+        for (relative, text) in &translated.files {
+            let to = stage.path().join("src").join(relative);
+            fs::create_dir_all(to.parent().expect("under src"))?;
+            fs::write(to, text)?;
+        }
+        fs::write(stage.path().join("Cargo.toml"), &cargo)?;
+        fs::write(stage.path().join("PORTING.md"), &porting)?;
+        stage.publish(out)
+    };
+    write().map_err(|e| format!("create {}: {e}", out.display()))?;
+    let status = match translated.required {
+        0 => String::new(),
+        1 => " One missing check blocks compilation.".to_owned(),
+        n => format!(" {n} missing checks block compilation."),
+    };
+    Ok(format!(
+        "Rewrote {} handlers in {} files.{status} See {left} notes in {}/PORTING.md.",
+        translated.handlers,
+        translated.files.len(),
+        out.display()
+    ))
+}
 
 /// What the replacement is told about the accounts it adds. The accounts
 /// the original created are read as they are, so the smaller forms are for
@@ -574,8 +821,18 @@ fn generate(args: &[String]) -> Result<usize, String> {
 }
 
 pub fn cmd_port(args: &[String]) {
-    if args == ["--help"] {
+    if args == ["--help"] || args == ["-h"] {
         println!("{USAGE}");
+        return;
+    }
+    if args.iter().any(|arg| arg == "--source") {
+        match rewrite(args) {
+            Ok(summary) => println!("{summary}"),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
         return;
     }
     match generate(args) {
@@ -800,6 +1057,83 @@ mod tests {
             "    #[instruction]\n    pub fn ping(_ctx: &mut Context<'_>) -> ProgramResult {",
         ] {
             assert!(code.contains(item), "{item}\n{code}");
+        }
+    }
+
+    fn original(overflow_checks: bool) -> manifest::Original {
+        manifest::Original {
+            name: "ledger".into(),
+            version: "\"0.4.2\"".into(),
+            edition: "2024".into(),
+            package: vec![
+                "authors = [\"Ledger Team\"]".into(),
+                "license = \"MIT\"".into(),
+            ],
+            dependencies: vec!["bytemuck = \"1\"".into()],
+            features: vec!["no-entrypoint = []".into()],
+            overflow_checks,
+            overflow_from: "the original's `[profile.release]`".into(),
+            notes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_feature_the_port_uses_joins_the_hopper_dependency() {
+        let dependency = render_hopper_dependency(None, Template::Minimal);
+        assert_eq!(with_features(&dependency, &[]).unwrap(), dependency);
+        let legacy = with_features(&dependency, &["legacy-token-instructions".into()]).unwrap();
+        let table: toml::Table = port_manifest(&original(true), &legacy)
+            .unwrap()
+            .parse()
+            .unwrap();
+        let features: Vec<&str> = table["dependencies"]["hopper"]["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(toml::Value::as_str)
+            .collect();
+        assert!(features.contains(&"proc-macros"), "{features:?}");
+        assert!(
+            features.contains(&"legacy-token-instructions"),
+            "{features:?}"
+        );
+        let bare = "hopper = { path = \"x\", features = [] }";
+        assert_eq!(
+            with_features(bare, &["a".into(), "b".into()]).unwrap(),
+            "hopper = { path = \"x\", features = [\"a\", \"b\"] }"
+        );
+    }
+
+    #[test]
+    fn a_source_port_manifest_keeps_the_edition_dependencies_and_overflow_setting() {
+        let dependency = render_hopper_dependency(None, Template::Minimal);
+        for checks in [true, false] {
+            let cargo = port_manifest(&original(checks), &dependency).unwrap();
+            let table: toml::Table = cargo.parse().unwrap();
+            assert_eq!(table["package"]["name"].as_str(), Some("ledger"));
+            assert_eq!(table["package"]["version"].as_str(), Some("0.4.2"));
+            assert_eq!(table["package"]["edition"].as_str(), Some("2024"));
+            // The program's license, and no description or `publish` the
+            // original did not write.
+            assert_eq!(table["package"]["license"].as_str(), Some("MIT"));
+            assert!(table["package"].get("authors").is_some(), "{cargo}");
+            assert!(table["package"].get("description").is_none(), "{cargo}");
+            assert!(table["package"].get("publish").is_none(), "{cargo}");
+            assert!(!cargo.contains("scaffold"), "{cargo}");
+            assert!(table["dependencies"].get("bytemuck").is_some(), "{cargo}");
+            assert!(table["dependencies"].get("hopper").is_some(), "{cargo}");
+            assert!(table["features"].get("no-entrypoint").is_some(), "{cargo}");
+            assert!(table.contains_key("workspace"), "{cargo}");
+            let release = &table["profile"]["release"];
+            assert_eq!(
+                release["overflow-checks"].as_bool(),
+                Some(checks),
+                "{cargo}"
+            );
+            // The per-crate overrides only mean something while the
+            // program itself keeps the checks.
+            assert_eq!(release.get("package").is_some(), checks, "{cargo}");
+            assert_eq!(cargo.contains("keeps full checking"), checks, "{cargo}");
         }
     }
 }

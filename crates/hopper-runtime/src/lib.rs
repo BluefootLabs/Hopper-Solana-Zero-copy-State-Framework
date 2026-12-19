@@ -158,9 +158,12 @@ pub use group::{AccountGroup, GroupAccount, GroupKeys, InTurn, Rest, RestKeys};
 pub use interop::TransparentAddress;
 pub use lamports::transfer_lamports;
 pub use lazy::LazyContext;
+#[cfg(not(target_os = "solana"))]
+pub use migrate::RevisionSnapshot;
 pub use migrate::{
     apply_pending_migrations, ensure_fits_with_rent, migrate_layout, migrate_layout_resizing,
-    validate_header_for_epoch_migration, LayoutMigration, MigrationEdge,
+    validate_header_for_epoch_migration, LayoutMigration, MigrationEdge, OpenRevision, OriginSeeds,
+    Revision, RevisionBody, SharedRevision, SignerSeed, SignerTail,
 };
 pub use policy::{HopperInstructionPolicy, HopperProgramPolicy, HopperProgramProfile};
 pub use proof::{
@@ -965,8 +968,10 @@ macro_rules! hopper_fast_entrypoint {
                     // the `r2` pointer, so the table follows the program id
                     // that trails it.
                     unsafe {
-                        $crate::__hopper_native::raw_input::account_table(instruction_data)
-                            as *const $crate::AccountView
+                        $crate::__hopper_native::raw_input::account_table_in_frame::<false>(
+                            ix_data,
+                            instruction_data,
+                        ) as *const $crate::AccountView
                     }
                 } else {
                     accounts.as_ptr() as *const $crate::AccountView
@@ -1035,7 +1040,7 @@ macro_rules! __hopper_split_entrypoint {
                 let data = ::core::slice::from_raw_parts(ix_data, len);
                 let id = &*ix_data.add(len).cast::<$crate::Address>();
                 let count = $crate::__hopper_native::raw_input::account_table_len::<$maximum>(input);
-                let table = $crate::__hopper_native::raw_input::account_table(data);
+                let table = $crate::__hopper_native::raw_input::account_table_in_frame::<false>(ix_data, data);
                 let accounts = ::core::slice::from_raw_parts(table.cast::<$crate::AccountView<'_>>(), count);
                 (id, accounts, data)
             };
@@ -1263,7 +1268,7 @@ macro_rules! hopper_exact_entrypoint {
                                 unsafe {
                                     let data = core::slice::from_raw_parts(ix_data, len);
                                     let id = &*ix_data.add(len).cast::<$crate::Address>();
-                                    let table = $crate::__hopper_native::raw_input::aligned_account_table(data);
+                                    let table = $crate::__hopper_native::raw_input::account_table_in_frame::<true>(ix_data, data);
                                     let accounts = core::slice::from_raw_parts(table.cast(), BOUND);
                                     return $helper(id, accounts, data);
                                 }

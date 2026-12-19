@@ -1,0 +1,24 @@
+{
+  "bytes": 10336,
+  "sha256": "93753b42032fe78bb3d953b981f661352fedbf9444a1f0eb85d701e4b7aafe51",
+  "ids": [
+    "6772616e746ad7279660fcadbb",
+    "a68c45f2d082f433",
+    "1e3767b580dc07e5"
+  ],
+  "vm": {
+    "accountBytes": 89,
+    "address": "D1xNcDMLDKdtVGcKnCcYhyn9DsFS5yTL8D8wFQX3kbpr",
+    "bump": 255,
+    "initCu": 1415,
+    "minimumLamports": 558775,
+    "onCurve": 130,
+    "readCu": 442,
+    "readSettledCu": 417,
+    "refusals": 934,
+    "settleCu": 477,
+    "updateCu": 478,
+    "upgradeCu": 463,
+    "validLowerBumps": 124
+  }
+}

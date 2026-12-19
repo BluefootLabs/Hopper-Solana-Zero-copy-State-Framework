@@ -29,6 +29,66 @@ canonical and quoted rows keep the nine-byte header. The
 [0.6.0 example below](#the-whole-program) keeps the original 16-byte
 header. [Accounts with no header](audit/header-forms-2026-12-16/README.md)
 
+These figures use the unreleased 0.7 workspace. Binding the counter
+changes its PDA. The vault and treasury use a different form with six
+fingerprint bits in the final byte. These benchmark layouts store no
+revision. For PDAs with a fixed seed and one signing authority,
+[`SignerTail`](docs/WRITING_HOPPER_PROGRAMS.md#upgrading-a-headerless-account)
+can replace the stored key with the full layout ID, a bump and a revision.
+The [vault replay](audit/signer-tail-2026-12-16/README.md) added a field
+at the same address and stayed at 49 bytes. The tradeoff is a signature
+and PDA check on every access, plus a different client decoder.
+
+For new programs, [managed layouts](docs/WRITING_HOPPER_PROGRAMS.md#managed-layouts-for-new-pdas)
+select a representation from the declaration. The two macros in
+`hopper::managed` bind the layout ID to a new PDA. A program can check
+the full address on chain from the stored seeds and creation bump, even
+when the original signing account is absent. The ordinary stored-key
+load still checks a short tag. In the [49-byte vault replay](audit/origin-cost-2026-12-16/README.md),
+a separate full origin check cost **389 CU**. Upgrading the funded vault
+in place cost **460 CU**, including the check. Subsequent access to the
+upgraded account requires the signer.
+
+If the new body can give back eight bytes, `Revision<Grant, Terms>`
+keeps every seed and stores the full new layout ID in those bytes.
+The [89-byte grant](audit/managed-revision-2026-12-17/README.md) checked
+that the remaining balance could be calculated from two other fields
+before replacing it. The upgrade cost **463 CU**. Reading the result
+took **442 CU** with just the grant and its bump. Its
+[revision fingerprints](audit/revision-snapshots-2026-12-17/README.md#managed-grant-compatibility)
+stay the same when the compiler shortens the standalone header.
+
+A [nine-byte counter](audit/shared-revision-2026-12-17/README.md) has no
+spare field. `SharedRevision` keeps its address and every count by storing
+the full new ID once for the whole group. Add
+`revisions = [record = CURRENT]` to `hopper::program_manifest!` and
+[regenerate the clients](docs/WRITING_HOPPER_PROGRAMS.md#when-every-value-bit-is-in-use).
+Builders supply the record automatically, writable for registration
+and read-only for access. All seven clients expose its address and a
+[checked reader](audit/revision-snapshots-2026-12-17/README.md) for the counter
+and record fetched together. The migrated increment costs 548 CU.
+Including the record, rent ties the ten-byte layout at 136 counters
+and falls below it from 137. The ordinary counter needs no record.
+
+Keep existing layouts in the program and check a candidate
+against the manifest saved at deployment before upgrading.
+
+```sh
+hopper schema validate candidate.json --against live.json
+```
+
+Add `layout_lock = "deploy/live.json"` to `#[program(...)]` to check
+the saved IDs against the types the handlers actually use. Two vault
+builds accepted the same 49 bytes with different fingerprints. The
+[compile-time check](audit/layout-lock-2026-12-16/README.md) rejected
+the replacement and left the original executable byte for byte intact.
+
+For accounts that sign later, use `keep_bump`. The SDK and regenerated
+clients [check the saved bump](audit/decoder-parity-2026-12-16/README.md)
+before decoding either width of a stored pair.
+
+[What the check covers](docs/CLI_REFERENCE.md#checking-live-layouts) · [CU, program bytes and rent by peer](audit/header-review-2026-12-16/scorecard.md)
+
 The default Hopper counter compiles to **3,128 bytes** against 3,200 for
 Pinocchio r2. An update takes 320 CU in Hopper and 1,703 CU in Pinocchio r2.
 A [deployment copy](audit/header-forms-2026-12-16/packed.md) of the
@@ -36,10 +96,10 @@ counter uses **2,680 bytes and 317 CU** with
 `hopper pack --compact-headers --fold-returns --short-loads --share-tails` from this checkout.
 Pinocchio r2 packs to 2,760 bytes.
 
-The SOL vault now uses **5,928 bytes** and a 49-byte account, and closes
-in **104 CU**. It is 64 bytes smaller than Pinocchio r2, whose account
-takes 50 bytes. With the [write checker
-relocations](audit/gate-calls-2026-12-15/README.md), the vault deploys
+The ordinary SOL vault uses **5,928 bytes**. The [managed vault](audit/revision-snapshots-2026-12-17/scorecard.md#vault)
+uses **5,936 bytes**. Both use a 49-byte account and close in **104 CU**.
+Pinocchio r2 uses 5,992 bytes and a 50-byte account. With the [write checker
+relocations](audit/gate-calls-2026-12-15/README.md), the ordinary vault deploys
 in **5,400 bytes** against 5,520 for packed r2 and closes in 102 CU.
 [Vault measurements and safety checks](audit/vault-dispatch-2026-12-15/README.md)
 
@@ -201,6 +261,13 @@ adds since then, and a program can build against it by path or by git
 revision.
 
 ## Start with ordinary Rust
+
+Moving an existing program? In a checkout of the unreleased CLI, run
+`hopper port --source programs/vault --out programs/vault-hopper`.
+Start with **Build blocked** in the new crate's `PORTING.md`. Review the
+[porting guide](docs/PROGRAM_MIGRATION.md) and compare
+[direct ports and managed programs](audit/upgrade-review-2026-12-18/scorecard.md)
+before choosing an account format.
 
 0.6 adds recursively checked borrowed arguments and execution receipts that
 invalidate stale self-audit results when source inputs change.

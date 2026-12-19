@@ -12,6 +12,11 @@ use crate::error::ProgramError;
 use crate::field_map::{FieldInfo, FieldMap};
 use crate::ProgramResult;
 
+mod origin;
+pub(crate) use origin::verify_origin_seeds;
+#[doc(hidden)]
+pub use origin::{managed_first, origin_word, verify_origin};
+
 /// Values that can populate a layout through an existing mutable borrow.
 ///
 /// Generated `<State>Fields` types implement this trait. Application crates may
@@ -195,6 +200,12 @@ impl SeedPair {
 #[inline(always)]
 pub fn read_seed_pair<T: LayoutContract>(data: &[u8]) -> Result<SeedPair, ProgramError> {
     T::validate_header(data)?;
+    decode_seed_pair::<T>(data)
+}
+
+// The caller has checked either the creation tag or the revision header.
+#[inline(always)]
+pub(crate) fn decode_seed_pair<T: LayoutContract>(data: &[u8]) -> Result<SeedPair, ProgramError> {
     if !T::PAIRED {
         return Err(ProgramError::InvalidSeeds);
     }
@@ -235,8 +246,8 @@ fn tag9_identity<T: LayoutContract>(len: usize) -> Result<[u8; 8], ProgramError>
     Ok(T::WIDE_PAIR_ID)
 }
 
-/// Domain separation for the full-width form. All eight bytes are checked
-/// for either encoding, even if the other one would fit the same prefix.
+/// Domain separation for the full-width form. A leading header stores
+/// the full ID. A headerless layout stores its six-bit tag.
 pub const fn wide_pair_id(short: [u8; 8]) -> [u8; 8] {
     layout_id_with_seeds(short, &[SeedPart::Fixed(b"hopper:seed-pair:64x64")])
 }
@@ -369,8 +380,8 @@ pub const fn seed_bump_offset<T: LayoutContract>() -> usize {
     }
 }
 
-/// Extra bytes before the fixed block in a validated account. Leaving
-/// the bump last makes a cut followed by zero growth wipe the witness.
+/// Extra bytes before the fixed block in a validated account. A cut
+/// followed by zero growth erases the closing bump or tag.
 #[doc(hidden)]
 #[inline(always)]
 pub fn seed_shift<T: LayoutContract>(len: usize) -> usize {
@@ -428,19 +439,12 @@ pub fn write_created_seeded_header<T: LayoutContract>(data: &mut [u8]) -> Progra
 pub fn stored_seed_bump<T: LayoutContract>(
     account: &crate::account::AccountView<'_>,
 ) -> Result<u8, ProgramError> {
-    if T::TAG0 {
-        if T::KEEPS_BUMP {
-            // The header check has read the final tag behind this byte. A
-            // cut and zero growth that reached the bump took the tag too.
-            return account
-                .data_byte(seed_bump_offset::<T>() + seed_shift::<T>(account.data_len()));
-        }
+    if T::TAG0 && !T::KEEPS_BUMP {
         // A final tag stands where the bump would, and the header check
         // has read it. No bump is stored to return.
         return Ok(seeded_tag(T::LAYOUT_ID));
     }
-    // A seed block whose bump reads zero was cut off or zeroed after
-    // creation.
+    // Creation forbids zero, even when the tag behind the bump is intact.
     match account.data_byte(seed_bump_offset::<T>() + seed_shift::<T>(account.data_len()))? {
         0 => Err(ProgramError::InvalidSeeds),
         bump => Ok(bump),
@@ -580,10 +584,12 @@ pub const fn alias_identity<T: LayoutContract>() -> Option<AliasIdentity> {
             // Nothing stored tells two such layouts apart.
             None
         } else {
-            // The exact length and the final byte.
+            // The exact length and the final byte. The second element
+            // says the layout has later revisions, and so more lengths
+            // than the one written here.
             Some((
                 seeded_tag(T::LAYOUT_ID),
-                0,
+                if T::LATER_LENGTHS.is_empty() { 0 } else { 1 },
                 (T::SIZE as u64).to_le_bytes(),
                 ALIAS_TAIL_TAG,
             ))
@@ -617,6 +623,15 @@ pub const fn identities_differ(left: &AliasIdentity, right: &AliasIdentity) -> b
         if left.3 != right.3 {
             return false;
         }
+        // No account closes with two different bytes.
+        if left.0 != right.0 {
+            return true;
+        }
+        // One tag, so only the lengths can differ, and a layout with later
+        // revisions has more of them than its identity holds.
+        if left.1 != 0 || right.1 != 0 {
+            return false;
+        }
         let mut i = 0;
         while i < 8 {
             if left.2[i] != right.2[i] {
@@ -624,7 +639,7 @@ pub const fn identities_differ(left: &AliasIdentity, right: &AliasIdentity) -> b
             }
             i += 1;
         }
-        return left.0 != right.0;
+        return false;
     }
     // A packed tag can equal the literal discriminator of another format.
     if (left.3 == 1) != (right.3 == 1) {
@@ -687,6 +702,12 @@ pub struct LayoutFacts {
     pub name: &'static str,
     /// The fingerprint, which says whether two entries are one layout.
     pub id: [u8; 8],
+    /// The second manifest row of a pair has its own full identity.
+    pub wide_id: [u8; 8],
+    /// Complete first seed supplied by the context for an address-bound type.
+    pub bound_seed: &'static [u8],
+    pub disc: u8,
+    pub version: u8,
     /// One of [`told_by`].
     pub told_by: u8,
     /// Whether the check admits the lengths in `sizes` and no other.
@@ -697,18 +718,62 @@ pub struct LayoutFacts {
     pub sizes: [usize; 2],
     /// The final byte at each length.
     pub tail: [u8; 2],
+    /// The lengths of the later revisions. Each closes with the final
+    /// byte of the first.
+    pub later: &'static [usize],
 }
 
 impl LayoutFacts {
     const NONE: Self = Self {
         name: "",
         id: [0; 8],
+        wide_id: [0; 8],
+        bound_seed: &[],
+        disc: 0,
+        version: 0,
         told_by: told_by::OWN,
         exact: false,
         min: 0,
         sizes: [0; 2],
         tail: [0; 2],
+        later: &[],
     };
+
+    /// How many lengths the check names: the short one, the wide one and
+    /// one for each later revision.
+    const fn lengths(&self) -> usize {
+        2 + self.later.len()
+    }
+
+    const fn length(&self, i: usize) -> usize {
+        if i < 2 {
+            self.sizes[i]
+        } else {
+            self.later[i - 2]
+        }
+    }
+
+    /// The final byte at that length.
+    const fn closes_with(&self, i: usize) -> u8 {
+        if i < 2 {
+            self.tail[i]
+        } else {
+            self.tail[0]
+        }
+    }
+}
+
+// PDA derivation hashes the seed bytes consecutively. If one first
+// seed is a prefix of the other, later seeds can supply the difference.
+const fn common_prefix(a: &[u8], b: &[u8]) -> bool {
+    let mut i = 0;
+    while i < a.len() && i < b.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// The facts of `T`, read from the constants its header check reads.
@@ -744,14 +809,24 @@ pub const fn layout_facts<T: LayoutContract>(name: &'static str) -> LayoutFacts 
     } else {
         (told_by::FINGERPRINT, false, [0; 2])
     };
+    let later: &'static [usize] = if told_by == told_by::TAIL && !T::PAIRED {
+        T::LATER_LENGTHS
+    } else {
+        &[]
+    };
     LayoutFacts {
         name,
         id: T::LAYOUT_ID,
+        wide_id: ids[1],
+        bound_seed: &[],
+        disc: T::DISC,
+        version: T::VERSION,
         told_by,
         exact,
         min,
         sizes,
         tail,
+        later,
     }
 }
 
@@ -761,9 +836,9 @@ pub const fn layout_facts<T: LayoutContract>(name: &'static str) -> LayoutFacts 
 /// program can grow one.
 const fn lengths_meet(x: &LayoutFacts, i: usize, m: &LayoutFacts, j: usize) -> bool {
     match (x.exact, m.exact) {
-        (true, true) => x.sizes[i] == m.sizes[j],
-        (true, false) => x.sizes[i] >= m.min,
-        (false, true) => m.sizes[j] >= x.min,
+        (true, true) => x.length(i) == m.length(j),
+        (true, false) => x.length(i) >= m.min,
+        (false, true) => m.length(j) >= x.min,
         (false, false) => true,
     }
 }
@@ -773,12 +848,9 @@ const fn lengths_meet(x: &LayoutFacts, i: usize, m: &LayoutFacts, j: usize) -> b
 /// to hold anything, since a caller may have chosen it.
 const fn bytes_meet(x: &LayoutFacts, i: usize, m: &LayoutFacts, j: usize) -> bool {
     match x.told_by {
-        // Nothing stored is read. A field of this type hashes its address
-        // under a seed that holds its fingerprint, and so does a field of
-        // another such type, under its own. A layout of any other form may
-        // be derived from seeds a caller wrote, so only a length the two
-        // cannot share keeps it out.
-        told_by::ADDRESS => m.told_by != told_by::ADDRESS,
+        told_by::ADDRESS => {
+            m.told_by != told_by::ADDRESS || common_prefix(x.bound_seed, m.bound_seed)
+        }
         // Nine fixed bytes, or bytes this comparison never judged, against
         // an account that is fields from byte zero on. Two layouts that
         // lead with a header are left as they were.
@@ -787,7 +859,7 @@ const fn bytes_meet(x: &LayoutFacts, i: usize, m: &LayoutFacts, j: usize) -> boo
         }
         // The final byte of any other form is a field or a bump.
         _ => match m.told_by {
-            told_by::TAIL => x.tail[i] == m.tail[j],
+            told_by::TAIL => x.closes_with(i) == m.closes_with(j),
             _ => true,
         },
     }
@@ -799,9 +871,9 @@ const fn bytes_meet(x: &LayoutFacts, i: usize, m: &LayoutFacts, j: usize) -> boo
 #[doc(hidden)]
 pub const fn admits(x: &LayoutFacts, m: &LayoutFacts) -> bool {
     let mut i = 0;
-    while i < 2 {
+    while i < x.lengths() {
         let mut j = 0;
-        while j < 2 {
+        while j < m.lengths() {
             if lengths_meet(x, i, m, j) && bytes_meet(x, i, m, j) {
                 return true;
             }
@@ -935,14 +1007,11 @@ const fn fill_table<const N: usize>(
 }
 
 const fn same_layout(left: &LayoutFacts, right: &LayoutFacts) -> bool {
-    let mut i = 0;
-    while i < 8 {
-        if left.id[i] != right.id[i] {
-            return false;
-        }
-        i += 1;
-    }
-    true
+    // One body can be used under different PDA prefixes. Compare every
+    // distinct binding against the other types in the program.
+    u64::from_le_bytes(left.id) == u64::from_le_bytes(right.id)
+        && left.bound_seed.len() == right.bound_seed.len()
+        && common_prefix(left.bound_seed, right.bound_seed)
 }
 
 /// Whether an entry before `at` is the layout at `at`.
@@ -1035,6 +1104,111 @@ const fn refuse_pair(x: &LayoutFacts, m: &LayoutFacts) -> ! {
     }
 }
 
+const fn collect_layouts<const N: usize>(tables: &[&LayoutTable]) -> [LayoutFacts; N] {
+    let mut all = [LayoutFacts::NONE; N];
+    let mut count = 0;
+    let mut i = 0;
+    while i < tables.len() {
+        count = fill_table(tables[i], &mut all, count);
+        i += 1;
+    }
+    assert!(count == N, "incorrect context layout count");
+    all
+}
+
+/// Identity supplied by a previously exported program manifest.
+#[doc(hidden)]
+pub struct LockedLayout {
+    pub name: &'static str,
+    pub id: [u8; 8],
+    pub size: usize,
+    pub disc: u8,
+    pub version: u8,
+    pub headerless: bool,
+    pub final_tag: Option<u8>,
+    pub bound_seed: &'static [u8],
+}
+
+impl LockedLayout {
+    const fn matches(&self, layout: &LayoutFacts, width: usize) -> bool {
+        let bare = matches!(layout.told_by, told_by::ADDRESS | told_by::TAIL);
+        if self.headerless != bare
+            || self.size != layout.sizes[width]
+            || self.disc != layout.disc
+            || self.version != layout.version
+        {
+            return false;
+        }
+        if layout.told_by == told_by::ADDRESS
+            && (layout.bound_seed.len() != self.bound_seed.len()
+                || !common_prefix(layout.bound_seed, self.bound_seed))
+        {
+            return false;
+        }
+        match self.final_tag {
+            Some(tag) if layout.told_by != told_by::TAIL || layout.tail[width] != tag => {
+                return false
+            }
+            None if layout.told_by == told_by::TAIL => return false,
+            _ => {}
+        }
+        let id = if width == 0 {
+            layout.id
+        } else {
+            layout.wide_id
+        };
+        u64::from_le_bytes(self.id) == u64::from_le_bytes(id)
+    }
+}
+
+#[track_caller]
+const fn refuse_locked(row: &LockedLayout, reason: &str) -> ! {
+    let (text, at) = refusal_part([0; REFUSAL_LEN], 0, "layout_lock: `");
+    let (text, at) = refusal_part(text, at, row.name);
+    let (text, at) = refusal_part(text, at, "` ");
+    let (text, at) = refusal_part(text, at, reason);
+    match core::str::from_utf8(text.split_at(at).0) {
+        Ok(message) => panic!("{}", message),
+        Err(_) => panic!("layout_lock: live layout changed"),
+    }
+}
+
+/// Check a saved manifest against the types reached by the new handlers.
+/// A paired type is one entry in the contexts and two rows in the manifest.
+#[doc(hidden)]
+#[track_caller]
+pub const fn assert_locked_layouts<const N: usize>(tables: &[&LayoutTable], live: &[LockedLayout]) {
+    let all = collect_layouts::<N>(tables);
+    let mut i = 0;
+    while i < live.len() {
+        let row = &live[i];
+        let mut j = 0;
+        while j < N {
+            let layout = &all[j];
+            let paired = layout.sizes[0] != layout.sizes[1];
+            let short = row.matches(layout, 0);
+            if short || (paired && row.matches(layout, 1)) {
+                if paired {
+                    let other = if short { 1 } else { 0 };
+                    let mut k = 0;
+                    while k < live.len() && !live[k].matches(layout, other) {
+                        k += 1;
+                    }
+                    if k == live.len() {
+                        refuse_locked(row, "needs both widths in the saved manifest");
+                    }
+                }
+                break;
+            }
+            j += 1;
+        }
+        if j == N {
+            refuse_locked(row, "changed or is absent from the program contexts. Keep the deployed layout until migration");
+        }
+        i += 1;
+    }
+}
+
 /// Refuse a program in which the stored check of one layout can pass on an
 /// account of another. `N` is [`table_count`] of the same tables.
 ///
@@ -1044,14 +1218,8 @@ const fn refuse_pair(x: &LayoutFacts, m: &LayoutFacts) -> ! {
 #[doc(hidden)]
 #[track_caller]
 pub const fn assert_told_apart<const N: usize>(tables: &[&LayoutTable]) {
-    let mut all = [LayoutFacts::NONE; N];
-    let mut count = 0;
-    let mut i = 0;
-    while i < tables.len() {
-        count = fill_table(tables[i], &mut all, count);
-        i += 1;
-    }
-    if let Some((x, m)) = first_admitted(&all, count) {
+    let all = collect_layouts::<N>(tables);
+    if let Some((x, m)) = first_admitted(&all, N) {
         refuse_pair(&x, &m);
     }
 }
@@ -1110,6 +1278,7 @@ mod told_apart_tests {
             min: sizes[0],
             sizes,
             tail: [byte; 2],
+            ..LayoutFacts::NONE
         }
     }
 
@@ -1122,6 +1291,48 @@ mod told_apart_tests {
         assert!(admits(&a, &b) && admits(&b, &a));
         assert!(!admits(&a, &c) && !admits(&c, &a));
         assert!(!admits(&a, &d) && !admits(&d, &a));
+    }
+
+    #[test]
+    fn a_layout_is_compared_at_the_length_of_each_revision() {
+        // 49 bytes, and 57 since a later revision.
+        let mut grown = facts("Grown", 1, told_by::TAIL, true, [49, 49], 0x91);
+        grown.later = &[57];
+        let same_tag = facts("SameTag", 2, told_by::TAIL, true, [57, 57], 0x91);
+        let other_tag = facts("OtherTag", 3, told_by::TAIL, true, [57, 57], 0x92);
+        let shorter = facts("Shorter", 4, told_by::TAIL, true, [50, 50], 0x91);
+        assert!(admits(&grown, &same_tag) && admits(&same_tag, &grown));
+        assert!(!admits(&grown, &other_tag) && !admits(&other_tag, &grown));
+        assert!(!admits(&grown, &shorter) && !admits(&shorter, &grown));
+
+        // Two layouts that grow meet where any two of their lengths do.
+        let mut other = facts("Other", 5, told_by::TAIL, true, [41, 41], 0x91);
+        other.later = &[45, 57];
+        assert!(admits(&grown, &other) && admits(&other, &grown));
+        other.later = &[45, 58];
+        assert!(!admits(&grown, &other) && !admits(&other, &grown));
+
+        // A layout with a header can be grown to any length from its
+        // shortest, so a later revision that reaches it meets it.
+        let mut header = facts("Header", 6, told_by::FINGERPRINT, false, [50, 50], 0);
+        assert!(admits(&grown, &header));
+        header.min = 58;
+        assert!(!admits(&grown, &header));
+    }
+
+    #[test]
+    fn two_final_tags_rule_out_an_alias_by_tag_or_by_one_fixed_length() {
+        let tail = |tag: u8, grows: u8, size: u64| -> AliasIdentity {
+            (tag, grows, size.to_le_bytes(), ALIAS_TAIL_TAG)
+        };
+        // Different tags: no account closes with both.
+        assert!(identities_differ(&tail(0x91, 0, 49), &tail(0x92, 0, 49)));
+        assert!(identities_differ(&tail(0x91, 1, 49), &tail(0x92, 1, 57)));
+        // One tag: only two fixed lengths that differ rule it out.
+        assert!(identities_differ(&tail(0x91, 0, 49), &tail(0x91, 0, 57)));
+        assert!(!identities_differ(&tail(0x91, 0, 49), &tail(0x91, 0, 49)));
+        assert!(!identities_differ(&tail(0x91, 1, 49), &tail(0x91, 0, 57)));
+        assert!(!identities_differ(&tail(0x91, 0, 57), &tail(0x91, 1, 49)));
     }
 
     #[test]
@@ -1160,8 +1371,21 @@ mod told_apart_tests {
 
     #[test]
     fn a_layout_with_nothing_stored_is_kept_apart_by_its_length() {
-        let bound = facts("Bound", 1, told_by::ADDRESS, true, [9, 9], 0);
-        let other = facts("Other", 2, told_by::ADDRESS, true, [9, 9], 0);
+        let bound = LayoutFacts {
+            bound_seed: b"left12345678",
+            ..facts("Bound", 1, told_by::ADDRESS, true, [9, 9], 0)
+        };
+        let other = LayoutFacts {
+            bound_seed: b"rightabcdefgh",
+            ..facts("Other", 2, told_by::ADDRESS, true, [9, 9], 0)
+        };
+        let overlap = LayoutFacts {
+            bound_seed: b"left12345678abcdefgh",
+            ..other
+        };
+        assert!(admits(&bound, &overlap) && admits(&overlap, &bound));
+        // The first binding of Other was disjoint. Its second one isn't.
+        assert!(first_admitted(&[bound, other, overlap], 3).is_some());
         let tail = facts("Tail", 3, told_by::TAIL, true, [9, 9], 0x91);
         let longer = facts("Longer", 4, told_by::TAIL, true, [41, 41], 0x91);
         let header = facts("Header", 5, told_by::FINGERPRINT, false, [18, 18], 0x49);
@@ -1202,6 +1426,7 @@ mod told_apart_tests {
             min: 84,
             sizes: [84; 2],
             tail: [0x91; 2],
+            ..LayoutFacts::NONE
         };
         static B: LayoutFacts = LayoutFacts {
             name: "",
@@ -1211,6 +1436,7 @@ mod told_apart_tests {
             min: 84,
             sizes: [84; 2],
             tail: [0x91; 2],
+            ..LayoutFacts::NONE
         };
         static INNER: LayoutTable = LayoutTable {
             own: &[],
@@ -1777,6 +2003,16 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     /// header keeps its bump whatever this says.
     const KEEPS_BUMP: bool = false;
 
+    /// Lengths an account of this layout has after a later revision
+    /// added fields before its final tag, one length a revision, shortest
+    /// first. The length names the revision and nothing is stored for
+    /// it. The tag is the last byte at each. Empty for a layout with one
+    /// revision, which takes its exact length.
+    ///
+    /// Only a [`Self::TAG0`] layout that declares its seeds and pairs
+    /// none has later revisions. `#[since(N)]` on a field fills this in.
+    const LATER_LENGTHS: &'static [usize] = &[];
+
     /// Schema-evolution epoch expected in the Hopper header.
     ///
     /// Fresh accounts default to epoch 1. A stored header epoch of 0
@@ -1816,6 +2052,10 @@ pub trait LayoutContract: Sized + Copy + FieldMap {
     /// bump: its tag, six bits of the fingerprint, is the final byte, so a
     /// cut and zero growth removes it, and the exact length is required.
     const TAG0: bool = false;
+
+    /// The first fixed PDA word includes the layout ID. Stored seeds let
+    /// an independent reader replay the full derivation with just a bump.
+    const BOUND_ORIGIN: bool = false;
 
     /// Number of reserved bytes at the end of the layout. Reserved bytes
     /// provide forward-compatible padding that future versions can claim
@@ -2106,7 +2346,33 @@ fn final_tag<T: LayoutContract>(len: usize) -> Result<u8, ProgramError> {
     Ok(seeded_tag(tag9_identity::<T>(len)?))
 }
 
-/// Validate an account that no header leads.
+/// Whether `len` is the length of a later revision of `T`.
+#[inline(always)]
+pub fn later_length<T: LayoutContract>(len: usize) -> bool {
+    let mut i = 0;
+    while i < T::LATER_LENGTHS.len() {
+        if len == T::LATER_LENGTHS[i] {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Where a final-tag layout that keeps its bump stores it, in an account
+/// `len` bytes long: the byte before the tag of the first revision. Later
+/// revisions add their fields behind it, so it stays there.
+#[inline(always)]
+pub(crate) fn kept_bump_at<T: LayoutContract>(len: usize) -> usize {
+    if T::PAIRED || T::LATER_LENGTHS.is_empty() {
+        len.wrapping_sub(2)
+    } else {
+        T::SIZE.wrapping_sub(2)
+    }
+}
+
+/// Validate the stored bytes of a headerless account. A bound layout
+/// also needs the address check performed by the context.
 #[inline(always)]
 pub fn check_tag0<T: LayoutContract>(data: &[u8]) -> ProgramResult {
     if T::SEED_PARTS.is_empty() {
@@ -2124,7 +2390,7 @@ pub fn check_tag0<T: LayoutContract>(data: &[u8]) -> ProgramResult {
     }
     // The tag closes the account, so the length is part of the check.
     let len = data.len();
-    if !T::PAIRED {
+    if !T::PAIRED && T::LATER_LENGTHS.is_empty() {
         // One length test on the path that passes puts the tag at a
         // constant offset.
         if len != T::SIZE {
@@ -2134,17 +2400,112 @@ pub fn check_tag0<T: LayoutContract>(data: &[u8]) -> ProgramResult {
                 ProgramError::err_invalid_data()
             };
         }
-        return match data.get(T::SIZE.wrapping_sub(1)) {
-            Some(last) if *last == seeded_tag(T::LAYOUT_ID) => Ok(()),
-            _ => ProgramError::err_invalid_data(),
-        };
+        if data.get(T::SIZE.wrapping_sub(1)) != Some(&seeded_tag(T::LAYOUT_ID)) {
+            return ProgramError::err_invalid_data();
+        }
+    } else if !T::PAIRED {
+        // The length of any revision. The tag is the last byte at each,
+        // so a byte added or cut by anything but growth takes it away.
+        if len != T::SIZE && !later_length::<T>(len) {
+            return if len < T::SIZE {
+                ProgramError::err_data_too_small()
+            } else {
+                ProgramError::err_invalid_data()
+            };
+        }
+        if data.get(len.wrapping_sub(1)) != Some(&seeded_tag(T::LAYOUT_ID)) {
+            return ProgramError::err_invalid_data();
+        }
+    } else {
+        let tag = final_tag::<T>(len)?;
+        if data.last() != Some(&tag) {
+            return ProgramError::err_invalid_data();
+        }
     }
-    let tag = final_tag::<T>(len)?;
-    match data.last() {
-        Some(last) if *last == tag => Ok(()),
-        Some(_) => ProgramError::err_invalid_data(),
-        None => ProgramError::err_data_too_small(),
+    if T::KEEPS_BUMP && !matches!(data.get(kept_bump_at::<T>(len)), Some(1..=255)) {
+        return Err(ProgramError::InvalidSeeds);
     }
+    Ok(())
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn kept_bump_requires_both_the_tag_and_a_nonzero_bump() {
+    #[derive(Clone, Copy)]
+    struct Ticket;
+    impl crate::field_map::FieldMap for Ticket {
+        const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+    }
+    impl LayoutContract for Ticket {
+        const DISC: u8 = SEEDED_DISC;
+        const VERSION: u8 = 1;
+        const LAYOUT_ID: [u8; 8] = [0x6b; 8];
+        const SIZE: usize = 3;
+        const TAG9: bool = true;
+        const TAG0: bool = true;
+        const KEEPS_BUMP: bool = true;
+        const SEED_PARTS: &'static [SeedPart] = &[SeedPart::Stored { offset: 0, len: 1 }];
+        const SEED_BLOCK: (usize, usize) = (0, 3);
+    }
+    let data: [u8; 4] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= data.len());
+    let expected = if len < 3 {
+        Err(ProgramError::AccountDataTooSmall)
+    } else if len != 3 || data[2] != 0xab {
+        Err(ProgramError::InvalidAccountData)
+    } else if data[1] == 0 {
+        Err(ProgramError::InvalidSeeds)
+    } else {
+        Ok(())
+    };
+    assert_eq!(check_tag0::<Ticket>(&data[..len]), expected);
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn a_later_revision_is_taken_at_its_length_with_the_tag_last() {
+    #[derive(Clone, Copy)]
+    struct Ticket;
+    impl crate::field_map::FieldMap for Ticket {
+        const FIELDS: &'static [crate::field_map::FieldInfo] = &[];
+    }
+    impl LayoutContract for Ticket {
+        const DISC: u8 = SEEDED_DISC;
+        const VERSION: u8 = 1;
+        const LAYOUT_ID: [u8; 8] = [0x6b; 8];
+        const SIZE: usize = 3;
+        const TAG9: bool = true;
+        const TAG0: bool = true;
+        const KEEPS_BUMP: bool = true;
+        const SEED_PARTS: &'static [SeedPart] = &[SeedPart::Stored { offset: 0, len: 1 }];
+        const SEED_BLOCK: (usize, usize) = (0, 3);
+        const LATER_LENGTHS: &'static [usize] = &[5, 6];
+    }
+    // The bump stays at byte one, where the first revision put it, and
+    // the tag is the last byte at each of the three lengths.
+    let data: [u8; 7] = kani::any();
+    let len: usize = kani::any();
+    kani::assume(len <= data.len());
+    let expected = if len < 3 {
+        Err(ProgramError::AccountDataTooSmall)
+    } else if !(len == 3 || len == 5 || len == 6) || data[len - 1] != 0xab {
+        Err(ProgramError::InvalidAccountData)
+    } else if data[1] == 0 {
+        Err(ProgramError::InvalidSeeds)
+    } else {
+        Ok(())
+    };
+    assert_eq!(check_tag0::<Ticket>(&data[..len]), expected);
+
+    // Creation at the length of any revision closes the account with
+    // the tag.
+    let mut fresh = [0u8; 7];
+    let at: usize = kani::any();
+    kani::assume(at == 3 || at == 5 || at == 6);
+    assert!(write_tag9::<Ticket>(&mut fresh[..at]).is_ok());
+    fresh[1] = 7;
+    assert!(check_tag0::<Ticket>(&fresh[..at]).is_ok());
 }
 
 #[inline(always)]
@@ -2171,7 +2532,14 @@ pub(crate) fn write_tag9<T: LayoutContract>(data: &mut [u8]) -> ProgramResult {
             return ProgramError::err_invalid_data();
         }
         let tag = final_tag::<T>(data.len())?;
-        let at = seed_block_end::<T>() + seed_shift::<T>(data.len());
+        // Created at the length of a later revision, the account closes
+        // with the tag behind the fields that revision adds, which the
+        // allocation left zero.
+        let at = if !T::PAIRED && later_length::<T>(data.len()) {
+            data.len() - 1
+        } else {
+            seed_block_end::<T>() + seed_shift::<T>(data.len())
+        };
         let Some(last) = data.get_mut(at) else {
             return ProgramError::err_data_too_small();
         };
@@ -3087,6 +3455,18 @@ mod stored_seeds_tests {
 
         let mut host = Host::new(&data);
         assert_eq!(stored_seed_bump::<Keeper>(&host.view()), Ok(254));
+
+        let mut zero = data;
+        zero[56] = 0;
+        assert_eq!(
+            Keeper::validate_header(&zero),
+            Err(ProgramError::InvalidSeeds)
+        );
+        let mut host = Host::new(&zero);
+        assert_eq!(
+            stored_seed_bump::<Keeper>(&host.view()),
+            Err(ProgramError::InvalidSeeds)
+        );
 
         // Any cut that reaches the bump has gone through the tag first.
         for cut in [16usize, 48, 56, 57] {

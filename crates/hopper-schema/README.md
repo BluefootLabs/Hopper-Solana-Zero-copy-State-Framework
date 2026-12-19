@@ -2,6 +2,26 @@
 
 Schema export, ABI fingerprinting, and migration tooling for Hopper.
 
+The host manifest exporter resolves constant seeds and argument types
+once per program. Subsequent visits borrow the same address recipes.
+Keep the full exported manifest for [upgrade checks](../../docs/WRITING_HOPPER_PROGRAMS.md#checking-an-upgrade),
+including both widths of a seed pair.
+
+For a shared revision, list the account role and its constant in the
+program manifest, for example `revisions = [record = CURRENT]`. Builders
+use the exported fixed address with the privileges from each instruction.
+The role must be a required, non-signing `UncheckedAccount`. Use distinct
+roles for two versions in one instruction. See the
+[client test](../../tests/revision_clients.rs).
+
+The host exporter writes a `sharedRevisions` row even when the new body
+is absent from `layouts`. It includes the bound seed, full ID, version,
+mask, original size, field widths and value rules. With `fact-json`,
+`revisions::Contracts::validate` checks each record PDA against the
+program and its fixed instruction roles before client generation. The
+[parity tests](../../audit/revision-snapshots-2026-12-17/README.md)
+exercise both client commands and the seven emitted readers.
+
 Part of the **[Hopper](https://hopperzero.dev)** framework.
 
 This crate is how Hopper programs talk to the outside world. It turns layout
@@ -14,6 +34,11 @@ for their output buffers and strings.
 
 ## Recent additions
 
+`LayoutManifest::kept_bump_offset()` reads the reserved `bump` field
+immediately before a final tag. The SDK and generated client readers
+reject zero at this offset. Both widths of a paired layout get the
+check at their own offset.
+
 Use `LayoutManifest::header_len()` for the start of an account's body.
 It is zero for a `tag0` layout, which stores no header. `has_tag0()`
 reads the form from the first field's offset, and `final_tag()` gives
@@ -21,8 +46,19 @@ the byte that closes a layout which stores its seeds.
 `matches_tag0(data)` holds an account to the exact length and that byte,
 and `identify_account` falls back to it after every fingerprint. Client
 generators, the Codama IDL and the manifest JSON (`headerLen`,
-`finalTag`) follow the same reading. Such a layout has no migration
-plan: `MigrationPlan::generate` answers `Incompatible`.
+`finalTag`) follow the same reading. `MigrationPlan::generate` answers
+`Incompatible` because these bytes carry no independent revision. A
+[signed PDA upgrade](../../docs/WRITING_HOPPER_PROGRAMS.md#upgrading-a-headerless-account)
+is a separate on-chain operation that requires the original signing key.
+A [managed revision](../../docs/WRITING_HOPPER_PROGRAMS.md#keeping-every-stored-key)
+can instead use eight bytes freed by the new body. Read its snapshot with
+`Revision::decode`. The original manifest describes the creation form only.
+
+For an address-bound counter upgraded with
+[`SharedRevision`](../../docs/WRITING_HOPPER_PROGRAMS.md#when-every-value-bit-is-in-use),
+fetch the revision record with the instance. The leading byte is no longer
+a plain bump. Use the generated revision reader or `SharedRevision::decode`
+in a Rust client that links the program.
 For `tag9`, `initial_tag()` combines the discriminator, version and epoch.
 `has_seeded_tag9()` selects the exact reserved tag `0x5d`. The generated
 decoders reject `0x1d`, which can identify a compact account.

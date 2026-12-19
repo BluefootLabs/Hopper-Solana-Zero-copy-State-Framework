@@ -21,10 +21,13 @@ pub(crate) struct ManifestDocument {
     source_calls: Option<SourceCalls>,
     address_recipes: Option<AddressRecipes>,
     account_facts: Option<AccountFacts>,
+    revisions: hopper_schema::revisions::Clients,
 }
 
 #[derive(Deserialize)]
 struct Extensions {
+    #[serde(default, rename = "sharedRevisions")]
+    revisions: hopper_schema::revisions::Contracts,
     #[serde(default, rename = "accountFacts")]
     account_facts: Option<AccountFacts>,
     #[serde(default, rename = "addressRecipes")]
@@ -181,7 +184,9 @@ impl ManifestDocument {
         if let Some(facts) = &extensions.account_facts {
             facts.validate()?;
         }
+        let revisions = extensions.revisions.validate(&program)?;
         Ok(Self {
+            revisions,
             program,
             indexes,
             masked,
@@ -214,12 +219,14 @@ impl ManifestDocument {
             .as_ref()
             .map(|r| serde_json::to_string(r).expect("serializable recipes"));
         let facts = self.account_facts.as_ref().map(AccountFacts::serialized);
-        let document = manifest.with_contracts(
+        let revisions = self.revisions.serialized();
+        let document = manifest.with_revisions(
             calls.as_deref(),
             recipes.as_deref(),
             &self.masked,
             &self.banks,
             facts.as_deref(),
+            revisions.as_deref(),
         );
         document.to_string()
     }
@@ -255,12 +262,41 @@ impl ManifestDocument {
         Ok(idl.to_string())
     }
 
+    pub fn rust_client(&self) -> String {
+        format!(
+            "{}{}",
+            hopper_schema::rust_client::RsClientGen(&self.client_program()),
+            self.revisions.rust()
+        )
+    }
+
+    pub fn python_client(&self) -> String {
+        format!(
+            "{}{}",
+            hopper_schema::python_client::PyClientGen(&self.client_program()),
+            self.revisions.python()
+        )
+    }
+
+    pub fn kotlin_client(&self) -> String {
+        self.revisions.kotlin(&self.client_program())
+    }
+
+    pub fn go_client(&self) -> String {
+        self.revisions.go(&self.client_program())
+    }
+
+    pub fn c_client(&self) -> String {
+        self.revisions.c(&self.client_program())
+    }
+
     pub fn kit_client(&self) -> String {
         let mut output = hopper_schema::clientgen::TsKitClient(&self.program).to_string();
         output.push_str(&address_recipes::kit_typescript(
             &self.program,
             self.address_recipes.as_ref(),
         ));
+        output.push_str(&self.revisions.kit());
         output
     }
 
@@ -336,6 +372,10 @@ impl ManifestDocument {
                 writeln!(index, "  return args[3] === undefined ? indexedIx.create{name}WithRecords(args[0], args[1], args[2]) : explicitIx.{builder}(...args);\n}}").unwrap();
             }
         }
+        let revisions = self.revisions.web3();
+        if !revisions.is_empty() {
+            index.push_str("\nexport * from \"./revisions\";\n");
+        }
         let mut files = vec![
             ("types.ts", TsTypes(&self.program).to_string()),
             ("accounts.ts", TsAccounts(&self.program).to_string()),
@@ -351,6 +391,9 @@ impl ManifestDocument {
                 hopper_schema::clientgen::ts_intents_module().to_owned(),
             ),
         ];
+        if !revisions.is_empty() {
+            files.push(("revisions.ts", revisions));
+        }
         if !self.indexes.is_empty() {
             files.push(("indexed.ts", self.indexed_module()));
         }
@@ -413,6 +456,103 @@ fn array_length(literal: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn counter_revision() -> serde_json::Value {
+        serde_json::json!({
+            "name": "counter", "version":"1", "layouts": [],
+            "instructions":[{"name":"read","tag":1,"args":[],"accounts":[{
+                "name":"record", "signer":false,"writable":false,
+                "address":"EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz"
+            }]}],
+            "sharedRevisions":[{
+                "role":"record","layout":"Limit","version":2,"mask":129,
+                "program":vec![9u8;32],
+                "record":[206, 210, 11, 108, 114, 24, 145, 139, 158, 55, 97, 63, 72, 120, 81, 235, 109, 6, 133, 151, 209, 163, 126, 238, 107, 140, 235, 37, 160, 7, 223, 71],
+                "seed":[99, 111, 117, 110, 116, 101, 114, 62, 180, 252, 40, 249, 174, 125, 173],
+                "id":[166, 116, 190, 106, 147, 60, 228, 162],
+                "length":9,"bodySize":4,
+                "fields":[{"name":"remaining","kind":"u32","size":4}],
+                "rules":[{"field":"remaining","min":"1","max":"1000","exact":true}]
+            }]
+        })
+    }
+
+    #[test]
+    fn revision_round_trip_preserves_all_seven_readers() {
+        let value = counter_revision();
+        let doc = ManifestDocument::parse(&value.to_string()).unwrap();
+        let normalized = doc.normalized();
+        let again = ManifestDocument::parse(&normalized).unwrap();
+        assert_eq!(normalized, again.normalized());
+        let encoded: serde_json::Value = serde_json::from_str(&normalized).unwrap();
+        assert_eq!(encoded["sharedRevisions"], value["sharedRevisions"]);
+        for (client, name) in [
+            (again.rust_client(), "fn decode_record_revision("),
+            (again.c_client(), "bool hopper_decode_record_revision("),
+            (again.go_client(), "func DecodeRecordRevision("),
+            (again.python_client(), "def decode_record_revision("),
+            (again.kotlin_client(), "fun decodeRecordRevision("),
+            (again.typescript(), "function decodeRecordRevision("),
+            (again.kit_client(), "function decodeRecordRevision("),
+        ] {
+            assert_eq!(client.matches(name).count(), 1, "{name}");
+            assert!(!client.contains("@checks"));
+        }
+        let mut legacy = value;
+        legacy.as_object_mut().unwrap().remove("sharedRevisions");
+        let old = ManifestDocument::parse(&legacy.to_string()).unwrap();
+        assert!(!old.normalized().contains("sharedRevisions"));
+        assert!(!old.go_client().contains("crypto/sha256"));
+        assert!(!old.c_client().contains("hopper_sha256"));
+    }
+
+    #[test]
+    fn snapshot_contracts_reject_inconsistent_keys_and_unsafe_names() {
+        use serde_json::json;
+        for (path, replacement) in [
+            ("/role", json!("absent")),
+            ("/program/0", json!(10)),
+            ("/record/0", json!(5)),
+            ("/seed/0", json!(1)),
+            ("/mask", json!(0)),
+            ("/version", json!(64)),
+            ("/length", json!(4)),
+            ("/bodySize", json!(9)),
+            ("/fields/0/kind", json!("i16")),
+            ("/fields/0/size", json!(0)),
+            ("/fields/0/name", json!("a()")),
+            ("/rules/0/field", json!("missing")),
+            ("/rules/0/min", json!("1; exit()")),
+        ] {
+            let mut m = counter_revision();
+            *m["sharedRevisions"][0].pointer_mut(path).unwrap() = replacement;
+            assert!(ManifestDocument::parse(&m.to_string()).is_err(), "{path}");
+        }
+        let mut m = counter_revision();
+        m["instructions"][0]["accounts"][0]["signer"] = json!(true);
+        assert!(ManifestDocument::parse(&m.to_string()).is_err());
+        let mut m = counter_revision();
+        let row = m["sharedRevisions"][0].clone();
+        m["sharedRevisions"].as_array_mut().unwrap().push(row);
+        assert!(ManifestDocument::parse(&m.to_string()).is_err());
+    }
+
+    #[test]
+    fn an_inexact_rule_cannot_return_a_partially_checked_value() {
+        let mut m = counter_revision();
+        m["sharedRevisions"][0]["rules"][0]["exact"] = false.into();
+        let doc = ManifestDocument::parse(&m.to_string()).unwrap();
+        assert!(doc.rust_client().contains("if true { return None; }"));
+        assert!(doc
+            .python_client()
+            .contains("if True:\n        raise ValueError"));
+        assert!(doc.go_client().contains("if true {"));
+        assert!(doc.c_client().contains("if (true) return false;"));
+        assert!(doc.kotlin_client().contains("require(!(true))"));
+        for text in [doc.kit_client(), doc.typescript()] {
+            assert!(text.contains("if (true) throw new Error"));
+        }
+    }
 
     #[test]
     fn file_bundle_preserves_existing_manifest_clients() {

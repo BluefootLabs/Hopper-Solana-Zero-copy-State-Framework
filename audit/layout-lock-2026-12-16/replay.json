@@ -1,0 +1,78 @@
+{
+  "manifests": {
+    "counter": "4cae6adc9e9d50cd28f829ffe2594dbccd3cb455d58680d2e0d7c1f00db35486",
+    "treasury": "86ae4b16dafcf14119ad36fc85831c1fcd04014df73b1fb10cfed9b5b85a3a81",
+    "vault": "4682d6952293704087e2649406e448803af9669ab3608c8af383b863d2bee3bd"
+  },
+  "images": {
+    "renamed": {
+      "bytes": 5928,
+      "sha256": "559edcf652e0e0240675edd506cffda44191fe60fd5991f4cebdbe1153eaeaa4"
+    },
+    "counter": {
+      "bytes": 3128,
+      "sha256": "5919a413dd2efc89d9f4374c8482501c099f09d4f71e010972f72bd83cdaefc5"
+    },
+    "vault": {
+      "bytes": 5928,
+      "sha256": "398db06cd0db61a1db71ce7e55aa8bf75894870c9257ab1290cc45c5ccb431ff"
+    },
+    "treasury": {
+      "bytes": 17416,
+      "sha256": "cdf033b2e7979ae227c983646c1d0fef5b6cfdf990378de8afc96f17ebe8a4a7"
+    },
+    "unchanged": {
+      "bytes": 5928,
+      "sha256": "398db06cd0db61a1db71ce7e55aa8bf75894870c9257ab1290cc45c5ccb431ff"
+    },
+    "restored": {
+      "bytes": 5928,
+      "sha256": "398db06cd0db61a1db71ce7e55aa8bf75894870c9257ab1290cc45c5ccb431ff"
+    }
+  },
+  "compiles": {
+    "renamed": "accepted",
+    "counter": "accepted",
+    "vault": "accepted",
+    "treasury": "accepted",
+    "same-tag": "layout_lock: `Vault` changed or is absent",
+    "moved-counter": "layout_lock: `Counter` changed or is absent",
+    "omit-ProposalWide": "needs both widths in the saved manifest",
+    "omit-Proposal": "needs both widths in the saved manifest",
+    "unchanged": "accepted",
+    "file-only": "layout_lock: `Vault` changed or is absent",
+    "restored": "accepted"
+  },
+  "deposits": [
+    {
+      "address": "DTLnm2Dykc5hcWAp573KQrHybVtaeF1NJdsK813TzsFZ",
+      "balance": 500000,
+      "bump": 254,
+      "bytes": 49,
+      "cu": 1230,
+      "deposit": 1,
+      "secondWord": 1,
+      "tag": 128
+    },
+    {
+      "address": "DTLnm2Dykc5hcWAp573KQrHybVtaeF1NJdsK813TzsFZ",
+      "balance": 1000000,
+      "bump": 254,
+      "bytes": 49,
+      "cu": 1230,
+      "deposit": 2,
+      "secondWord": 2,
+      "tag": 128
+    },
+    {
+      "address": "DTLnm2Dykc5hcWAp573KQrHybVtaeF1NJdsK813TzsFZ",
+      "balance": 1500000,
+      "bump": 254,
+      "bytes": 49,
+      "cu": 1230,
+      "deposit": 3,
+      "secondWord": 3,
+      "tag": 128
+    }
+  ]
+}

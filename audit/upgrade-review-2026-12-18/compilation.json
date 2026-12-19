@@ -1,0 +1,885 @@
+{
+  "hello-pinocchio": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "c9a8462faa48779da5e3960d4b912b9e8905ab7995bc2be19df326eb65271a77",
+      "Cargo.toml": "50abc7b134d879c68aeeffdaf38cc1b5572a513dae41ffc9c397ae7f6ee7f7f0",
+      "PORTING.md": "2518f942fac2924a0fe09d9fa5393a66613fca64ec9a57e91ac92eb01b16dc92",
+      "src/lib.rs": "3348665b33a97a0564e12bdbc88295008ecef52b026a7e95972a16719b1b6da5"
+    },
+    "inputs": {
+      "Cargo.toml": "ffa2eaf9ff863a70f5d5114664d8cd5507602185c9a94040972a69577c0c5992",
+      "src/lib.rs": "1ac1a533b446fc4a636f0856fdc941f8e458d4c2ec4b1c4013de8ed48fffbf56",
+      "Cargo.lock": "d3f531e9b2376e92b6baed0b13196ab5f1e980acaabfe0975f50ea167eb936ca"
+    },
+    "compilerInvoked": true
+  },
+  "counter-pinocchio": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "19838540db40fc747b96c94bf2aaf3d723a16124d0585869a9a122574eaafb62",
+      "Cargo.toml": "97976a5e99da9b97f454a76015e798588e92110f3a0280d1ec946a2b4a3204b1",
+      "PORTING.md": "221829b50c4f4095db1e5c51ee0b8944fd27a7af188bf49977308aa8c1e5a6d2",
+      "src/lib.rs": "ed9ca4d4d979419aa306ccc5348df8f45ab7ec17030e4238329efb8bcd947557"
+    },
+    "inputs": {
+      "Cargo.toml": "3a8f1fbff5935afcc9c8f3b587cae7b57a38472c80b5818707235cb9cd1b2d91",
+      "src/lib.rs": "cc9809ddd7af8496ce12a48452d33e2b45f8cb141e3704a69254ab1181fafa11",
+      "Cargo.lock": "ebb84ac191733133cf0a8c1a40128274cc3ee9817423eef8eac08f90f72e73f0"
+    },
+    "compilerInvoked": true
+  },
+  "vault-pinocchio": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "b21b581145534fd429767104bcc3fbe2789d94f50e7c2e0e88ae57d471c8e7f2",
+      "Cargo.toml": "21c38bd763576f51dd003cef399f1eb3c7ca59dc1f9ffb76256828aa0fcfcdaf",
+      "PORTING.md": "5a595cb1d527ceb286aa648377b5c82e0c830b4b4c97ae31a271e3e1ca170a6c",
+      "src/lib.rs": "54d5b088fe66e73ea6f1db0aca678e1f331070e408f9adf89b6c20e4de719fe4"
+    },
+    "inputs": {
+      "Cargo.toml": "118299db3daa46a9567de5e095f99d1a840ae82953585a1de606ff9b502ec123",
+      "src/lib.rs": "ecddf23ebf0ef46b34b98c3cec9481e00c1d25656fc2960f8d2646014a216ec9",
+      "Cargo.lock": "d4c8547db00678e1cbe6fe4351608e727025c7265b13285eaafa088f492a39e0"
+    },
+    "compilerInvoked": true
+  },
+  "treasury-pinocchio": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [
+      "warning: unused variable: `m_bump`"
+    ],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "c36b2912d3a88c5ae610b160003369d390a6c467da1d486ab038ef8e95e5cff1",
+      "Cargo.toml": "25c786d8d235197ffd8aab17b4222a95fa952b3f30cb68ab141d00a2365847b0",
+      "PORTING.md": "dd6b03ff1ec88083d08d0d8766881a8b9c75262ff73c0fb11715046832b87c1a",
+      "src/lib.rs": "85a1b7e3f82205d1b74fd666e220d2cafd2e0f8ed74c39652af0251debfd915e"
+    },
+    "inputs": {
+      "Cargo.toml": "1157171ff47c34df5358de001fe60579dfb8177dba0c45a548536db17de0ccd8",
+      "src/lib.rs": "8ee6f4e3f5418586a30eb9438748427d8e91a52e8446c984ee95a751c0f6d3a9",
+      "Cargo.lock": "4e9ba4bb62167aa45ff30173e4cd697f804e11296da67addf354375d9078452c"
+    },
+    "compilerInvoked": true
+  },
+  "counter-anchor_v1": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "222bbde6a657043ce2eb6a89be468b706876448d6bb1f8eacc2395ab319cc4e3",
+      "Cargo.toml": "bee2950ea131c4802064e3a16e9f0c5ff580ce27e3e9a539c93dd630db9ca151",
+      "PORTING.md": "ee6b05c09228899ba52a2a10bb19bb4667086933471c7c652cbc0f13a89638ea",
+      "src/lib.rs": "2c20b2896d86c49537923c59411da65c9246a4ea7574dfa8e91ef34d08c2fb98"
+    },
+    "inputs": {
+      "Cargo.toml": "38ba15e975b3061477d40002cfbec6160fcd463395e69612dd1b55c96af193a7",
+      "src/lib.rs": "9840a1f149db9ae22001523bf0a73bfffb87c9cadeeac1955875b66adb9d544c",
+      "Cargo.lock": "fcf083afaab9377b5d7254ffde9a9d9bf2637b364dbcf7d77e2c29fb139f4d4b"
+    },
+    "compilerInvoked": true
+  },
+  "vault-anchor_v1": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "c14363c4dd47d9c9551178319f567f7ada34a7144d32bb5d7a73b1d2d3163ffe",
+      "Cargo.toml": "aa92684fec10379e96be2d7ef72529b69612997ea3edfed78b1555816b991d3f",
+      "PORTING.md": "dd5786dfcafbe3a17c3dad40b218b92a29349a0ba4cc0703bd0c9682242b9c82",
+      "src/lib.rs": "d79fad462739422a376f70cedc823f9788a885edbe1a62356a79250588accfdd"
+    },
+    "inputs": {
+      "Cargo.toml": "b41fab9fa17e502dcac72112bf31b6c5d6213d90b107c263ff9b24e2e7d6c6ae",
+      "src/lib.rs": "fecaeab958556849b55ba012ee1656e8d77b334b6186bb2724f20026ea170f03",
+      "Cargo.lock": "a99a6ea394bd861b8b6d8dfa7f67c74f8cdd5c886d45036507ae31cd34ce85fb"
+    },
+    "compilerInvoked": true
+  },
+  "treasury-anchor_v1": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "da7016ac7a9b8acab6b3a870060fb9b59421c9af03c00179dff1a03fc3287109",
+      "Cargo.toml": "90e726b7aca7030a065d54d28f20a75d33dd01b0cfaf05b26c16ef2aa4d0fd3d",
+      "PORTING.md": "e7ebdf95d1a88db0c51fb07623ea1586b626cb2b291318b4fdda63c359721998",
+      "src/lib.rs": "77b977b4ab042c65a2046426bf3005196715e9e25b882371f6795ca7605bbb5a"
+    },
+    "inputs": {
+      "Cargo.toml": "fd4d79883eea3c0b4aff05df2a1a128e04338ba2de1fc82460395b636f473b78",
+      "src/lib.rs": "e56831b92f2d5f7ad0c9408306b20c63dda104abee297a2accc5cd6946e98f4b",
+      "Cargo.lock": "9ddd59536c09c33d4313591fdefb44a0f0137883223776a5ecf3103e26fa514f"
+    },
+    "compilerInvoked": true
+  },
+  "counter-anchor_v2": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "08861c9bd6ae0b96cf060c52983932e3b6d488174f9c9c7c81eea3be896d79bc",
+      "Cargo.toml": "72f6b03e0f7c1bd5cd809e50dbb1f02e31ec965277dc4bb8fb2297e95958cd65",
+      "PORTING.md": "4fec9d0b0627bc8b9c7e92ecbced4db7905a2ba10a0a654fc99b494a92a2e7bd",
+      "src/lib.rs": "3426494f474d728d90b5cec54e2da785dfc61a960f5895c43fd7d785f359bc2a"
+    },
+    "inputs": {
+      "Cargo.toml": "3bb21aa687dc4fe60927c60176b73c862c07adbb78e11d38bb6901961bd49140",
+      "src/lib.rs": "435a4327d6a3643a14638459a925388fd2933180bcefc24b8e009101dc872807",
+      "Cargo.lock": "1c98d5f9913305caee5e3e79ba81aa43073351c22725b54bd8d90986a60b23a7"
+    },
+    "compilerInvoked": true
+  },
+  "vault-anchor_v2": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "0a71cd8d035be1debad6e592996dbf1adb628739a792547e5d29d33fbdac1098",
+      "Cargo.toml": "c719b383ada4d2d99bd23cda200ef75f119f8344fe895e296c183277b50580c5",
+      "PORTING.md": "501eddde526e7c25aacffd67379514f88ecd3eaadcf6a8d947d1e4c68df8f6f4",
+      "src/lib.rs": "ec3d87762ff35f241546a60c3bf7386dfe302a3d6bc38909724482f4cd08bb6b"
+    },
+    "inputs": {
+      "Cargo.toml": "84bb47a84d9c2ca824a8181a124ce6994d5c138a16f7be2930673ba5d171cacf",
+      "src/lib.rs": "c631c7682561e175a688cabec5c63c82ac63953e1e57f124cf55e25805da957d",
+      "Cargo.lock": "34736277553ace3cdee6890484cf69567cb4d7ecbecd54eecdc5ebed87e4eb63"
+    },
+    "compilerInvoked": true
+  },
+  "treasury-anchor_v2": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "95947c6dc7d4182a4124ff0f42ace40d6ede1eb3b4209186f27c7f6e3235c170",
+      "Cargo.toml": "ae662dc11ad270b39ce6df52516efc76e7d68287d54c06971553868ca601f6b9",
+      "PORTING.md": "e4c0e2b3af971d922ae3ee015f627eb4cd2db82cb2bf2194582be74933583af7",
+      "src/lib.rs": "7efefbda09dc032afd431f9eda522c378cef199cbef334c54e42ec5d0a0bac73"
+    },
+    "inputs": {
+      "Cargo.toml": "45e4970e25e3f8e5bacde55f6aa2a8fba423915fd62cd9683b58fbbdf17a2a9a",
+      "src/lib.rs": "f52ef257855785e8bf468773282dd0405e02ecc861764adf03ae7a15aedc743d",
+      "Cargo.lock": "03850d90c48b239331b5e67f87d4f3c8740b7c1624fb504e09d67dc16068c0bf"
+    },
+    "compilerInvoked": true
+  },
+  "counter-quasar": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "93c7778ce711f66ad7aa1f468fed9d7fff4b8fd3774379eaee3d042ccda29c12",
+      "Cargo.toml": "b5b8ec4a5cb593d50ff53175ad9d69650c9ae8a2f01d9f7b5426ee0fbb8a8a95",
+      "PORTING.md": "d25f16c8c0e503caf9b5b4839e6766a74edb2daef3b668276d1ce322e0d289dd",
+      "src/lib.rs": "21fdd20f059b2780d81fd05e9204af9f192446f6de8b1eba8b4253450cc74cff"
+    },
+    "inputs": {
+      "Cargo.toml": "318690b502aca4d6cb1e029dab911fb66cb186f75bd1525724a2f64045844ccd",
+      "src/lib.rs": "0bf30b8e561283fefa31eb8ed8870933aeaca9750ec0f7ee774e3c7252b0314d",
+      "Cargo.lock": "86d72b93f75a111a1a7d08be9aaaafa6202f64c7b767d1c870fbfbdf4d290159"
+    },
+    "compilerInvoked": true
+  },
+  "vault-quasar": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "05a632486d3438babc56616dfd38a4569a0bc09940b360a1461a6a6b67d23fef",
+      "Cargo.toml": "bc408effc7989c568d6f6d8324dfd7f83abde7c4f3d3d793cb06642bd42f0b44",
+      "PORTING.md": "b50b142d4b39ad074ffcc156516c330f2c9e6511f99bbdcc09ce5d4125afe2b7",
+      "src/lib.rs": "003f3454cf392dca5c6cbd725c1d712c8621e5bce16ab08c6a8ba05faa03a37a"
+    },
+    "inputs": {
+      "Cargo.toml": "4af5a163e1a8818ad2bb7e5d66a1766b7c9fa758636e994d809a324f7b3a1363",
+      "src/lib.rs": "bef5ce4e125c4ac5e319bc75477756595b59fc558b8d46a3aa3516b75675e946",
+      "Cargo.lock": "9653999b1daf85c699046fa525af1d9d3695dee2dd7273a8269eddb122be65b7"
+    },
+    "compilerInvoked": true
+  },
+  "treasury-quasar": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "c3966dbbf1e9ed92aaafea0e63878c8844ae14cf6a90f974646761a5dc73b5fc",
+      "Cargo.toml": "ff61603d4e4676735273ad7daf045b1b8daa11d8538b6e5473b4aabbb9442359",
+      "PORTING.md": "db10f9cc6334aab9ab99e6c25f23b878c13e44cec8b0fabb11e4405cda0208ec",
+      "src/lib.rs": "a095a6db4a2797cc27e6204e709acd3cce535a605caa2c7bc6dc365a8cd80665"
+    },
+    "inputs": {
+      "Cargo.toml": "7dbe6dace6dd5336fca297a519c70f77a31e9114ad5d1b7176e1cfdb0e262508",
+      "src/lib.rs": "0549c2701aba46aa43c556ac75a41ed8e01090854b122346e0b50c5a3a7f871a",
+      "Cargo.lock": "edc2e2686eb4f8a7eed495d71a03b72275e308fee92138ab2abc26cacbdb095d"
+    },
+    "compilerInvoked": true
+  },
+  "init-minimal": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "bench/README.md": "9d86261fc93e4dbeb3ded424cc481400398eec5ba83f1197ead4db2bf281541a",
+      "Cargo.lock": "8dd428d9897db2f14649b1109862c11e838b647dd51d2d335627e39e9166eb61",
+      "Cargo.toml": "f9cbbdae4f699626098c80ef24ac056587acaf10c64a10cb99b58bb72ea3e4af",
+      "Hopper.toml": "ef571fd17385587ffafb772046ff9f16fb44b11434982fd12180f1342eb6d39a",
+      "README.md": "a8d0057a4530d335a22eed5c5c49af66e9294fb4cb3579e482afcd530f4abe40",
+      "src/lib.rs": "e127e8ed547db76e0f53dffd5775f7257b11f46fa87c82a255791fb72736ce5f"
+    },
+    "compilerInvoked": true
+  },
+  "init-defi-vault": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "bench/README.md": "9d86261fc93e4dbeb3ded424cc481400398eec5ba83f1197ead4db2bf281541a",
+      "Cargo.lock": "1032bd8c93f56eefd84e2b9ad10cc72f12455c10b774fa748d552ec745080772",
+      "Cargo.toml": "7990d5a56f177234bb68a35e9405005e058803b6ed9b2843fb4e7edd9087efa5",
+      "Hopper.toml": "6e4cb23e4ab18fe129111d00cb30414b3bfc14e2acaea2eed29c736a93cba56d",
+      "README.md": "47b86a10e7e5457a7e88e39e1c773762de5e7623769ad1ea84d04ceb6d54f8a7",
+      "src/lib.rs": "4ce9b1ad04702ffd49d81373afb1d7cc24441c8fa9e167799c8005ac9ef204be"
+    },
+    "compilerInvoked": true
+  },
+  "init-token-2022-vault": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "bench/README.md": "9d86261fc93e4dbeb3ded424cc481400398eec5ba83f1197ead4db2bf281541a",
+      "Cargo.lock": "b84392a75c9f9ad2616470079bb88b170dac7863ae95e2146b74caf2933afa78",
+      "Cargo.toml": "04aca283c7e2354d837052f7759c107a229869069079f2a42494499fd5149158",
+      "Hopper.toml": "9bc3c3726f25d133f46f1ddd8af11e779cd39cd5693885f60d0d9e6815adedd2",
+      "README.md": "378fe9fe97a6ecd737b16a0be2d63e8e8305c68b59e1c17b26c07e59fcabac4b",
+      "src/lib.rs": "52006c92c1b756a478f00c6b46361c8b30a48087c6d84a4d7ff6a538660f1ced"
+    },
+    "compilerInvoked": true
+  },
+  "init-nft-mint": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "bench/README.md": "9d86261fc93e4dbeb3ded424cc481400398eec5ba83f1197ead4db2bf281541a",
+      "Cargo.lock": "f3fc17f9d184aeaf1b268cdaafd316c412a43b46527d2209f571d0f59f43e6a4",
+      "Cargo.toml": "135a62093c1ccba2a4b0889a17c99b3cd67655feb8d1945510adf73dff09839b",
+      "Hopper.toml": "50161f7f03954fab6d5cbede16a9fc7f995738952d1ec2459873e524815ce1f4",
+      "README.md": "2cbcf1aaeaea1142bae74c72b5fda7965684198c25fd7b726603095d815a4e75",
+      "src/lib.rs": "883d02f8fcfc7d6c79dfb3f36f3db03a73ae815d81999aad312cd0275dc2fa53"
+    },
+    "compilerInvoked": true
+  },
+  "init-quasar-port": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "bench/README.md": "9d86261fc93e4dbeb3ded424cc481400398eec5ba83f1197ead4db2bf281541a",
+      "Cargo.lock": "2a68bbdd58b5a22b5a1eb8257e67e44a3d78cec41179e6a751da7a36f822880b",
+      "Cargo.toml": "221283ae057bef27250dc9563cb4bff00c6c2acaea130caa8b816726e69ac0a3",
+      "Hopper.toml": "48d7af4080b6fe68c0c848ad33bd53ebbfcdead48d495bd07b87c7331705014a",
+      "README.md": "2c62b92499d0e90756ccc4f170740c902ffd2adda40038368e6a9988fb32398b",
+      "src/lib.rs": "d882d5cf09a1b2c76c8c74c96e36d57e73c19a9634fd8b871101b2a970317984"
+    },
+    "compilerInvoked": true
+  },
+  "local-assay": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "3764abd7270140d2b1cdb85445447697fab693a8523f84283c9f3e8e478f4177",
+      "Cargo.toml": "9453ae4472b7a470157f490adaf3812c4265886b492146053c24a33fd17ef079",
+      "PORTING.md": "0f3779616827a24e900a3049ed45ac79c8cc68c2271f38ad9debb18daad750da",
+      "src/lib.rs": "16e32f330837992af0cdac77d51028904711e1075bc61559788d54cdb9c6722f"
+    },
+    "inputs": {
+      "Cargo.toml": "17e5274b3006720edfc8a2159a8c878e3502544d729b0577818beb8f7e5c4ae3",
+      "src/lib.rs": "b663f5e6ee835d3fff6ec964fbedd59deb1c29b5c7ca037297454d8178f4f5f2"
+    },
+    "compilerInvoked": true
+  },
+  "local-bellows": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "995ae463c832cd07d32e6c8449ed3b97745cadd11e12db100ff14684b7cfa2e5",
+      "Cargo.toml": "23b4dfc4891b98bcba9872573fcad1b21017380fe0200e5cf96a64f3ca0e2c05",
+      "PORTING.md": "e65749bc723b953e542329bf7e632c006b4c75941cdafec149dff526c9374bcd",
+      "src/lib.rs": "d834acc7a11ca6c0caed07102fc0f03210b40ad4a31b38c6c92173075ede4515"
+    },
+    "inputs": {
+      "Cargo.toml": "f7edfad19f578b09085ec582552c94dd8ab146c30491ab9824d18551aec17d16",
+      "src/lib.rs": "a54cd503a5b2f13158fcf78c012c0be4a65e1b1d4dd0761810adb5e0e5b40248"
+    },
+    "compilerInvoked": true
+  },
+  "local-foundry": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "8226e74a4682ee94f5b3d17cc057b362fbd89845364bd0e6dd8ba0b08535c313",
+      "Cargo.toml": "ed04e4e759e61c6fc728767e9ab23c10113718db8a5d44af884131d7dbeb6002",
+      "PORTING.md": "5d6117f6db02a0b5a79db53c112b99b2a3cf4699577785330d8548bba0028233",
+      "src/lib.rs": "06a1ee520e436216f04920db5a118597a20aa6a3302dcbefc156cca1f70f485c"
+    },
+    "inputs": {
+      "Cargo.toml": "847d120ca3029a914addbc1c6e32554ae0e0ac5554e656a975c39904894706a9",
+      "src/lib.rs": "a347ee98ba940fe4f6b164ddf7af28c685ef5e53be8cfe41169d14f1dd7668ce"
+    },
+    "compilerInvoked": true
+  },
+  "local-gallery": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "b50672de394e9313afb890f3ed37d58a42a5e9900533198105376408153578dc",
+      "Cargo.toml": "c67fcc99d4aa759732f126b3a3f87d5f6249b2e857c0cdbd60e6909c18d21f6e",
+      "PORTING.md": "5cb7d777eb77dac1978b7f95a0196f09abb66602f0566e800e9e5c45b8526098",
+      "src/lib.rs": "6aad7fded0ed07061e64f1ec1cf6f6eef236664d0701f8cb8d0b2931c964fc11"
+    },
+    "inputs": {
+      "Cargo.toml": "785b8af533037624d458424a9e0107b73fb3185ee22ca036a206999cef72416b",
+      "src/lib.rs": "07531f0b1c2a5915d8f453c9982963fbca9204a0a3d7f7efa98e4ca8fcfcaee6"
+    },
+    "compilerInvoked": true
+  },
+  "local-guestbook": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "b809c8123c314c00df78693c59473045c15f6e9a224b5c1caaa3b7e633cd27f3",
+      "Cargo.toml": "6907366978190be7861b03cfdc24621caf1d3b8d04fb1c8ebe1d07e9fab022f2",
+      "PORTING.md": "91814b2009f41898abfbda7549f72f0e27c9556c7cd26046e07a4a6027325b25",
+      "src/lib.rs": "75cc0b04e0021bb4c9a405d8fd932d154c161f42e2290a336f5ed394208a46b6"
+    },
+    "inputs": {
+      "Cargo.toml": "4cce3dd660401de8eb78fb100ebd110b75e49fc9416d9ad0fa8af1457c982599",
+      "src/lib.rs": "a14dccd45bc6da84e16ff20e338764c0065af079881bba71e92ecbf350fd923c"
+    },
+    "compilerInvoked": true
+  },
+  "local-kestrel": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "bba7c3d456a32c0b3b394d260478e47e44387832ca0cdc9aaeb9f1d408d761ea",
+      "Cargo.toml": "37468f2d3b119013cc3436b7478f3bed142f6378a4e5e0a36ad6d013ef2a0f22",
+      "PORTING.md": "41dacb240ce573c080d574ec9fa2b39aaf58f94db50abdd94374e9dd1dafa135",
+      "src/lib.rs": "ac6054d791bb6db0ee2e583192dc5b4f47e7cc500440ebb964668d471e385cfd"
+    },
+    "inputs": {
+      "Cargo.toml": "9e31d294b77bd5800ebb9eb057b0f9052488b5e55a1d9c1aa4ae29be1ab96b4c",
+      "src/lib.rs": "e745a1d913c38c19425aa4efc8a6869b4c2bf113bdd0a9f9bb3be44d4ab9cc03"
+    },
+    "compilerInvoked": true
+  },
+  "local-kiln": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "920b499fee9cba5d5270043bd140046d053ac1c2bf7a0bb2fb00903962e91bdc",
+      "Cargo.toml": "acc2c4ecd4ac0c1db76bacb3783435bda32e7432406b47e7555ebedfcf2dcad3",
+      "PORTING.md": "3332bacddc4483f9bda2c46563168bc1727759d1afa2f5c7742057676c4ba0d5",
+      "src/lib.rs": "a7ef923eb3ecbe50df816c55f668cb4c4d278f5d999d9a434c98d00488c06d55"
+    },
+    "inputs": {
+      "Cargo.toml": "95dcae489ede5886a104100dd0b2cd3515396d1db501525c099d93102c1300fe",
+      "src/lib.rs": "1a8ff71b98d6c547607c0c34872b5558cf13000360b537ed4b65418dd7b7b063"
+    },
+    "compilerInvoked": true
+  },
+  "local-lantern": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "2ebbe6d8d378645e7a037bd4254409f348acf84e81c0a1995200a3e3f1f0476d",
+      "Cargo.toml": "29a669812378b4937000f45b2436662875f98a044e3dffbe2f404c1693bd8a06",
+      "PORTING.md": "b7e2678399124d1129e35776a111c3902364821085aa8b5c225da79eb4935f5d",
+      "src/lib.rs": "c3bb4dfec274edcd9506ce762d4d49e659e82e1fcb4923fe0438bc4f03d7f359"
+    },
+    "inputs": {
+      "Cargo.toml": "527e17de8358b3352a43706ea6a1c15402b5ce623cc2e29bb606bd0932781f46",
+      "src/lib.rs": "8d91ade0b6ed4050430e9422f7d7760bf133aa111937bd02a86e05ae654916fd"
+    },
+    "compilerInvoked": true
+  },
+  "local-ledger": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "318562d0e41459f09216ecfc23d65f8ac558c3989c081af9e357804f13d50128",
+      "Cargo.toml": "78ada01ba866000dd64b974fdc7324c25615c9c3606a90ac59f69c6c3c8e23db",
+      "PORTING.md": "dfec74faecc17f50bfcbabbf4e9a4e8239e0c8337cd1f34574d135f7d4ac8348",
+      "src/lib.rs": "5531c4eb087d89d26c0330f05e0e88579392738e8a62dbb46ead43f6dc756a61"
+    },
+    "inputs": {
+      "Cargo.toml": "824334663b179100a4b2eb5f2eb98fc42bfe8349277c8ff71a7b21520e2c7c0c",
+      "src/lib.rs": "79718a00c86e6aa44b6a19cebba4de1d721eb33be7310d10180e978d4ebf2a2c"
+    },
+    "compilerInvoked": true
+  },
+  "local-orchard": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "feaaef2abb6948eec01190d1f2575c09840d6fd958c8601cd915fdf3f4ccd832",
+      "Cargo.toml": "69abecf5e2224782c80ab8e77ff5c566dd02f964598356ac8bbee6fba1b21da7",
+      "PORTING.md": "8136c12c50e1945cd21b556b84f88a487ce98f16b0b3c0c86624ef3224f01caa",
+      "src/lib.rs": "b4f0385ec04033455cc435db168dd37fc1be72b121ae26f933972d227f71a9fc"
+    },
+    "inputs": {
+      "Cargo.toml": "b5b313fd5974eb5929e80a4fce71ff6a9750fce4141d123c2f8604f55c56e023",
+      "src/lib.rs": "de97e046b7887001feb5c380d085c0de69affed515779ee7bd255312f929d43b"
+    },
+    "compilerInvoked": true
+  },
+  "local-pair": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "d2585c54c4fed1f2d6c853290e1f95c9b2aefd2d082d038c02257dc9ec2d129e",
+      "Cargo.toml": "0c0f19505ae9be1b694d35fed6801419ac28c6e7c5ddb7b2101ede6df893b5f1",
+      "PORTING.md": "e0395f31a87d53e52f315981a7f63aa3ae1ed72ffb1d56a5607bc3253e73cd02",
+      "src/lib.rs": "b4852a4993c29f06f2a326c424c29991d99a84233b700e18acd13c7b4ab65e03"
+    },
+    "inputs": {
+      "Cargo.toml": "bb28eb5c9d1b9455849afa4c90a89a689fcf97e19bc12118c8523ea6dbff3487",
+      "src/lib.rs": "799e13197e147469ff1a76f7ebd2c03715a7fcab1af270419743cd1e07865d39"
+    },
+    "compilerInvoked": true
+  },
+  "local-pantry": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "4cd40ce07903d0265be33437af508b61a01f248e0ee2a3f4cf853ea741584b64",
+      "Cargo.toml": "3b59e9f4f3f1369bf62904a8892a5c606bf05e4b2839314156a85bcd89505dfc",
+      "PORTING.md": "24a42da9e70c08a5ffffc0c8fc9846797b4be3d2ae8873e4a08c44d79f382022",
+      "src/lib.rs": "8fca533fd39194226402c0579f0b1416612848bbd215415206738c64d1fd50eb"
+    },
+    "inputs": {
+      "Cargo.toml": "7e84382153d5e0f5e74b7b2e72ef6f4fa77afedd03e345c7e3baaddea4a39662",
+      "src/lib.rs": "ba808ce50a01f772735cb37dacdcb1fc44b8953a9643fbbd5ea764ef80ed7a1c"
+    },
+    "compilerInvoked": true
+  },
+  "local-payroll": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "b7159edc05f5df4c864c85b7c2457fa2494b41c9ca04f5d6d85ef13382ac0e5a",
+      "Cargo.toml": "9518ff4214158fc8f92c8e7973974d2ea0ad03f22d321e8534015089311c1065",
+      "PORTING.md": "68997e52bc037570976001aa1f7784e3c95859b556d6d0e9fab8c7d9e0973420",
+      "src/lib.rs": "8758eeb8f1a5c76ba41d89b237a94f6d29e1fc825e088b89430344b2e773cb5c"
+    },
+    "inputs": {
+      "Cargo.toml": "19d808fff5b102e85a7877d23bc4a45412445b332f77037c9cdddfdebf95f07d",
+      "src/lib.rs": "86ae294e536e6fef999f15834d84e0e5ebcf622fe9b060b3b9fb5260cc5dc50f"
+    },
+    "compilerInvoked": true
+  },
+  "local-plot": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "3aa6f7ec981a3a9883717d52bff2e75607cae1c238e73046c18ed1ed54c9e02d",
+      "Cargo.toml": "40afe1657912ffda312b80f99d9b104745020fc847c275026968218757137bf1",
+      "PORTING.md": "09b1eaacbfb718d647398feb6ebe6697b53da705feb3cec9c27346e5ae85a4f7",
+      "src/lib.rs": "0fa3f2ce021a3e83ccf46fdab787d8d2d3d2c050d24484ef17607fc807699aa5"
+    },
+    "inputs": {
+      "Cargo.toml": "a5a42774c785825ab1005b8e1aef5be79bc881eb45d2c3afdae6ca02f221b21a",
+      "src/lib.rs": "fc12314f3d76e3335fa7051e5cee2ffb50d8c5048428e82f262433e0820c8404"
+    },
+    "compilerInvoked": true
+  },
+  "local-relay": {
+    "translate": 0,
+    "check": 101,
+    "errors": [
+      "error: hopper port: grow \u2014 Check writability, ownership and permission to change the owner before calling `assign`. End every",
+      "error[E0133]: call to unsafe function `hopper::prelude::AccountView::<'info>::assign` is unsafe and requires unsafe function ",
+      "error: could not compile `relay` (lib) due to 2 previous errors"
+    ],
+    "warnings": [],
+    "compiled": false,
+    "outputs": {
+      "Cargo.lock": "83baa436551110335447a9ef5a7b3c855d9ca5ddb9b489c74ce354451f92c352",
+      "Cargo.toml": "4c21de542a1ff1baf2101c52541c42169e89b397d1470e840689c71ffb67fc44",
+      "PORTING.md": "e6dda5d6032004cd38a53d18380bc91465758cb221f3f33e435ae70dbf781ea1",
+      "src/lib.rs": "805dff9e961e4595133e1a76497450b4d6bd877bf6acf726852af0a6a4d0a191"
+    },
+    "inputs": {
+      "Cargo.toml": "af95290103a3444420dbb3cae2944bf530c4a0b603b83177bb9fe9ed5cff042c",
+      "src/lib.rs": "58fbd3369b92ba526979afcc0e4dd5ebf9a4d8cd97ada11213b01322d96fec29"
+    },
+    "compilerInvoked": true
+  },
+  "local-sluice": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [
+      "warning: variable does not need to be mutable"
+    ],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "aa0f59b7f0642ee804180ec35d378d7c74e6163d263a400c6b097c8716530930",
+      "Cargo.toml": "5c81b9936b594b5aeef4989cb8ff1a7285b0b520834182930a05fceeda07e77f",
+      "PORTING.md": "2d822d426158e790c98de14c4df9a09dc56ef4d86d1536f24362bc33ac9867c8",
+      "src/lib.rs": "447bd488d28d696a205a120a850c3906c3375e5b4c82e3ba35756b03886f26d5"
+    },
+    "inputs": {
+      "Cargo.toml": "8ccf083b9fa52c814940bde846d0366633a9f502cb5bcb22ec4fb94b08c1aa1c",
+      "src/lib.rs": "e7c75ef495e3120750ccf4ccc23403ca0d7019528a99ce6a4c443977b2c036d5"
+    },
+    "compilerInvoked": true
+  },
+  "local-stamp": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "5d50bb71106ecd78efbfeb9e09616da3e4a71c59ffea7e81bef52693384dc0cd",
+      "Cargo.toml": "9e282dabc7e6b15e10275a436b1f8e86a6863b29f1b078d2643fad2e8397e866",
+      "PORTING.md": "7a3f1abbbb6042348344da0891380294b59c1b923ae75b6463ecd140d2a3e27b",
+      "src/lib.rs": "8df269f45f4681a7c0b119a1121d3992495ccd7bb25ae3be0433cfcb65ea7636"
+    },
+    "inputs": {
+      "Cargo.toml": "77709898e0c997bf311841b826365c156f13b25eb91a7f6f28049c128aede6de",
+      "src/lib.rs": "fa4aca895307d19ec2678aab2f8b8c31754bb8ed6e40e5539b4b8afd3cf5f9ed"
+    },
+    "compilerInvoked": true
+  },
+  "local-tally": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "afbfc9dfd760aa1d03e444ad1cb404dff666b79b9d9d64c3ffeae0efcb91af2a",
+      "Cargo.toml": "3bb4ef85babea56b9f10334433f6be2b6e33486389e779d4d4d137ab08ac2bb9",
+      "PORTING.md": "0a514953844bc6dd52e5483e43b90da864da063d4f058ad9d85742e4dbad1577",
+      "src/lib.rs": "e55fa2d593310c6f09b4bab2bfb0d46122277aa50c6c8e340a50a87d4cb57947"
+    },
+    "inputs": {
+      "Cargo.toml": "b11317397d8f99f53662bb946b5191996d9fda6bd5dc905fe9d16c60231dfdfa",
+      "src/lib.rs": "b4c7e74f98233bbfde49dc3c4711aab6b2a22c2705203b41973fa90ec017d2d2"
+    },
+    "compilerInvoked": true
+  },
+  "local-tipjar": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "11241ef65f46f130c9afd6f5f72f9b3faff0c3e22ba696fc00dd2c1e8ced5450",
+      "Cargo.toml": "5ecc42af8d50009ecb87b5f87b12b3c30578888a4893039d47cb9e8f50a15b9a",
+      "PORTING.md": "fe768c643c0ee4b8e0162de54d5f8aa294a0f3b43acaece4dfd1e5d762a6a868",
+      "src/lib.rs": "25bae344804672bd84633a93b4d531daa282fa666db80866549658d0df8b97e3"
+    },
+    "inputs": {
+      "Cargo.toml": "7d7a181d69125d4ed94f727920920767e8e1b63f698e46aff30781a6db074b08",
+      "src/lib.rs": "fc462d805978088ce40d62887cdb576cd3b5e4573ba756e21a74e23f099718bb"
+    },
+    "compilerInvoked": true
+  },
+  "local-tollbooth": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "6104afae02ceb8ed392ebe68b0f54571e0f013cd66884f92a394d4f0acdf8bf2",
+      "Cargo.toml": "a927f3dd1dd9d3a3cb6801ea6ed3db0634563ed4c06ecbf269edcbf7469f1b5c",
+      "PORTING.md": "a12b92f49d51f472dcd606b1d8300b24249e3d69d96a4289d1ce06740df05d94",
+      "src/lib.rs": "cb316713f761b39f3660f14c21cdfdf58dfcb55b5be0c3de4150281d6b8e5e8c"
+    },
+    "inputs": {
+      "Cargo.toml": "3ecd89eca6c1a68bec72e9f9ee5971cbcb8d38bab5308db8a52e23548fea26a8",
+      "src/lib.rs": "75829b2294ed704723468d18411efa031e5965141469923af596e88dc8f67693"
+    },
+    "compilerInvoked": true
+  },
+  "local-wage": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "d19f13a725d758fe69ac167fb309a8d6ae5a84c426a4123e9ebecc026fcbaa62",
+      "Cargo.toml": "5d81363e0615638f5ff2f060a662bab60cc7d753a86585fa7efe4d7a107f3ccd",
+      "PORTING.md": "9160ac0d00f76a2c652e4bfebbc5e1a1274752ebf6ef9da94eb11b6692116e68",
+      "src/lib.rs": "062f14d532a770d90788b44a65ce11d535aede68d3ddd1933c52448957ab6a7f"
+    },
+    "inputs": {
+      "Cargo.toml": "0973ebfddff6bc6cb69b26c7d6dfd9dd103a67d760909b2727b035e657453d21",
+      "src/lib.rs": "2c0df415ad45fdc2f23afd2d4d65e30cb7e514f2897c0c5d4a89ac9313a75e49"
+    },
+    "compilerInvoked": true
+  },
+  "anchor-token-proxy": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "d3ac49e0aa07595f066216c8e252256f5adccfdef74b2331a290ac1ae2c2821c",
+      "Cargo.toml": "74fb21e5e12ef2aeb13adad98484d7092360ad6dfddad4ce1bd9338030cfe23e",
+      "PORTING.md": "cf20aef714eb2146b65c74cc77b361c2bdcbce7babdf360ebfbd74def93d77c5",
+      "src/lib.rs": "3e8ae688f534a4ea0d99197c75df8ca9dd4a6b95c253d8e2444f94aa0acf6192"
+    },
+    "inputs": {
+      "Cargo.toml": "2a972ce5d5cfaa4679648322530489adcf4931a1460216a92956bed67eb5d9be",
+      "src/lib.rs": "c04fc0d8039a229a4834cda675957a59e3fd0641b7e36096f10c69c73ec084a4"
+    },
+    "compilerInvoked": true
+  },
+  "anchor-escrow": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "9764f4662eb4771586af5a9c497d667ebaf55d91dcaaecf960283fb4e08678ac",
+      "Cargo.toml": "eff283439cd1ee7ed2cf73bd9ae3c0d7d46c0f8f153f57b42e3e1593a5eb553e",
+      "PORTING.md": "ba35aec58539689e285623d26ea10e254a83c0040d126ede18d73dc9224e3d0c",
+      "src/lib.rs": "6e08f5360907663b48641bd0851b739ccaa4da18fa78171e770ef19519d15929"
+    },
+    "inputs": {
+      "Cargo.toml": "7d4effba9d9a237e188e9be1bd1bc8672b9135b81585099b2cb41099dee9d4fc",
+      "src/lib.rs": "b4db1c209756b1308744ed19126d9daa668a28696164734690d15019f0f0e6f9"
+    },
+    "compilerInvoked": true
+  },
+  "anchor-zero-copy": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "9653af257202f043b32ede0aea9cfd44f9cb69c20ca7cab8a88331c2fe94d368",
+      "Cargo.toml": "13f0b8ca1a5038af0a55c5496fdabbfdfee26a12d92b6188a54eb2a35e259e94",
+      "PORTING.md": "c60e79e18a004c1af138d468190355dda5822f56e660a617ffd320817dc92c0b",
+      "src/lib.rs": "ed479bd97ed08fc6fe2e2e7c68563975bca908dbcbc51c3c6cf26e2c4089d432"
+    },
+    "inputs": {
+      "Cargo.toml": "565b582f351b7631144c98063bb9641974708d97677b5df2b28731830717f9ba",
+      "src/lib.rs": "935df27e717cda5a6e12959719973b4a27e7684e5da00630df8d28c1cdef3f3a"
+    },
+    "compilerInvoked": true
+  },
+  "anchor-chat": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "804392243f9460721c3d19366efb9c1ef1bbd35cdf9022e107519e2a764a0468",
+      "Cargo.toml": "b0fca1c899297b5320f3d489be4467766607c3bc763efdf2d78ff62c60b20b95",
+      "PORTING.md": "3c5b71041c78582304b290c6fdce9182d6b5bf5d49fda12034c2aed829ce8211",
+      "src/lib.rs": "420cc5bffe6379102aa38c956e4e5657a16ac87bb680545ce6a5257afbb9431c"
+    },
+    "inputs": {
+      "Cargo.toml": "b6de690c62f50e51e953736baa2bef84bc4d86970c12d53d252cc64ae4cb2a8f",
+      "src/lib.rs": "e92672a2c9e3033fdcfb0f93e61edc72e4d12d86aa98302f04c0d9e03fd684db"
+    },
+    "compilerInvoked": true
+  },
+  "quasar-lamport-vault": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "fbee0b5477cf6b6df31026745ac449a32bac50579fae57da28cdc8c65ce04cf9",
+      "Cargo.toml": "6fbac1b2071e7cc8964d413e2bd83ad5b29c1dfe2e4a27cbccc938cb41649c46",
+      "PORTING.md": "3253666664cf01f6f8470a6207c76054fa9103b8f673046d657f66bf68ca410b",
+      "src/lib.rs": "d15ace4defedfcfcfd3dd3c5a6f7baea65223a99f6fdf6f3b46b4102c0943184"
+    },
+    "inputs": {
+      "Cargo.toml": "92c240e380b22231f7819e1dc31b603b58c3bddb8937de93e9c3f416a24c1627",
+      "src/lib.rs": "5a025194a4d884012b1d525877fd88753740c401c84a7d07a69218e7eb9fe63d"
+    },
+    "compilerInvoked": true
+  },
+  "quasar-vault": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "dd69637da8c5a81e8069f854b8aa11da7e69b9b91d73704d83e7ff04aefc04bd",
+      "Cargo.toml": "96f3e4e54feace13f4d4f4462273943c02d0ae5f1275f29622a33f47bee0c73d",
+      "PORTING.md": "7290febfd0b72602e960dd9aa144eb060075d39042c61ad13f3bf1b45b646bf8",
+      "src/instructions/deposit.rs": "c98fe9a4cb3e131130e43bf17bc127775a2945413691a4bff753124aa546926c",
+      "src/instructions/mod.rs": "20182bcc1ead2016b1ceb9c14f93922b31f08c4d2c6d8960014af80fdd7196fe",
+      "src/instructions/withdraw.rs": "f654c7bc6d77112c7ed2f71c4ac1fed12d75439fe06c16f5b4c2a3e24c98dab2",
+      "src/lib.rs": "072752d767f3cb5cc0a7c255a52cafccdeb7ec768cc613cf28c6a84ee0dff69a"
+    },
+    "inputs": {
+      "Cargo.toml": "ab9c66987d55bf9961b55c62c2a8270c59f9eb50f9f0ffd0610afe5ca48200c7",
+      "src/instructions/deposit.rs": "9c6b0c5b22b04228a8b0acff01f9b7ac347932f470fd04b1be3436ae29d2db8c",
+      "src/instructions/mod.rs": "20182bcc1ead2016b1ceb9c14f93922b31f08c4d2c6d8960014af80fdd7196fe",
+      "src/instructions/withdraw.rs": "cf794aafb774d05dcdd0b6183196f71fc5f39262dc362a5a68a6e8666bc557af",
+      "src/lib.rs": "109eb64d65460012ec892045d09e519965766de8ce91d1feb6077b9e50733f65"
+    },
+    "compilerInvoked": true
+  },
+  "quasar-escrow": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "cc45eb71b431f3a84979fcb3f38b4b490faa164181d171ca6753ffa033207309",
+      "Cargo.toml": "8659a2d6075d82ec9391516e12424da1e4d898bb96f4ace52b4a6d1100d01f62",
+      "PORTING.md": "5f4ab316cd369966f350dcf1265a0eee93e1087244474788452a0a9cac398c45",
+      "src/lib.rs": "4294b32851a720cd0be4b844d8541370f0916a4c08511499208df3bc09c76b88"
+    },
+    "inputs": {
+      "Cargo.toml": "81e12d99bee826d070894ceccb2fc2f2b8bfc3fca18e5daebc775b7eaa81ae11",
+      "src/lib.rs": "8c2fedd23f1a232a4b95d8b6be487e9ecb5e5410b7a5e519eac01eef50a8b2ce"
+    },
+    "compilerInvoked": true
+  },
+  "quasar-amm": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "c27a81ba162f90556f83f5c0928ba0cff65a661d8b491c9781ef0af8e0c1bb56",
+      "Cargo.toml": "0d5661b80a45c0d1c4accd7fee1795251e9356e258c7269a3063c2385338f5d1",
+      "PORTING.md": "35680676600e712515a48dc12cd02d0dcef3c0a310d22e168650fb0663545c8f",
+      "src/lib.rs": "bf0a9f4b4db25a6ab3b3874db11cc5465ed24d35f1b3df7e1bb656879ca725cc",
+      "src/math.rs": "0bdafc00a7503a3e42b60d5b9337284cf812c8bdd366d17e3785491d4db6250a"
+    },
+    "inputs": {
+      "Cargo.toml": "6cf3bb3234ccce07cf8b56dd02608e197e29c8afaf60c53b914a5813a7de5617",
+      "src/lib.rs": "71339a0dbd4f344547b673772fc5b19928f962966cb0ddcb5cb366e563254c57",
+      "src/math.rs": "669130cc366487516d9758ff907ae2309851ed5af33b54b066f2b60e7513ee58"
+    },
+    "compilerInvoked": true
+  },
+  "quasar-multisig": {
+    "translate": 0,
+    "check": 0,
+    "errors": [],
+    "warnings": [],
+    "compiled": true,
+    "outputs": {
+      "Cargo.lock": "3d37aea591cc4d83d83e60cfe6c829102677b73ce65a9f1c7aa11fb19de6e9a2",
+      "Cargo.toml": "c9852f5b9f565e2c7a128726143971def57699f5d7fec51fd4cdb07b2ca4a362",
+      "PORTING.md": "1392d4548c46c2741aaae30e059c6b05cd549cdea78bb34d578779fc6dfe5263",
+      "src/lib.rs": "2fb5dbd7b406bc0088a61328fc82bb7835c4cfed7071994edfe8dc3558ec53e9"
+    },
+    "inputs": {
+      "Cargo.toml": "e1bb0fec31510e7f29e61b9041870fc32e32267296c7d99198b86716843f6801",
+      "src/lib.rs": "fd35ea73faa3a9ca5cd1eada4cc958dcd63fcc613b3b947af2bf74df79d63b0a"
+    },
+    "compilerInvoked": true
+  }
+}

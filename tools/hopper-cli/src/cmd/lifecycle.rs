@@ -1697,7 +1697,38 @@ fn scaffold_project(plan: &ScaffoldPlan) -> Result<(), String> {
         ..project_config
     };
     project_config.save(&plan.destination)?;
+    keep_scaffold_buildable(&plan.destination, &cargo_toml)
+}
 
+// Let Cargo resolve explicit members, globs and excludes before deciding
+// whether this scaffold needs a workspace of its own.
+fn keep_scaffold_buildable(project: &Path, manifest: &str) -> Result<(), String> {
+    let project = std::path::absolute(project).map_err(|e| e.to_string())?;
+    if !project
+        .ancestors()
+        .skip(1)
+        .any(|p| p.join("Cargo.toml").is_file())
+    {
+        return Ok(());
+    }
+    let path = project.join("Cargo.toml");
+    let result = Command::new("cargo")
+        .args(["locate-project", "--workspace", "--manifest-path"])
+        .arg(&path)
+        .output()
+        .map_err(|e| {
+            format!(
+                "Cannot determine workspace membership for {}. {e}",
+                path.display()
+            )
+        })?;
+    if !result.status.success() {
+        let message = String::from_utf8_lossy(&result.stderr);
+        if !message.contains("current package believes it's in a workspace when it's not") {
+            return Err(message.trim().to_owned());
+        }
+        workspace::write_text_file(&path, &format!("{manifest}\n[workspace]\n"), true)?;
+    }
     Ok(())
 }
 
@@ -1724,15 +1755,21 @@ fn normalize_crate_name(input: &str) -> String {
     output.trim_matches('_').to_string()
 }
 
+/// The `hopper` dependency line of a new or ported crate.
+///
+/// It keeps `hopper-lang`'s default features. They hold `simd-0449`, the entry
+/// path that takes the accounts from the table the loader writes, which is
+/// the build Hopper's compute and size figures are measured on. Turning the
+/// defaults off would quietly put every new program back on the account walk.
 pub(super) fn render_hopper_dependency(local_path: Option<&str>, template: Template) -> String {
     let features = template.cargo_features();
     match local_path {
         Some(path) => format!(
-            "hopper = {{ path = \"{}\", package = \"hopper-lang\", default-features = false, features = [{features}] }}",
+            "hopper = {{ path = \"{}\", package = \"hopper-lang\", features = [{features}] }}",
             path.replace('\\', "/")
         ),
         None => format!(
-            "hopper = {{ package = \"hopper-lang\", version = \"{}\", default-features = false, features = [{features}] }}",
+            "hopper = {{ package = \"hopper-lang\", version = \"{}\", features = [{features}] }}",
             env!("CARGO_PKG_VERSION")
         ),
     }
@@ -1841,6 +1878,7 @@ fn render_lib_rs_nft_mint() -> String {
 #![allow(dead_code)]
 
 use hopper::prelude::*;
+use hopper::hopper_load;
 
 #[cfg(target_os = "solana")]
 mod __hopper_sbf {
@@ -1924,6 +1962,8 @@ fn render_lib_rs_token_2022_vault() -> String {
 #![allow(dead_code)]
 
 use hopper::prelude::*;
+use hopper::account::TypedAddress;
+use hopper::hopper_load;
 use hopper::hopper_token_2022::check_safe_token_2022_mint;
 
 #[cfg(target_os = "solana")]
@@ -2072,6 +2112,9 @@ fn render_lib_rs_defi_vault() -> String {
 #![allow(dead_code)]
 
 use hopper::prelude::*;
+use hopper::account::TypedAddress;
+use hopper::hopper_load;
+use hopper::systems::{find_and_verify_pda, SegmentBorrowRegistry};
 
 #[cfg(target_os = "solana")]
 mod __hopper_sbf {
@@ -2240,6 +2283,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn nested_starters_keep_workspace_membership_only_when_requested() {
+        let dir = crate::sdk_dir::Staging::new(&std::env::temp_dir(), Path::new("")).unwrap();
+        let parent = dir.path().join("Cargo.toml");
+        let workspace = "[workspace]\nmembers = [\"programs/*\"]\n";
+        fs::write(&parent, workspace).unwrap();
+        let manifest = "[package]\nname = \"starter\"\nversion = \"0.1.0\"\n";
+        for (name, independent) in [("programs/starter", false), ("scratch/starter", true)] {
+            let dest = dir.path().join(name);
+            fs::create_dir_all(dest.join("src")).unwrap();
+            fs::write(dest.join("src/lib.rs"), "").unwrap();
+            fs::write(dest.join("Cargo.toml"), manifest).unwrap();
+            keep_scaffold_buildable(&dest, manifest).unwrap();
+            let actual = fs::read_to_string(dest.join("Cargo.toml")).unwrap();
+            assert_eq!(actual.contains("[workspace]"), independent);
+        }
+        assert_eq!(fs::read_to_string(parent).unwrap(), workspace);
+    }
+
+    #[test]
     fn crate_name_normalization_is_stable() {
         assert_eq!(
             normalize_crate_name("My Hopper Program"),
@@ -2271,7 +2333,8 @@ mod tests {
         // the dependency line.
         let dep = render_hopper_dependency(Some("../hopper"), Template::Minimal);
         assert!(dep.contains("path"));
-        assert!(dep.contains("default-features = false"));
+        // The defaults stay on: they carry the account-table entry path.
+        assert!(!dep.contains("default-features"), "{dep}");
         assert!(!dep.contains("hopper-native-backend"));
 
         // The NFT template adds the `metaplex` feature.
@@ -2284,7 +2347,7 @@ mod tests {
         let dep = render_hopper_dependency(None, Template::Minimal);
         assert!(dep.contains("package = \"hopper-lang\""));
         assert!(dep.contains(&format!("version = \"{}\"", env!("CARGO_PKG_VERSION"))));
-        assert!(dep.contains("default-features = false"));
+        assert!(!dep.contains("default-features"), "{dep}");
         assert!(!dep.contains("hopper-native-backend"));
     }
 

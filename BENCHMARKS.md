@@ -2,6 +2,13 @@
 
 ## Agave 4.5 baseline for sBPF v3
 
+The [December 18 replay](audit/upgrade-review-2026-12-18/README.md)
+matched all 28 pinned programs and their accepted calls. The
+[direct source ports](audit/upgrade-review-2026-12-18/scorecard.md#direct-pinocchio-ports)
+use the original Pinocchio layouts. They matched or beat their own originals
+on 9 of 17 CU rows and two of four ELF sizes. The tables below measure
+Hopper programs written with the framework.
+
 Measured on December 15 and 16, 2026 with Agave 4.5.0, Mollusk 0.18.1 and
 `cargo-build-sbf` 4.6.0. All programs use sBPF v3 and platform-tools v1.57.
 Each CU figure is one accepted call. Rent is the balance required at creation
@@ -16,6 +23,32 @@ counter is bound to its address and the other four close with one tag byte.
 Member uses 82 bytes against 84 for the standard r2 fixture and
 83 when both programs pack permissions. The proposal uses 137 bytes
 against 148, and 138 when both programs pack the two words.
+
+The separate [managed-layout run](audit/revision-snapshots-2026-12-17/scorecard.md)
+uses a first seed that includes the layout ID. Its counter, vault and
+treasury compiled to 3,128, 5,936 and 17,440 bytes. All five account sizes,
+rent balances and 16 measured instruction costs matched the ordinary
+programs. The [signed migration build](audit/origin-cost-2026-12-16/README.md)
+adds a fifth instruction. Its 9,536-byte ELF upgraded a funded 49-byte
+vault for 460 CU at the same 455,775-lamport minimum. The separate
+single-account proof took 389 CU. Neither operation has a scored peer row.
+
+The [grant](audit/managed-revision-2026-12-17/README.md) keeps both
+original keys through two revisions. The six-instruction ELF was 10,320
+bytes. Initialization, upgrade, read, update, settlement and final read
+cost 1,415 / 463 / 442 / 478 / 477 / 417 CU. All three forms occupied
+89 bytes at 558,775 lamports. This lifecycle has no peer comparison.
+
+The [shared counter replay](audit/revision-snapshots-2026-12-17/README.md)
+converted the original nine-byte counter in place. The four-instruction
+upgrade program stayed at 8,096 bytes. Register, upgrade, read and
+increment cost 1,402 / 444 / 439 / 548 CU. The last three each saved
+7 CU over the [previous build](audit/revision-clients-2026-12-17/README.md).
+The instance kept its 352,775 lamports.
+Each revision adds one eight-byte record at 350,200 lamports, shared
+read-only across counters. With one record, total rent ties the ten-byte
+layout at 136 counters and is lower from 137. The comparison below
+uses the original two-instruction program.
 
 | Workload | Hopper bytes | Smallest peer bytes | Hopper CU | Lowest peer CU |
 |---|---:|---:|---:|---:|
@@ -33,7 +66,7 @@ The smallest peer treasury uses a [local Pinocchio r2 variant](audit/member-stor
 with the same one-byte permission format. Unmodified r2 uses 20,008 bytes.
 With the same tag, account count and signer checks, Pinocchio r2 took
 120 CU and 1,008 bytes. Both log-only entrypoints used 105 CU and 592 bytes.
-[Earlier scorecard with every r2 control](audit/account-tail-2026-12-15/scorecard.md) · [This run's grid](audit/header-forms-2026-12-16/README.md#the-grid)
+[Scorecard with every r2 control](audit/header-review-2026-12-16/scorecard.md) · [This run's grid](audit/header-forms-2026-12-16/README.md#the-grid)
 
 ### Accounts with no header on Agave 4.5
 
@@ -46,6 +79,17 @@ the high bit and six bits of the fingerprint. Both forms load on the
 exact length. `#[program]` compares every layout its contexts name when
 the program builds and stops on two that one account's bytes could
 satisfy.
+
+The [decoder comparison](audit/decoder-parity-2026-12-16/README.md)
+reproduced all 28 grid ELFs, ten local results and the stipend ELF.
+The SDK and generated clients check retained signing bumps. Neither
+the account allocation nor the instruction cost changed.
+
+The [upgrade check](audit/layout-lock-2026-12-16/README.md) pins the
+full IDs from the deployed manifest during compilation. With the lock
+enabled the counter, vault and treasury emitted identical ELF bytes.
+A vault rename with the same final tag still passed the on-chain checks
+in Mollusk and failed the build with the lock enabled.
 
 | Account | Nine-byte header | No header | Smallest peer |
 |---|---:|---:|---:|
@@ -74,16 +118,39 @@ What is given up is the stored fingerprint. A bound account carries all
 64 fingerprint bits in its address. A tagged account carries six in its
 last byte and relies on its exact length, its seeds and the build-time
 comparison for the rest. Two tagged layouts of one length collide once
-in 64, and the build stops until one takes `salt = 1`. Neither form
-migrates in place, because nothing in the account holds a version. The
-canonical and quoted counter rows keep the nine-byte header.
+in 64, and the build stops until one takes `salt = 1`. These comparison
+layouts store no revision. The canonical and quoted counter rows keep
+the nine-byte header.
+
+A separate [in-place migration probe](audit/signer-tail-2026-12-16/README.md)
+kept the vault at 49 bytes and 455,775 lamports after adding a full
+fingerprint and a field. The program macro probe took 1,607 CU to adopt,
+273 to migrate and 1,420 for a subsequent deposit. Each access uses the
+signer's key to verify the PDA. The comparison vault keeps that key
+on the account and deposits in 1,230 CU. The probe measures a different
+instruction set and does not replace the grid row.
+
+The [full signed vault](audit/signer-tail-2026-12-16/README.md#full-vault-lifecycle)
+keeps the four original instructions and adds an upgrade. Its ELF is
+11,096 bytes. Initialize takes 3,248 CU and upgrade takes 1,913 CU.
+Both fresh and migrated accounts deposited in 1,420 CU, withdrew in
+272 CU and closed in 314 CU at the same 49 bytes and 455,775 lamports.
+Use this option when keeping the full ID and upgrading in place justify
+the additional cost.
 
 The [stipend](bench/framework-comparison/programs/stipend/hopper/src/lib.rs)
-adds `keep_bump`: a 50-byte account that keeps its bump before the tag
-and signs a token transfer with it. Opening costs 1,362 CU and a draw
-1,290, of which the token program's transfer is 105. Under the nine-byte
-header the same program used a 58-byte account, 1,365 and 1,295 CU.
-[Builds, grid and devnet run](audit/header-forms-2026-12-16/README.md)
+uses `keep_bump` to sign a token transfer. The current reader checks for
+a nonzero bump even if the tag is intact. This adds three CU to a draw,
+including the same 105 CU for the token transfer. The earlier devnet
+receipts belong to the previous binary.
+
+| Stipend | ELF bytes | Open CU | Draw CU | Account bytes | Rent (lamports) |
+|---|---:|---:|---:|---:|---:|
+| Nine-byte header | 5,304 | 1,365 | 1,295 | 58 | 478,950 |
+| Original headerless build on devnet | 5,272 | 1,362 | 1,290 | 50 | 458,350 |
+| Headerless with bump check in Mollusk | 5,264 | 1,362 | 1,293 | 50 | 458,350 |
+
+[Builds, grid and devnet run](audit/header-forms-2026-12-16/README.md) · [Reproduction and validation](audit/header-review-2026-12-16/README.md)
 
 ### Indexed account size on Agave 4.5
 

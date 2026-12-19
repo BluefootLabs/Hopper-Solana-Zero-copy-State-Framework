@@ -21,7 +21,13 @@ fn accounts(spec: &[(u8, u64, bool, bool)]) -> Accounts {
 fn accounts_with_len(spec: &[(u8, u64, bool, bool)], data_len: usize) -> Accounts {
     let mut backing = Vec::new();
     let mut views = Vec::new();
-    for &(key, lamports, signer, writable) in spec {
+    // In these calls the first writable signer funds the System transfer.
+    // Recipients and authority records keep their data.
+    let payer = spec
+        .iter()
+        .position(|&(_, _, signer, writable)| signer && writable);
+    for (i, &(key, lamports, signer, writable)) in spec.iter().enumerate() {
+        let data_len = if Some(i) == payer { 0 } else { data_len };
         let mut words = std::vec![0u64; (RuntimeAccount::SIZE + data_len).div_ceil(8)];
         let raw = words.as_mut_ptr().cast::<RuntimeAccount>();
         // SAFETY: the word allocation fits the header and stays alive in
@@ -357,7 +363,7 @@ fn reusable_and_forwarded_calls_keep_full_delegation_under_transfer_effect_polic
     })
     .unwrap();
     assert_eq!((from.lamports(), to.lamports()), (72, 48));
-    assert_eq!(&*from.try_borrow().unwrap(), &[0; 8]);
+    assert!(from.try_borrow().unwrap().is_empty());
     assert_eq!(&*to.try_borrow().unwrap(), &[0; 8]);
 }
 
@@ -555,8 +561,8 @@ fn only_the_fixed_system_transfer_is_tested_against_the_lamport_list_alone() {
 
         // Nothing but the one transfer happened.
         assert_eq!((from.lamports(), to.lamports()), (93, 27));
-        assert_eq!((from.data_len(), to.data_len()), (8, 8));
-        assert_eq!(&*from.try_borrow().unwrap(), &[0; 8]);
+        assert_eq!((from.data_len(), to.data_len()), (0, 8));
+        assert!(from.try_borrow().unwrap().is_empty());
         assert_eq!(&*to.try_borrow().unwrap(), &[0; 8]);
     }
 

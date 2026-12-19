@@ -7,6 +7,13 @@ Generate clients for application integration, inspect account data, and review
 declared permissions before upgrades. Inspection over supplied files works
 offline; deployment and live account or transaction queries use RPC.
 
+For a shared revision, regenerate the client using `hopper client gen`
+or `hopper compile --emit`. Both use the manifest's `sharedRevisions`
+rows. Fetch the instance and the generated record address together.
+The [seven readers](../../docs/WRITING_HOPPER_PROGRAMS.md#when-every-value-bit-is-in-use)
+take the instance, the original authority and the record from one slot.
+A manifest without these rows continues to generate the original client.
+
 For fixed accounts, `hopper manager accounts read` uses the manifest to
 locate the fingerprint at byte 1 for `tag9`, byte 2 for a 10-byte
 `fixed_header`, byte 3 for `header11` and byte 4 for `header12` or the
@@ -16,6 +23,17 @@ stores its seeds, its final tag. `hopper manager accounts list` filters
 each layout by the same bytes.
 Use `hopper schema export` to see the offsets. Versions above 63 use
 `header11` when the declaration selects `fixed_header`.
+
+Before upgrading, run `hopper schema validate candidate.json --against live.json`
+with the complete program manifest saved at deployment. It compares the
+full layout IDs and field definitions, even if two versions have the
+same short tag. It accepts additional distinct layouts and rejects
+removed or changed live layouts. This comparison runs offline.
+
+For `tag0` signing accounts, the manager lists the required nonzero
+bump alongside the final tag. Regenerate clients with `hopper compile`
+to [check both bytes](../../audit/decoder-parity-2026-12-16/README.md)
+before decoding.
 
 ## Recent additions
 
@@ -36,6 +54,10 @@ trusted Rust code, compiler-generated function pointers and exclusive
 runtime access to the reserved checker slot.
 Keep the original ELF for symbol addresses. Test the resulting file before
 deployment. [Measurements and limits](https://github.com/BluefootLabs/Hopper-Solana-Zero-copy-State-Framework/blob/main/audit/gate-calls-2026-12-15/README.md)
+
+When a new starter sits under an unrelated Cargo workspace, `hopper init`
+gives it a local `[workspace]` if Cargo rejects membership. A path covered
+by the parent's member list stays a member. The parent manifest is unchanged.
 
 In 0.6, `hopper init --template quasar-port` generates a multisig with a bounded member list. To rename it or add a member, pass the writable multisig, a signing authority and enough additional signing members to meet its threshold. The generated README gives a 2-of-3 example.
 
@@ -101,6 +123,51 @@ program's bump expression.
 
 Use `--local-hopper <directory>` to build against a framework checkout.
 
+## Port a program from its source
+
+`hopper port --source <program-crate> --out <new-directory>` rewrites an
+Anchor, Quasar or Pinocchio program as a Hopper crate. `PORTING.md`, in the
+new crate, lists what the port left for you and each place where Hopper
+behaves differently, by file and item.
+
+Start with entries marked **Build blocked**. Each names a check to restore
+and has a matching `compile_error!`. Test that the port refuses the
+original bad input before removing the diagnostic. A call to `assign`
+needs an authorization review. The translator leaves it in place without
+adding an unsafe block. For existing token accounts the generated checks
+cover the owner, initialized base and Token-2022 account type. Review
+extension-specific policies separately.
+
+- A Pinocchio program, 0.8 to 0.12, stays on Hopper's raw layer. Its
+  instruction data, account bytes and own error codes are the original's,
+  so it can upgrade the deployed program and keep its accounts. A Hopper
+  call that refuses with another code than Pinocchio's is named in
+  `PORTING.md`. pinocchio-system and pinocchio-token calls become Hopper's
+  builders. The entrypoint becomes `hopper::fast_entrypoint!`, which reads
+  the account table the loader writes instead of walking every account
+  record.
+- An Anchor or Quasar program becomes a `#[program]` crate. Its state,
+  account contexts, constraints, handlers, events, errors and its calls to
+  the System and Token programs are carried over. A call into another
+  Anchor program is left as written, and `PORTING.md` names it. Bounded
+  `String` and `Vec` fields move to the account's tail. Anchor's zero-copy
+  accounts become layouts held in place, their integers wire values read
+  with `.get()`, and an account that arrives zeroed gets its header first.
+  An `AccountInfo` becomes Hopper's `AccountView`, whose fields are
+  methods, and the accounts after the context stay a slice that refuses
+  none. A Borsh struct whose fields all have a fixed size becomes a pod
+  struct, read in place, and a `Vec` argument of fixed-size elements a
+  bounded slice. It is a new program: its accounts start with Hopper's
+  header and Anchor's 8-byte instruction selectors become 1-byte tags, so
+  rebuild clients from its manifest. Custom error numbers are kept.
+
+The new crate's `Cargo.toml` keeps the original's name, version, edition,
+authors, description, license, dependencies and features.
+
+Add `--local-hopper <hopper-checkout>` to build against a framework
+checkout. Build the port and run the original's tests against it before
+you deploy it.
+
 ## Install
 
 Install the 0.6.0 release:
@@ -137,7 +204,7 @@ this verifies the supplied evidence and does not run its listed commands.
 
 ```
 Compile
-  hopper compile --emit <rust|ts|kt|py|go|c|rust-client|idl|codama|schema|manifest> [<manifest>|--package <name>|--program-id ...]
+  hopper compile --emit <rust|ts|kit|kt|py|go|c|rust-client|idl|codama|schema|manifest> [<manifest>|--package <name>|--program-id ...]
                                       Emit lowered Rust, client SDKs, Hopper public IDL, a Codama IDL, or manifest
   hopper compile --emit codama <manifest> --address <pubkey>
                                       Codama IDL: a root node the Codama library and its renderers read
@@ -171,7 +238,7 @@ Schema
   hopper schema export --idl <manifest>        Hopper public IDL JSON
   hopper schema export --codama <manifest> --program-id <pubkey>  Codama IDL
   hopper schema export --anchor-idl <manifest> --program-id <pubkey>  Conditional current Solana IDL v0.1.0 projection
-  hopper schema validate <manifest>  Validate a program manifest
+  hopper schema validate <manifest> [--against <live>]  Check current and live layouts
   hopper schema diff @old-layout.json @new-layout.json  Field-level diff between versions
 
 Inspect
@@ -279,6 +346,8 @@ Direct aliases
 
 Client SDK
   hopper client gen --ts <manifest>  Generate TypeScript client SDK
+  hopper client gen --kit <manifest> Generate Solana Kit client
+  hopper client gen --rust <manifest> Generate Rust client SDK
   hopper client gen --kt <manifest>  Generate Kotlin client SDK (org.sol4k)
   hopper client gen --py <manifest>  Generate Python client SDK
   hopper client gen --go <manifest>  Generate Go client SDK

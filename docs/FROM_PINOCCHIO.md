@@ -4,6 +4,67 @@ Hopper's raw layer works the way Pinocchio does. Account views borrow the loader
 much of the framework as you want, in the same crate: typed accounts,
 generated account checks, `#[program]` dispatch.
 
+## Port it with one command
+
+```sh
+hopper port --source programs/counter --out programs/counter-hopper
+```
+
+The command reads a crate written for Pinocchio 0.8 to 0.12 and writes the
+same program on Hopper's raw layer. The instruction data, the account bytes
+and the program's own error codes stay the original's. Deployed as an upgrade
+of the original, at its address, the port keeps its clients and the accounts
+it created. At a new address it has neither: those accounts belong to the old
+program, and their addresses derive from its id. Where a Hopper call refuses
+with another code than Pinocchio's, `PORTING.md` says so. Each Pinocchio name
+becomes its Hopper name, as
+[the table below](#name-by-name) lists, and pinocchio-system and
+pinocchio-token builders become Hopper's.
+
+The release comes from the crate's `Cargo.lock`, or from its `Cargo.toml`
+when there is no lock file. `PORTING.md` in the new crate lists what the
+port left for you and each place where a Hopper call behaves differently,
+for the calls the program makes and no others. Build the port and run the
+original's tests against it before you deploy it.
+
+On Pinocchio 0.9 and 0.11 the port borrows an owner snapshot from
+`read_owner()`. Read it again after a change of owner. The port never wraps
+a safe call to `assign` in an unsafe block. It stops the build for you to
+check write access, the current owner and the program's authority to make
+the change.
+
+The port's entrypoint is `hopper::fast_entrypoint!`, the one a Hopper
+program gets. It takes the accounts from the table the loader writes after
+the program id, where Pinocchio's walks every account record, so its cost
+does not grow with the number of accounts. The [December 18 replay](../audit/upgrade-review-2026-12-18/scorecard.md#direct-pinocchio-ports)
+used Agave 4.5.0, Mollusk 0.18.1, `cargo-build-sbf` 4.6.0 and sBPF v3.
+This port keeps the original ten-byte counter and its 355,350 lamports of
+rent. The managed counter uses a different layout.
+
+| Pina counter | Program bytes | Create CU | Increment CU |
+|---|---:|---:|---:|
+| Pinocchio 0.12.0 | 5,336 | 1,489 | 1,719 |
+| Its port | 5,272 | 1,496 | 1,717 |
+
+The direct vault and treasury ports are larger than the originals.
+Compare your own workload before choosing a storage layout.
+
+In the [same 4.6.0 comparison](../audit/upgrade-review-2026-12-18/scorecard.md#counter-refusal-costs)
+the port kept the original error and all account data and balances across
+13 refusals, including a missing signature, invalid PDA and overflow.
+
+| Refused counter call | 8 accounts | 32 accounts | 64 accounts |
+|---|---:|---:|---:|
+| Pinocchio 0.12.0 | 85 | 268 | 511 |
+| Its port | 18 | 18 | 18 |
+
+A refused call carries no instruction data, so the program stops right after
+its entrypoint and those columns measure the entry alone. Pinocchio's walk
+takes about 7.6 compute units an account. Mainnet-beta, devnet, testnet and
+current test validators write the table. For a runtime that passes the
+instruction pointer and writes no table, build with the `account-walk`
+feature of `hopper`; its walk takes about 13 compute units an account.
+
 ## What it costs
 
 Measured on December 15, 2026 with Agave 4.5.0, Mollusk 0.18.1 and
@@ -199,7 +260,7 @@ The Pinocchio program it sits next to is pina's hand-written counter,
 
 | Pinocchio | Hopper |
 |---|---|
-| `pinocchio::program_entrypoint!(process)` | `hopper::program_entrypoint!(process)`, or `(process, N)` to size the account scratch for at most `N` accounts. `hopper::fast_entrypoint!(process, N)` has the same handler signature and reads the loader's account table, so it walks no record |
+| `pinocchio::program_entrypoint!(process)` | `hopper::fast_entrypoint!(process)`, which `hopper port` writes. It reads the loader's account table, so it walks no record and costs the same with any number of accounts. `hopper::program_entrypoint!(process)` has the same handler signature and walks the records, at about 13 CU an account. Either takes `(process, N)` to size the account scratch for at most `N` accounts |
 | `pinocchio::lazy_program_entrypoint!` | `hopper::lazy_entrypoint!` |
 | `pinocchio::no_allocator!()` and `nostd_panic_handler!()` together | `hopper::nostd_runtime!()`, one line, compiled for the chain target only |
 | `pinocchio::no_allocator!()`, `default_allocator!()` | `hopper::no_allocator!()`, `hopper::default_allocator!()` |
@@ -211,7 +272,7 @@ The Pinocchio program it sits next to is pina's hand-written counter,
 | `Address::create_program_address(seeds, id)` | `hopper::pda::create_program_address(seeds, id)` |
 | `Address::find_program_address(seeds, id)` | `hopper::pda::find_program_address(seeds, id)` |
 | `instruction::cpi::{Seed, Signer}` | `hopper::cpi::{Seed, Signer}` |
-| `cpi::invoke_signed(&ix, &accounts, &signers)` | `hopper::cpi::invoke_signed(&ix, &accounts, &signers)` |
+| `cpi::invoke_signed(&ix, &accounts, &signers)` | `hopper::cpi::invoke_signed_borrow_checked(&ix, &accounts, &signers)`, which checks what Pinocchio's does: each account's address, and that no account the instruction writes is borrowed. Ported from 0.11 or 0.12, it also refuses, with `AccountBorrowFailed`, an account the instruction only reads while the program holds it mutably borrowed. `hopper::cpi::invoke_signed` checks more before the call: a read-only account the instruction writes (`Immutable`), one account in two writable places (`AccountBorrowFailed`) and, when no signer seeds are passed, a missing signer. It reports a wrong address as `InvalidAccountData`, where Pinocchio's gives `InvalidArgument` |
 | `sysvars::rent::Rent::get()?.try_minimum_balance(n)?` | `hopper::sysvar::Rent::get()?.minimum_balance(n)` |
 | `sysvars::clock::Clock::get()?` | `hopper::sysvar::Clock::get()?` |
 | `pinocchio_system::instructions::CreateAccount` | `hopper::system::CreateAccount` |
@@ -252,7 +313,9 @@ units. They are the difference in the table above.
 What stays the same: CPI builders check that no account in the instruction is
 borrowed (the same check Pinocchio's builders make) and leave signer and
 writable privileges to the runtime, which refuses an escalation before the
-callee runs.
+callee runs. The checked calls, `hopper::cpi::invoke_signed` and the
+`_with_bounds` forms, refuse a read-only account the instruction writes before
+the call, and a missing signer when the call passes no signer seeds.
 
 ## Where to go next
 

@@ -4,16 +4,14 @@
 //! compile. The matching `.stderr` snapshot captures the exact compiler
 //! error we want to surface. When a refactor changes an error message,
 //! run `TRYBUILD=overwrite cargo test --test ui` to regenerate snapshots,
-//! then eyeball the diff. if the new message still proves the same
-//! safety property, accept it; otherwise investigate.
+//! then check that each changed message still identifies the intended error.
 //!
-//! This harness keeps the compile-fail coverage in place. The
-//! current root suite has 17
-//! compile-fail fixtures covering `#[hopper::pod]`, state constraints,
-//! dynamic tails, tiny profile restrictions, and borrow guard proofs:
+//! The root suite covers layout, state, account group and borrow checks.
+//! A selection of the fixtures follows.
 //!
 //! | Fixture | Violation |
 //! |---|---|
+//! | `tag0_realloc.rs` | direct reallocation would leave the tag at the old length |
 //! | `pod_bool_field.rs` | `bool` field (not all bit patterns valid) |
 //! | `pod_char_field.rs` | `char` field (sparse valid code points) |
 //! | `pod_reference_field.rs` | `&'static u8` field (pointers are not Pod) |
@@ -82,6 +80,7 @@ fn compile_fail_state_constraints() {
     t.compile_fail("tests/compile_fail/state_seeds_no_bump.rs");
     t.compile_fail("tests/compile_fail/state_realloc_no_payer.rs");
     t.compile_fail("tests/compile_fail/state_realloc_no_zero.rs");
+    t.compile_fail("tests/compile_fail/tag0_realloc.rs");
 }
 
 #[test]

@@ -418,9 +418,12 @@ pub mod receipt {
 pub mod migration {
     #[cfg(feature = "migrate")]
     pub use hopper_core::migrate::*;
+    #[cfg(not(target_os = "solana"))]
+    pub use hopper_runtime::RevisionSnapshot;
     pub use hopper_runtime::{
         apply_pending_migrations, ensure_fits_with_rent, migrate_layout, migrate_layout_resizing,
-        validate_header_for_epoch_migration, LayoutMigration, MigrationEdge,
+        validate_header_for_epoch_migration, LayoutMigration, MigrationEdge, OpenRevision,
+        OriginSeeds, Revision, SharedRevision, SignerTail,
     };
 }
 
@@ -1029,6 +1032,13 @@ macro_rules! __hopper_manifest_default {
 /// - **errors** are each listed type's `ERROR_DESCRIPTORS`
 ///   (`#[hopper::error_code]`): name, code, invariant and message, in
 ///   declaration order;
+/// - **revisions** binds a required account name to one
+///   [shared revision](crate::migration::SharedRevision) across instructions.
+///   For example, `revisions = [record = CURRENT]` brings the record into generated
+///   builders. The exported manifest also drives snapshot readers for the
+///   instance and record from one RPC context. Use distinct role names for
+///   previous and current records.
+///   The handler still calls `open` or `register` on chain.
 /// - **name / version / description** default to the crate's
 ///   `CARGO_PKG_*` values; pass `name = ...`, `version = ...`, or
 ///   `description = ...` to override.
@@ -1057,6 +1067,7 @@ macro_rules! program_manifest {
         $(, events = [ $($event:ty),* $(,)? ])?
         $(, errors = [ $($error:ty),* $(,)? ])?
         $(, facts = [ $($fact:ident),* $(,)? ])?
+        $(, revisions = [ $($role:ident = $revision:path),+ $(,)? ])?
         $(,)?
     ) => {
         /// Program-wide schema manifest (exported by
@@ -1209,6 +1220,15 @@ macro_rules! program_manifest {
             $program_mod::__hopper_visit_fixed_addresses(&mut |name, role, address| {
                 fixed.push((name, role, address));
             });
+            $(
+                PROGRAM_MANIFEST.add_revision_addresses(
+                    &mut fixed,
+                    &[$((
+                        stringify!($role),
+                        $crate::migration::SharedRevision::address(&$revision).to_bytes(),
+                    )),+],
+                );
+            )?
             let mut grouped = std::vec::Vec::new();
             $program_mod::__hopper_visit_group_addresses(
                 &mut |name, group, account, address| {
@@ -1218,6 +1238,14 @@ macro_rules! program_manifest {
             PROGRAM_MANIFEST
                 .with_account_addresses(&fixed)
                 .with_group_addresses(&grouped)
+        }
+
+        #[cfg(test)]
+        #[doc(hidden)]
+        fn __hopper_visit_shared_revisions(_visit: &mut dyn ::core::ops::FnMut(&dyn ::core::fmt::Display)) {
+            $($(_visit(&$crate::hopper_schema::codama::RevisionJson(
+                stringify!($role), &$revision
+            ));)+)?
         }
 
         /// Manifest printer behind `hopper compile --emit manifest --package`.
@@ -1249,6 +1277,12 @@ macro_rules! program_manifest {
                 // release binding commits to, and a recipe carries the
                 // bytes of a constant.
                 let manifest = super::__hopper_spelled_manifest();
+                let mut revisions = std::vec::Vec::new();
+                super::__hopper_visit_shared_revisions(&mut |row| {
+                    revisions.push(std::format!("{row}"));
+                });
+                let revisions_json = (!revisions.is_empty())
+                    .then(|| std::format!("[{}]", revisions.join(",")));
                 let facts: &[(&str, &dyn $crate::hopper_core::check::DescribeAccountFact)] =
                     &[ $($( (stringify!($fact), &super::$fact) ),*)? ];
                 let facts_json = (!facts.is_empty()).then(|| {
@@ -1267,7 +1301,12 @@ macro_rules! program_manifest {
                         &manifest,
                         super::PROGRAM_FIELD_RULES,
                         super::PROGRAM_INDEXES,
-                    ).with_contracts(Some(super::$program_mod::__HOPPER_SOURCE_CALLS_JSON), recipes.as_deref(), super::PROGRAM_MASKED_INDEXES, super::PROGRAM_BANKED_INDEXES, facts_json.as_deref()),
+                    ).with_revisions(
+                        Some(super::$program_mod::__HOPPER_SOURCE_CALLS_JSON),
+                        recipes.as_deref(), super::PROGRAM_MASKED_INDEXES,
+                        super::PROGRAM_BANKED_INDEXES, facts_json.as_deref(),
+                        revisions_json.as_deref(),
+                    ),
                     $crate::hopper_schema::codama::MANIFEST_EXPORT_END,
                 );
             }
@@ -1295,6 +1334,16 @@ macro_rules! program_manifest {
                 PROGRAM_INTERFACE_COMMITMENT,
             );
     };
+}
+
+/// Layout selection for **new** program accounts. Import
+/// `hopper::managed::{account, Accounts}` alongside the prelude. A fixed
+/// first seed can gain eight fingerprint bytes, changing the PDA. Use the
+/// ordinary macros for deployed declarations and pin live layouts with
+/// `layout_lock`. Explicit storage choices always take precedence.
+#[cfg(feature = "proc-macros")]
+pub mod managed {
+    pub use hopper_macros_proc::{managed_account as account, ManagedAccounts as Accounts};
 }
 
 // Optional proc macro re-exports (enabled with `proc-macros` feature)

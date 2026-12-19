@@ -239,6 +239,14 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
     writeln!(f, "/// Shared error type for every decoder in this module.")?;
     writeln!(f, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]")?;
     writeln!(f, "pub enum ClientError {{")?;
+    let checks_bump = prog.layouts.iter().any(|m| m.kept_bump_offset().is_some());
+    if checks_bump {
+        writeln!(
+            f,
+            "    /// A signing account has a zero bump before its final tag."
+        )?;
+        writeln!(f, "    InvalidBump,")?;
+    }
     writeln!(
         f,
         "    /// Invalid length, UTF-8, or bounded instruction argument."
@@ -330,6 +338,12 @@ fn write_client(f: &mut fmt::Formatter<'_>, prog: &ProgramManifest, names: &Roll
         "    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {{"
     )?;
     writeln!(f, "        match self {{")?;
+    if checks_bump {
+        writeln!(
+            f,
+            "            Self::InvalidBump => write!(f, \"hopper client: retained bump is zero\"),"
+        )?;
+    }
     writeln!(f, "            Self::InvalidInstructionData => write!(f, \"hopper client: invalid instruction data\"),")?;
     writeln!(f, "            Self::BufferTooSmall {{ need, got }} => {{")?;
     writeln!(
@@ -591,6 +605,11 @@ fn write_layout_const_and_decoder(
             writeln!(f, "    if data[{total_size} - 1] != {tag} {{")?;
             writeln!(f, "        return Err(ClientError::DiscriminatorMismatch {{ expected: {tag}, actual: data[{total_size} - 1] }});")?;
             writeln!(f, "    }}")?;
+            if layout.kept_bump_offset().is_some() {
+                writeln!(f, "    if data[{total_size} - 2] == 0 {{")?;
+                writeln!(f, "        return Err(ClientError::InvalidBump);")?;
+                writeln!(f, "    }}")?;
+            }
         }
     } else if layout_is_compact(layout) {
         writeln!(

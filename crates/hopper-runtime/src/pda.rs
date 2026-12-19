@@ -239,6 +239,54 @@ pub fn verify_pda_address_checked(
     .map_err(ProgramError::from)
 }
 
+/// Hash a held account's address during inspection or migration. A new
+/// origin must also pass the curve check.
+#[inline(always)]
+pub(crate) fn verify_origin_digest(
+    seeds: &[&[u8]],
+    program_id: &Address,
+    expected: &Address,
+) -> Result<(), ProgramError> {
+    // For a fixed word, one key and a bump we can borrow all five slices.
+    // The general verifier folds the bump into a copy of the program ID.
+    let [word, key, bump] = seeds else {
+        return verify_pda_address_after_owner(seeds, program_id, expected);
+    };
+    if word.len() > MAX_SEED_LEN || key.len() > MAX_SEED_LEN || bump.len() > MAX_SEED_LEN {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    let digest = crate::crypto::sha256(&[
+        word,
+        key,
+        bump,
+        program_id.as_array(),
+        crate::address::PDA_MARKER,
+    ])?;
+    if digest != *expected.as_array() {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    Ok(())
+}
+
+/// Once the digest matches, the account key is the derived point input.
+#[inline(always)]
+pub(crate) fn require_off_curve(address: &Address) -> Result<(), ProgramError> {
+    if crate::crypto::curve25519_edwards_validate_point(address.as_array())? {
+        return Err(ProgramError::InvalidSeeds);
+    }
+    Ok(())
+}
+
+#[inline(always)]
+pub(crate) fn verify_origin_address(
+    seeds: &[&[u8]],
+    program_id: &Address,
+    expected: &Address,
+) -> Result<(), ProgramError> {
+    verify_origin_digest(seeds, program_id, expected)?;
+    require_off_curve(expected)
+}
+
 /// Find the bump under which `seeds` hash to `expected`, searching from
 /// 255 down with one `sol_sha256` per candidate and no curve check (about
 /// 150 CU per candidate instead of about 310). Returns `InvalidSeeds` when
@@ -511,6 +559,68 @@ pub fn verify_pda_from_stored_bump(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn origin_matches_checked_derivation_for_both_curve_outcomes() {
+        let id = Address::new_from_array([91; 32]);
+        let key = [42; 32];
+        let mut outcomes = [false; 2];
+        for bump in 0..=255 {
+            let hash = const_program_address(&id, &[b"vault", &key], bump);
+            let seeds: &[&[u8]] = &[b"vault", &key, &[bump]];
+            let expected = verify_pda_address_checked(seeds, &id, &hash);
+            outcomes[usize::from(expected.is_ok())] = true;
+            assert_eq!(verify_origin_address(seeds, &id, &hash), expected);
+            assert_eq!(
+                verify_origin_address(seeds, &id, &id),
+                Err(ProgramError::InvalidSeeds)
+            );
+        }
+        assert_eq!(outcomes, [true, true]);
+    }
+
+    #[test]
+    fn origin_checks_each_seed_width_and_every_legal_seed_count() {
+        let id = Address::new_from_array([91; 32]);
+        let other = Address::new_from_array([42; 32]);
+        let words = [&[7; 32][..]; 15];
+        for n in 0..=15 {
+            for bump in [1, 254, 255] {
+                let hash = const_program_address(&id, &words[..n], bump);
+                let mut recipe = [&[7; 32][..]; 16];
+                let nonce = [bump];
+                recipe[n] = &nonce;
+                let seeds = &recipe[..=n];
+                assert_eq!(
+                    verify_origin_address(seeds, &id, &hash),
+                    verify_pda_address_checked(seeds, &id, &hash)
+                );
+                assert_eq!(
+                    verify_origin_address(seeds, &other, &hash),
+                    Err(ProgramError::InvalidSeeds)
+                );
+            }
+        }
+        for bad in [
+            &[&[0; 33][..]][..],
+            &[&[][..]; 17][..],
+            &[&[0; 33][..], &[], &[1]],
+            &[&[], &[0; 33], &[1]],
+            &[&[], &[], &[0; 33]],
+        ] {
+            // Match the digest exactly so a missing seed bound would pass.
+            let mut parts = bad.to_vec();
+            parts.extend([
+                id.as_array().as_slice(),
+                crate::address::PDA_MARKER.as_slice(),
+            ]);
+            let hash = Address::new_from_array(crate::crypto::sha256(&parts).unwrap());
+            assert_eq!(
+                verify_origin_digest(bad, &id, &hash),
+                Err(ProgramError::InvalidSeeds)
+            );
+        }
+    }
 
     /// The devnet lane of 2026-09-21 (`audit/devnet-evidence-2026-09-21/counter/`)
     /// created these PDAs on chain under program `F4Um7PWs…`; the const

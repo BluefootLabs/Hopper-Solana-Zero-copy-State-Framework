@@ -968,9 +968,9 @@ mod tests {
                     executable: 0,
                     resize_delta: 0,
                     address: NativeAddress::new_from_array([address_byte; 32]),
-                    owner: NativeAddress::new_from_array([2; 32]),
+                    owner: NativeAddress::new_from_array([0; 32]),
                     lamports: 1,
-                    data_len: 8,
+                    data_len: if is_signer { 0 } else { 8 },
                 });
             }
             // SAFETY: raw points at a fully initialized RuntimeAccount.

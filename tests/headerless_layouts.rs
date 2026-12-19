@@ -34,6 +34,55 @@ pub struct Gate {
     pub opened: u64,
 }
 
+#[account(tag0, keep_bump, seeds = [SEED, keeper: Address, number: u64], any_bump, seed_pair = price)]
+pub struct Offer {
+    pub filled: u8,
+}
+
+#[test]
+fn the_kept_bump_moves_with_the_pair_and_cannot_be_zero() {
+    use hopper::hopper_runtime::layout::{read_seed_pair, write_seed_bump, SeedPair};
+    for number in [u16::MAX as u64, 1 << 16] {
+        let pair = SeedPair {
+            seed: number,
+            value: 1,
+        };
+        let start = Offer::SEEDS_OFFSET - SeedPair::SHORT;
+        let end = start + pair.len_bytes();
+        let mut data = vec![0; end + Offer::SEEDS_LEN];
+        pair.encode(&mut data[start..end]).unwrap();
+        write_seed_bump::<Offer>(&mut data, Some(254)).unwrap();
+        write_created_header::<Offer>(&mut data).unwrap();
+        let bump = data.len() - 2;
+        assert_eq!(data[bump], 254);
+        assert_eq!(read_seed_pair::<Offer>(&data), Ok(pair));
+        let (manifest, descriptor) = if data.len() == Offer::LEN {
+            (Offer::LAYOUT_MANIFEST, Offer::DESCRIPTOR)
+        } else {
+            (OfferWide::LAYOUT_MANIFEST, OfferWide::DESCRIPTOR)
+        };
+        assert_eq!(manifest.kept_bump_offset(), Some(bump));
+        assert!(hopper_sdk::SegmentReader::new(&data, &manifest).is_ok());
+        assert_eq!(descriptor.validate(&data), Ok(()));
+        data[bump] = 0;
+        assert!(hopper_sdk::SegmentReader::new(&data, &manifest).is_err());
+        assert_eq!(descriptor.validate(&data), Err(ProgramError::InvalidSeeds));
+        assert_eq!(
+            read_seed_pair::<Offer>(&data),
+            Err(ProgramError::InvalidSeeds)
+        );
+        data[bump + 1] = 0;
+        assert_eq!(
+            descriptor.validate(&data),
+            Err(ProgramError::InvalidAccountData)
+        );
+        assert_eq!(
+            check_tag0::<Offer>(&data),
+            Err(ProgramError::InvalidAccountData)
+        );
+    }
+}
+
 fn names(layout: &LayoutManifest) -> std::vec::Vec<&'static str> {
     layout.fields.iter().map(|field| field.name).collect()
 }
@@ -140,6 +189,7 @@ fn a_created_account_is_what_the_tools_expect() {
 
     // The gate's tag follows its bump.
     let mut gate = [0u8; Gate::LEN];
+    hopper::hopper_runtime::layout::write_seed_bump::<Gate>(&mut gate, Some(254)).unwrap();
     write_created_header::<Gate>(&mut gate).unwrap();
     assert_eq!(gate[41], seeded_tag(Gate::LAYOUT_ID));
     assert_eq!(Gate::CANONICAL_BUMP_ABS_OFFSET, 40);
@@ -164,4 +214,160 @@ fn a_created_account_is_what_the_tools_expect() {
         expected.check_decodable(&owner, &[0u8; 10], Sluice::DESCRIPTOR.fingerprint()),
         AccountCheck::FingerprintMismatch
     );
+}
+
+#[test]
+fn readers_refuse_a_wiped_signing_bump_with_an_intact_tag() {
+    let owner = [3; 32];
+    let layout = Gate::LAYOUT_MANIFEST;
+    let descriptor = Gate::DESCRIPTOR;
+    let mut bytes = [0; Gate::LEN];
+    write_created_header::<Gate>(&mut bytes).unwrap();
+    let runtime = check_tag0::<Gate>(&bytes);
+    let identified = identify_account(&bytes, &[layout]).is_some();
+    let sdk = hopper_sdk::SegmentReader::new(&bytes, &layout).is_ok();
+    let decoded =
+        descriptor
+            .expect_owned_by(owner)
+            .check_decodable(&owner, &bytes, descriptor.fingerprint());
+    assert_eq!(runtime, Err(ProgramError::InvalidSeeds));
+    assert_eq!(
+        (identified, sdk, decoded),
+        (false, false, AccountCheck::FingerprintMismatch)
+    );
+}
+
+#[test]
+fn a_headerless_body_is_free_to_start_with_any_byte() {
+    let mut bytes = [0u8; Gate::LEN];
+    write_created_header::<Gate>(&mut bytes).unwrap();
+    bytes[Gate::CANONICAL_BUMP_ABS_OFFSET as usize] = 254;
+    for first in 0..=255 {
+        bytes[0] = first;
+        check_tag0::<Gate>(&bytes).unwrap();
+        assert_eq!(
+            Gate::DESCRIPTOR.validate(&bytes),
+            Ok(()),
+            "body starts at {first}"
+        );
+    }
+}
+
+#[test]
+fn signing_checks_do_not_change_published_metadata() {
+    let expected = hopper::manifest::AccountDescriptor::headered(
+        "Gate",
+        Gate::DISC,
+        Gate::VERSION as u16,
+        Gate::LEN as u32,
+        Gate::LAYOUT_ID,
+    )
+    .with_tag0()
+    .with_final_tag();
+    for descriptor in [Gate::DESCRIPTOR, Gate::descriptor()] {
+        assert_eq!(descriptor.registry_entry(), expected.registry_entry());
+        assert_eq!(descriptor.fingerprint(), expected.fingerprint());
+        let owner = [7; 32];
+        let check = descriptor.expect_owned_by(owner);
+        let mut bytes = [0; Gate::LEN];
+        write_created_header::<Gate>(&mut bytes).unwrap();
+        let index = Gate::LEN - 2;
+        for bump in 0..=255 {
+            bytes[index] = bump;
+            let runtime = check_tag0::<Gate>(&bytes);
+            assert_eq!(descriptor.validate(&bytes), runtime);
+            assert_eq!(Gate::LAYOUT_MANIFEST.matches_tag0(&bytes), runtime.is_ok());
+            assert_eq!(check.check(&owner, &bytes).is_ok(), runtime.is_ok());
+        }
+        assert_eq!(check.check(&[8; 32], &[]), AccountCheck::WrongOwner);
+        assert_eq!(check.check(&owner, &bytes[..index]), AccountCheck::TooSmall);
+    }
+}
+
+#[test]
+fn only_the_reserved_signing_bump_has_to_be_nonzero() {
+    let mut bytes = [0; Lock::LEN];
+    write_created_header::<Lock>(&mut bytes).unwrap();
+    assert_eq!(Lock::LAYOUT_MANIFEST.kept_bump_offset(), None);
+    assert_eq!(Lock::DESCRIPTOR.validate(&bytes), Ok(()));
+    assert_eq!(Sluice::LAYOUT_MANIFEST.kept_bump_offset(), None);
+    assert_eq!(Sluice::DESCRIPTOR.validate(&[0; Sluice::LEN]), Ok(()));
+    let mut longer = [0; Lock::LEN + 1];
+    longer[Lock::LEN] = bytes[Lock::LEN - 1];
+    assert_eq!(
+        Lock::DESCRIPTOR.validate(&longer),
+        Err(ProgramError::InvalidAccountData)
+    );
+}
+
+#[account(tag9, discriminator = 2)]
+pub struct Pilot {
+    pub trips: u64,
+}
+
+#[test]
+fn the_nine_byte_header_still_uses_the_low_discriminator_bits() {
+    use hopper::hopper_runtime::layout::LayoutContract;
+    let mut bytes = [0; Pilot::LEN];
+    write_created_header::<Pilot>(&mut bytes).unwrap();
+    assert_eq!(Pilot::DESCRIPTOR.validate(&bytes), Ok(()));
+    for byte in 0..=255 {
+        bytes[0] = byte;
+        assert_eq!(
+            Pilot::DESCRIPTOR.validate(&bytes),
+            Pilot::check_disc(&bytes)
+        );
+    }
+}
+
+#[test]
+fn both_pair_widths_reach_the_client_generators() {
+    use hopper::hopper_schema::{
+        c_client::CClientGen,
+        clientgen::{KtClientGen, TsClientGen, TsKitClient},
+        codama::ManifestJson,
+        go_client::GoClientGen,
+        python_client::PyClientGen,
+        rust_client::RsClientGen,
+        ProgramManifest,
+    };
+    static PROGRAM: ProgramManifest = ProgramManifest {
+        name: "locks",
+        version: "0.1.0",
+        description: "",
+        layouts: &[
+            Sluice::LAYOUT_MANIFEST,
+            Lock::LAYOUT_MANIFEST,
+            Gate::LAYOUT_MANIFEST,
+            Offer::LAYOUT_MANIFEST,
+            OfferWide::LAYOUT_MANIFEST,
+        ],
+        errors: &[],
+        layout_metadata: &[],
+        instructions: &[],
+        events: &[],
+        policies: &[],
+        compatibility_pairs: &[],
+        tooling_hints: &[],
+        contexts: &[],
+        address_recipes: &[],
+    };
+    for layout in &PROGRAM.layouts[2..] {
+        assert_eq!(layout.kept_bump_offset(), Some(layout.total_size - 2));
+    }
+    if let Some(dir) = std::env::var_os("HOPPER_DECODER_TEST_DIR") {
+        let dir = std::path::Path::new(&dir);
+        for (name, contents) in [
+            ("client.rs", RsClientGen(&PROGRAM).to_string()),
+            ("client.go", GoClientGen(&PROGRAM).to_string()),
+            ("client.h", CClientGen(&PROGRAM).to_string()),
+            ("client.py", PyClientGen(&PROGRAM).to_string()),
+            ("client.ts", TsClientGen(&PROGRAM).to_string()),
+            ("kit.ts", TsKitClient(&PROGRAM).to_string()),
+            ("Client.kt", KtClientGen(&PROGRAM).to_string()),
+            ("manifest.json", ManifestJson(&PROGRAM).to_string()),
+        ] {
+            std::fs::write(dir.join(name), contents).unwrap();
+        }
+    }
 }

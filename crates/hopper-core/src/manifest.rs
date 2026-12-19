@@ -72,6 +72,10 @@ pub const ENTRY_FLAG_TAG0: u32 = 1 << 8;
 /// from the fingerprint, is the last byte of the account.
 pub const ENTRY_FLAG_FINAL_TAG: u32 = 1 << 9;
 
+// Only a decoder needs this bit. The layout ID already includes keep_bump,
+// so registry entries and advertised fingerprints stay byte-for-byte stable.
+const CHECK_KEPT_BUMP: u32 = 1 << 10;
+
 // ══════════════════════════════════════════════════════════════════════
 //  Deterministic FNV-1a-64 hashing (feature-independent)
 // ══════════════════════════════════════════════════════════════════════
@@ -798,6 +802,11 @@ pub struct AccountDescriptor {
     pub layout_id: [u8; 8],
     /// Entry flags (`ENTRY_FLAG_*`): the structural shape of the layout.
     pub flags: u32,
+    /// The lengths of the later revisions of a layout with no header,
+    /// shortest first: an account of the layout is `min_size` long or one
+    /// of these, and its tag is its last byte. Empty for every other
+    /// layout. Neither the fingerprint nor the registry row includes it.
+    pub later: &'static [usize],
 }
 
 impl AccountDescriptor {
@@ -820,6 +829,7 @@ impl AccountDescriptor {
             body_offset: hopper_runtime::COMPACT_BODY_OFFSET as u8,
             layout_id,
             flags: ENTRY_FLAG_COMPACT,
+            later: &[],
         }
     }
 
@@ -843,6 +853,7 @@ impl AccountDescriptor {
             body_offset: crate::account::HEADER_LEN as u8,
             layout_id,
             flags: ENTRY_FLAG_HEADERED,
+            later: &[],
         }
     }
 
@@ -866,6 +877,19 @@ impl AccountDescriptor {
     /// The last byte of a layout with no header is its final tag.
     pub const fn with_final_tag(mut self) -> Self {
         self.flags |= ENTRY_FLAG_FINAL_TAG;
+        self
+    }
+
+    /// Require the signing bump immediately before the final tag.
+    pub const fn with_kept_bump(mut self) -> Self {
+        self.flags |= CHECK_KEPT_BUMP;
+        self
+    }
+
+    /// The lengths of the later revisions of a layout with no header. A
+    /// kept bump stays where the first revision put it.
+    pub const fn with_later(mut self, later: &'static [usize]) -> Self {
+        self.later = later;
         self
     }
 
@@ -946,29 +970,24 @@ impl AccountDescriptor {
             self.min_size,
             self.body_size,
             u64::from_le_bytes(self.layout_id),
-            self.flags,
+            self.flags & !CHECK_KEPT_BUMP,
             self.name_hash,
         )
     }
 
-    /// Minimum-length plus discriminator helper with **no registry read**.
-    ///
-    /// This is not the full typed loader: fixed compact loaders additionally
-    /// require exact size, and headered loaders also validate version and the
-    /// stored layout ID. The discriminator is at byte 0 for both shapes.
+    /// Check the minimum length and discriminator without a registry read.
+    /// Headerless accounts require exact length and any trailing identity bytes.
+    /// Headered accounts still need a full version and fingerprint check.
     #[inline(always)]
     pub fn validate(self, data: &[u8]) -> Result<(), ProgramError> {
-        if data.len() < self.min_size as usize {
-            return Err(ProgramError::AccountDataTooSmall);
-        }
-        // `data.first()`, not `data[0]`: a degenerate entry with
-        // `min_size == 0` passes the length check above even on an empty
-        // account, and a bare `data[0]` would then panic.
-        match data.first() {
-            Some(&disc) if disc == self.disc => Ok(()),
-            Some(_) => Err(ProgramError::InvalidAccountData),
-            None => Err(ProgramError::AccountDataTooSmall),
-        }
+        check_layout_bytes(
+            self.flags,
+            self.disc,
+            self.min_size,
+            self.later,
+            self.layout_id,
+            data,
+        )
     }
 
     /// A deterministic [`LayoutFingerprint`] available to off-chain tooling.
@@ -1634,6 +1653,9 @@ pub struct AccountExpectation {
     pub layout_id: [u8; 8],
     /// Descriptor shape flags (`ENTRY_FLAG_*`).
     pub flags: u32,
+    /// The lengths of the later revisions of a layout with no header, as
+    /// in [`AccountDescriptor::later`].
+    pub later: &'static [usize],
 }
 
 /// The verdict of checking a fetched account against an [`AccountExpectation`].
@@ -1673,50 +1695,83 @@ impl AccountDescriptor {
             fingerprint: self.fingerprint(),
             version: self.version,
             layout_id: self.layout_id,
-            flags: self.flags & ENTRY_SHAPE_FLAGS,
+            flags: self.flags & (ENTRY_SHAPE_FLAGS | CHECK_KEPT_BUMP),
+            later: self.later,
         }
     }
 }
 
+/// Mirrors LayoutContract::check_disc for a descriptor without a Rust type.
+#[inline(always)]
+fn check_layout_bytes(
+    flags: u32,
+    disc: u8,
+    min_size: u32,
+    later: &[usize],
+    layout_id: [u8; 8],
+    data: &[u8],
+) -> Result<(), ProgramError> {
+    if data.len() < min_size as usize {
+        return Err(ProgramError::AccountDataTooSmall);
+    }
+    if flags & ENTRY_FLAG_TAG0 != 0 {
+        if data.len() != min_size as usize && !later.contains(&data.len()) {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        if flags & ENTRY_FLAG_FINAL_TAG != 0
+            && data.last() != Some(&hopper_runtime::layout::seeded_tag(layout_id))
+        {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        // A kept bump is the byte before the tag of the first revision,
+        // and stays there in a longer account.
+        let bump_at = if later.is_empty() {
+            data.len()
+        } else {
+            min_size as usize
+        };
+        if flags & CHECK_KEPT_BUMP != 0
+            && !matches!(data.get(bump_at.wrapping_sub(2)), Some(1..=255))
+        {
+            return Err(ProgramError::InvalidSeeds);
+        }
+        return Ok(());
+    }
+    let byte = *data.first().ok_or(ProgramError::AccountDataTooSmall)?;
+    let stored = if flags & ENTRY_FLAG_TAG9 != 0 && disc != hopper_runtime::layout::SEEDED_DISC {
+        byte & 7
+    } else {
+        byte
+    };
+    if stored != disc {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    Ok(())
+}
+
 impl AccountExpectation {
-    /// Run the owner + size + discriminator checks against a fetched account.
-    /// Off-hot-path: the owner comparison is the extra check a manager can
-    /// afford that the inlined loader path deliberately skips.
+    /// Check the owner first, then the same bytes as AccountDescriptor::validate.
     #[inline]
     pub fn check(&self, owner: &[u8; 32], data: &[u8]) -> AccountCheck {
         if owner != &self.owner {
             return AccountCheck::WrongOwner;
         }
-        if (data.len() as u64) < self.min_size as u64 {
-            return AccountCheck::TooSmall;
+        match check_layout_bytes(
+            self.flags,
+            self.disc,
+            self.min_size,
+            self.later,
+            self.layout_id,
+            data,
+        ) {
+            Ok(()) => AccountCheck::Ok,
+            Err(ProgramError::AccountDataTooSmall) => AccountCheck::TooSmall,
+            Err(ProgramError::InvalidSeeds) => AccountCheck::FingerprintMismatch,
+            Err(_) if self.flags & ENTRY_FLAG_TAG0 != 0 && data.len() > self.min_size as usize => {
+                AccountCheck::FingerprintMismatch
+            }
+            Err(_) => AccountCheck::WrongDiscriminator,
         }
-        if self.flags & ENTRY_FLAG_TAG0 != 0 {
-            // No discriminator is stored. A final tag stands in for one
-            // when the account has exactly the layout's length.
-            let tagged = self.flags & ENTRY_FLAG_FINAL_TAG != 0;
-            return match data.last() {
-                Some(last)
-                    if tagged
-                        && data.len() as u64 == u64::from(self.min_size)
-                        && *last != hopper_runtime::layout::seeded_tag(self.layout_id) =>
-                {
-                    AccountCheck::WrongDiscriminator
-                }
-                _ => AccountCheck::Ok,
-            };
-        }
-        if data.is_empty()
-            || (if self.flags & ENTRY_FLAG_TAG9 != 0
-                && self.disc != hopper_runtime::layout::SEEDED_DISC
-            {
-                data[0] & 7
-            } else {
-                data[0]
-            }) != self.disc
-        {
-            return AccountCheck::WrongDiscriminator;
-        }
-        AccountCheck::Ok
     }
 
     /// Run [`check`](Self::check), then check the advertised fingerprint and
@@ -1740,13 +1795,8 @@ impl AccountExpectation {
                     return AccountCheck::FingerprintMismatch;
                 }
                 if self.flags & ENTRY_FLAG_TAG0 != 0 {
-                    // The length is the whole stored identity of a layout
-                    // with no header; `check` compared the final tag.
-                    return if data.len() as u64 == u64::from(self.min_size) {
-                        AccountCheck::Ok
-                    } else {
-                        AccountCheck::FingerprintMismatch
-                    };
+                    // The stored checks ran in check() before the advertised ID.
+                    return AccountCheck::Ok;
                 }
                 if self.flags & ENTRY_FLAG_HEADERED != 0 {
                     if self.flags & ENTRY_FLAG_TAG9 != 0 {

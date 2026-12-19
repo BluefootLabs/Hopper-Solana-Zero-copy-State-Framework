@@ -1,5 +1,18 @@
 # hopper-runtime
 
+`token::require_initialized_mint` and
+`token::require_initialized_token_account` validate borrowed account data
+under SPL Token or Token-2022. They check the owner, base size, option
+tags and initialization, plus padding and account type for extended data.
+A frozen account is initialized. Enforce the instruction's authority,
+mint and extension rules separately. A live mutable data borrow is an error.
+
+For a System transfer, use a writable signer with no account data. The
+host emulator rejects a source carrying data with `InvalidArgument` and
+a debit from a different program's account with `IncorrectProgramId`.
+These checks run before either balance changes. To fund growth directly
+from an account the running program owns, use `grow_paid_by`.
+
 A `tag9` account with `seed_pair` stores a final numeric seed and an
 immutable value before the fixed seeds and bump. `layout::SeedPair`
 encodes them in six or sixteen bytes. The runtime authenticates the
@@ -17,10 +30,58 @@ a packed tag can equal a literal discriminator.
 
 `layout::check_tag0` validates an account with no header: the exact
 length, and for a layout that stores its seeds the final tag
-`seeded_tag(LAYOUT_ID)`. `layout::assert_told_apart` is the compile-time
-comparison `#[program]` runs over the layouts of its contexts.
+`seeded_tag(LAYOUT_ID)`. With `keep_bump` the byte before the tag must
+also hold a nonzero bump. A zero bump returns `InvalidSeeds` before CPI.
+Bound layouts require the context's PDA check. `layout::assert_told_apart` is the compile-time
+comparison `#[program]` runs over the layouts of its contexts. For
+equal-length address-bound accounts it refuses first seeds where one
+is a prefix of the other. Later seed bytes can make those addresses
+coincide. With `layout_lock` the compiler also compares the saved full
+IDs and bound first seeds against these same contexts.
+[Upgrade checks](../../docs/WRITING_HOPPER_PROGRAMS.md#checking-an-upgrade)
 `migrate_layout` and the epoch migrations refuse a layout with no header.
+For a fixed seed and one signing address, [`SignerTail`](../../docs/WRITING_HOPPER_PROGRAMS.md#upgrading-a-headerless-account)
+can store a full eight-byte ID and revision in the space that held the
+address. Adoption requires known provenance. Reads and writes recheck
+the signer and PDA. Existing decoders need the new wire contract.
 [No header](../../docs/WRITING_HOPPER_PROGRAMS.md#leave-the-header-out)
+
+For [managed PDAs](../../docs/WRITING_HOPPER_PROGRAMS.md#managed-layouts-for-new-pdas),
+`verify_origin` checks the owner, headerless layout, original bump and
+the PDA derived from the full layout ID and stored seeds. Paired numbers
+always sign as eight bytes. `SignerTail::migrate_from_origin` authenticates
+a single-key source and stages the updated body before writing revision two.
+The transition already verifies the origin. Both entry points check the
+entire digest and reject on-curve addresses before applying the declared
+bump policy. The program needs the SHA-256 and Edwards point validation
+syscalls. [Compiled vault measurements](../../audit/origin-cost-2026-12-16/README.md)
+
+`migration::Revision<Origin, Body>` keeps the stored seeds in place
+when the new fixed body frees at least eight bytes. The original PDA
+authenticates the source. The final byte identifies the revision and
+eight bytes in the original body identify the new layout. Use `read`
+and `update` on chain. `decode` checks a snapshot without verifying
+ownership or the address. [Grant example](../../audit/managed-revision-2026-12-17/grant.rs)
+
+For a stored revision ID use `Revision::<Origin, Body>::LAYOUT_ID`,
+`WIDE_LAYOUT_ID` for wide seed pairs, or `SharedRevision::layout_id`
+for a shared record. `Body::LAYOUT_ID` includes its standalone header
+format, which the managed import can select independently.
+
+For address-bound accounts that start with a stored bump,
+[`SharedRevision`](../../audit/shared-revision-2026-12-17/README.md)
+stores one eight-byte ID per origin and version in a canonical PDA.
+Register it once and keep it immutable. Opening the record holds its
+read borrow. The view checks each instance against the original signer
+and address, leaving the entire remaining body available to the program.
+The program caches the program ID and PDA marker together for hashing.
+Only the eight-byte ID lives in the shared account. Generated instruction
+builders can [supply the record](../../docs/WRITING_HOPPER_PROGRAMS.md#when-every-value-bit-is-in-use)
+from the manifest. The address check hashes the original seed, a 33-byte
+authority and bump pair, and the program and marker. The created address
+stays the same. The host exporter gets the bound seed and program ID from
+`SharedRevision::origin`. Rust clients can check both snapshots with
+`SharedRevision::decode` or a generated reader.
 
 When a tiny instruction checks exactly two accounts and uses the owner
 address in a PDA hash, the entrypoint can hold the two views locally.

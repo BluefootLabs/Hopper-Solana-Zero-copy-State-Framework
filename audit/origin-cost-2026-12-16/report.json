@@ -1,0 +1,220 @@
+{
+  "tools": {
+    "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+    "platform-tools": "v1.57",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "fixtures": {
+    "counter": {
+      "bytes": 3128,
+      "sha256": "5919a413dd2efc89d9f4374c8482501c099f09d4f71e010972f72bd83cdaefc5",
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1444,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 320,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 9,
+          "minimumLamports": 352775
+        }
+      }
+    },
+    "vault": {
+      "bytes": 5936,
+      "sha256": "68a8d9e82480f936051f685f64e44e3eb8064fd1a1c5f8ac534c9a0e90bb58e0",
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1352,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1230,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 81,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 104,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 49,
+          "minimumLamports": 455775
+        }
+      }
+    },
+    "treasury": {
+      "bytes": 17440,
+      "sha256": "39d286b80a90ffb83ac2b4e502d5518ca2ec33faec846f67f19232be4ca32995",
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1385,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 69,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 58,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1214,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 1446,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 113,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 1542,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 167,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 230,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 167,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "member": {
+          "bytes": 82,
+          "minimumLamports": 540750
+        },
+        "proposal": {
+          "bytes": 137,
+          "minimumLamports": 682375
+        }
+      }
+    }
+  },
+  "migration": {
+    "staged": {
+      "bytes": 10904,
+      "sha256": "df9bb517ae52ad92410f6623cc89241f65db21b3f6b1b89abb6732b0a7dc64a3",
+      "vm": {
+        "address": "hBQ3ZsGa7txEhU9W561DjeaMBXXDCntfHj6hf7xKAGS",
+        "flows": [
+          {
+            "bytes": 49,
+            "closeCu": 314,
+            "depositCount": 1,
+            "depositCu": 1420,
+            "finalAuthorityLamports": 1000000000,
+            "migrated": false,
+            "refusals": 200,
+            "rent": 455775,
+            "upgradeCu": null,
+            "withdrawCu": 272
+          },
+          {
+            "bytes": 49,
+            "closeCu": 314,
+            "depositCount": 2,
+            "depositCu": 1420,
+            "finalAuthorityLamports": 1000000000,
+            "migrated": true,
+            "refusals": 200,
+            "rent": 455775,
+            "upgradeCu": 745,
+            "withdrawCu": 272
+          }
+        ],
+        "initializeCu": 2080
+      }
+    },
+    "direct": {
+      "bytes": 9536,
+      "sha256": "b8e8dfe71b26219b10166b250a8102c0ed77c5642eb82f1d000c822eeb708397",
+      "vm": {
+        "address": "hBQ3ZsGa7txEhU9W561DjeaMBXXDCntfHj6hf7xKAGS",
+        "flows": [
+          {
+            "bytes": 49,
+            "closeCu": 314,
+            "depositCount": 1,
+            "depositCu": 1420,
+            "finalAuthorityLamports": 1000000000,
+            "migrated": false,
+            "refusals": 200,
+            "rent": 455775,
+            "upgradeCu": null,
+            "withdrawCu": 272
+          },
+          {
+            "bytes": 49,
+            "closeCu": 314,
+            "depositCount": 2,
+            "depositCu": 1420,
+            "finalAuthorityLamports": 1000000000,
+            "migrated": true,
+            "refusals": 200,
+            "rent": 455775,
+            "upgradeCu": 460,
+            "withdrawCu": 272
+          }
+        ],
+        "initializeCu": 1797
+      }
+    }
+  },
+  "firstSeeds": {
+    "counter": "636f756e7465723eb4fc28f9ae7dad",
+    "treasury": "7472656173757279116c24f424786dcc",
+    "member": "6d656d626572571fce1d28e91639",
+    "proposal": "70726f706f73616cde61421ff5e55850",
+    "vault": "7661756c742d8fa090615c3a68"
+  },
+  "inspection": {
+    "bytes": 2032,
+    "sha256": "a637dcf8f4fb673318b9a846a9bd28eacc4277bf7864d13205d3375d7335d9c9",
+    "vm": {
+      "address": "hBQ3ZsGa7txEhU9W561DjeaMBXXDCntfHj6hf7xKAGS",
+      "otherAddress": "9tcDNX51QsyrZMqAvBhMptLRnHGuWmmXBxRpWYVw2NRz",
+      "proofCu": 389,
+      "refusals": 72
+    }
+  }
+}

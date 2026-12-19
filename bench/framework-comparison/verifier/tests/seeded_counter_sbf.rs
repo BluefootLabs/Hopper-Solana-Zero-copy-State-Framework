@@ -587,6 +587,12 @@ fn a_quote_one_lamport_short_fails_the_runtime_rent_check() {
 #[test]
 #[ignore = "requires HOPPER_ANY_CONTROL_SBF and HOPPER_ANY_COUNTER_SBF"]
 fn stored_authority_with_live_rent_matches_the_previous_build() {
+    // Only the any-bump build drops the header. Canonical and quoted
+    // counters above still use the leading fingerprint and stored bump.
+    let count_at = if cfg!(feature = "header0") { 0 } else { HEADER };
+    let authority_at = count_at + 8;
+    let last = authority_at + 32;
+    let len = last + 1;
     let mut old = Harness::new("HOPPER_ANY_CONTROL_SBF");
     let mut new = Harness::new("HOPPER_ANY_COUNTER_SBF");
     let authority = Pubkey::new_from_array([1; 32]);
@@ -621,7 +627,7 @@ fn stored_authority_with_live_rent_matches_the_previous_build() {
     for rate in [2_575, 6_960] {
         old.mollusk.sysvars_mut().rent.lamports_per_byte = rate;
         new.mollusk.sysvars_mut().rent.lamports_per_byte = rate;
-        let required = new.rent();
+        let required = new.mollusk.rent().minimum_balance(len);
         for (key, bump) in [(canonical, high), (other, lower)] {
             for balance in [0, 1, required - 1, required, required + 1, 1 << 32] {
                 let label = format!("rate {rate}, bump {bump}, balance {balance}");
@@ -642,10 +648,14 @@ fn stored_authority_with_live_rent_matches_the_previous_build() {
                     wallet().lamports - result.get_account(&authority).unwrap().lamports,
                     required.saturating_sub(balance)
                 );
-                assert_eq!(account.data.len(), COUNTER_LEN);
-                assert_eq!(&account.data[AUTHORITY_AT..BUMP_AT], authority.as_ref());
-                assert_eq!(account.data[BUMP_AT], bump);
-                assert_eq!(count(account), 0);
+                assert_eq!(account.data.len(), len);
+                assert_eq!(&account.data[authority_at..last], authority.as_ref());
+                assert_eq!(&account.data[count_at..authority_at], &0u64.to_le_bytes());
+                if count_at == 0 {
+                    assert_eq!(account.data[last] & 0xc0, 0x80);
+                } else {
+                    assert_eq!(account.data[last], bump);
+                }
                 if balance != 0 {
                     continue;
                 }
@@ -653,7 +663,24 @@ fn stored_authority_with_live_rent_matches_the_previous_build() {
                 let next = compare(&format!("{label} update"), increment(&old), increment(&new));
                 assert_eq!(next.raw_result, Ok(()));
                 let mut expected = account.clone();
-                expected.data[COUNT_AT] = 1;
+                expected.data[count_at] = 1;
+                if count_at == 0 {
+                    for (_, mask) in layout_bits::mutations(1) {
+                        let mut changed = account.clone();
+                        changed.data[last] ^= mask;
+                        let attempt = |h: &Harness| h.increment(authority, (key, changed.clone()));
+                        let refused = compare(
+                            &format!("{label} tag {mask:#04x}"),
+                            attempt(&old),
+                            attempt(&new),
+                        );
+                        assert_eq!(
+                            refused.raw_result,
+                            Err(InstructionError::InvalidAccountData)
+                        );
+                        assert_eq!(refused.get_account(&key), Some(&changed));
+                    }
+                }
                 assert_eq!(next.get_account(&key), Some(&expected));
                 let wrong = Pubkey::new_from_array([2; 32]);
                 let invalid = |h: &Harness| h.increment(wrong, (key, account.clone()));

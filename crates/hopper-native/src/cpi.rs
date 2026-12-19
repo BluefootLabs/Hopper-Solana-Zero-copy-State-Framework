@@ -461,11 +461,11 @@ mod abi_tests {
         // SAFETY: each backing is an owned, aligned RuntimeAccount header
         // followed by its data, and outlives the view built over it; the three
         // backings are distinct allocations, so the views never alias.
-        let first = unsafe { AccountView::new_unchecked(&mut first_backing.header) };
+        let first = unsafe { AccountView::new_unchecked((&raw mut first_backing).cast()) };
         // SAFETY: same contract as `first`, over its own backing.
-        let second = unsafe { AccountView::new_unchecked(&mut second_backing.header) };
+        let second = unsafe { AccountView::new_unchecked((&raw mut second_backing).cast()) };
         // SAFETY: same contract as `first`, over its own backing.
-        let third = unsafe { AccountView::new_unchecked(&mut third_backing.header) };
+        let third = unsafe { AccountView::new_unchecked((&raw mut third_backing).cast()) };
         let infos = [
             CpiAccount::from(&first),
             CpiAccount::from(&second),
@@ -489,8 +489,9 @@ mod abi_tests {
         let mut extra_backing = backing(5);
         // SAFETY: both backings are owned, aligned RuntimeAccount headers with
         // their data, distinct from each other, and outlive the views.
-        let signer_view = unsafe { AccountView::new_unchecked(&mut signer_backing.header) };
-        let extra_view = unsafe { AccountView::new_unchecked(&mut extra_backing.header) };
+        let signer_view = unsafe { AccountView::new_unchecked((&raw mut signer_backing).cast()) };
+        // SAFETY: extra_backing owns its header and the full data array.
+        let extra_view = unsafe { AccountView::new_unchecked((&raw mut extra_backing).cast()) };
         let metas = [InstructionAccount::readonly_signer(signer_view.address())];
         let program_id = Address::new_from_array([6; 32]);
         let instruction = InstructionView {

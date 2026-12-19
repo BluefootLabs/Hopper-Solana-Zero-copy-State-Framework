@@ -27,6 +27,7 @@ pub mod publish_check;
 pub mod publish_idl;
 pub mod publish_manifest;
 pub mod publish_security;
+pub mod schema_validate;
 pub mod solana_check;
 pub mod test_gen;
 pub mod transaction_limits;

@@ -1,0 +1,28 @@
+
+/// One account from a single RPC context shared by the instance and record.
+#[derive(Clone, Copy)]
+pub struct RevisionSnapshot<'a> {
+    pub address: Pubkey,
+    pub owner: Pubkey,
+    pub data: &'a [u8],
+    pub slot: u64,
+}
+@decoder
+pub const @ROLE_REVISION_ADDRESS: Pubkey = Pubkey::new_from_array([@record]);
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct @NameRevision {
+@fields}
+
+pub fn decode_@role_revision(instance: RevisionSnapshot<'_>, authority: &Pubkey, record: RevisionSnapshot<'_>) -> Option<@NameRevision> {
+    let program = Pubkey::new_from_array([@program]);
+    let d = instance.data;
+    if instance.slot != record.slot || instance.owner != program || record.owner != program
+        || record.address != @ROLE_REVISION_ADDRESS || record.data != [@id] || d.len() != @length {
+        return None;
+    }
+    let key = Pubkey::create_program_address(&[&[@seed], authority.as_ref(), &[d[0] ^ @mask]], &program).ok()?;
+    if key != instance.address || d[@end..].iter().any(|&b| b != 0) { return None; }
+@checks    Some(@NameRevision {
+@values    })
+}

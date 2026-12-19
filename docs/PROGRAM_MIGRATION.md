@@ -5,6 +5,44 @@ and handlers read the same. What changes is underneath: state is read where
 it sits in the account instead of being deserialized and written back, and
 the checks run before your handler for a fraction of the compute units.
 
+To start from the program you have, `hopper port --source <program-crate> --out <new-directory>`
+rewrites an Anchor, Quasar or Pinocchio crate as a Hopper one and lists
+what it left for you in `PORTING.md`.
+[CLI usage](../tools/hopper-cli/README.md#port-a-program-from-its-source)
+
+Start with **Build blocked** in `PORTING.md`. The generated code stops at
+a `compile_error!` when the translator cannot preserve an account check.
+For example, an unknown extension policy on `Read.mint` names the field
+and the missing constraint. Restore the check and its error, test a bad
+account and remove the diagnostic. Review ownership changes before using
+`assign`. The translator cannot prove the program may give an account away.
+
+A translated `Mint` or `TokenAccount` may appear as `UncheckedAccount`.
+For existing accounts the generated context checks the program owner,
+the token base layout and initialization. Frozen accounts are initialized.
+A transfer can still require additional checks on the mint, authority,
+frozen state or extensions. See the [executable example](../audit/upgrade-review-2026-12-18/guard_check.py).
+
+Replay accepted and refused instructions with the original clients before
+deploying. Compiling the generated crate alone cannot establish wire
+compatibility or matching error codes.
+
+For an existing Hopper PDA with a fixed seed and a signing authority,
+[upgrading a headerless account](WRITING_HOPPER_PROGRAMS.md#upgrading-a-headerless-account)
+explains how to keep its address, allocation and rent while adding a full
+layout ID. This changes the account decoder and requires a signer on access.
+If every stored key must remain readable, a managed PDA can also
+[keep its keys](WRITING_HOPPER_PROGRAMS.md#keeping-every-stored-key)
+when the new body frees eight bytes. That path preserves signer-free
+reads and checks the creation address on every access.
+
+For a counter that needs every value bit, [share the revision ID](WRITING_HOPPER_PROGRAMS.md#when-every-value-bit-is-in-use)
+across accounts. Keep the original program ID, seed word and signer.
+Register the new ID once, include its read-only account in the new
+instructions and deploy a reader for each live version. After the
+conversion the old program cannot interpret the new bytes. Reinstalling
+the old executable alone will not roll back the migrated accounts.
+
 ## The same counter, both ways
 
 One counter per authority, at `["counter", authority]`. In Anchor:
@@ -324,15 +362,23 @@ and vectors whose elements it reads in place.
 
 ## State and clients
 
-Choose a headered or compact layout consciously. Headered layouts carry a
-16-byte identity/version contract. Use external account adapters when a foreign
-wire format must remain unchanged. A framework change does not make old account
-bytes compatible automatically.
+Keep the deployed wire format when porting existing state. The default
+header carries identity and version in 16 bytes. Use external account
+adapters when a foreign wire format must remain unchanged.
 
-An account the program adds can leave the header out with `tag0`. It is
-nine bytes smaller. It cannot migrate in place, because nothing in the
-account holds a version. `hopper port --idl` notes the choice in the
-source it writes.
+For new PDAs, [managed layouts](WRITING_HOPPER_PROGRAMS.md#managed-layouts-for-new-pdas)
+can bind the layout ID to the first seed. This changes the address. Keep
+existing declarations pinned when porting a live program. A newly created
+headerless account carries no independent version, so ordinary header migrations
+cannot identify its source.
+
+A managed PDA with one fixed seed and one signing key can
+[upgrade in place](WRITING_HOPPER_PROGRAMS.md#upgrading-a-headerless-account)
+when the signer will be available for every subsequent access. Hopper
+checks the full source address, then reuses the stored key space for
+the new layout ID, bump, revision and any added fields. The client must
+switch decoders. A legacy short tag alone cannot prove which writer
+created an account.
 
 Use bounded strings/vectors for capped variable fields, and explicit final tails
 for deliberate remaining-byte formats. Export the manifest and generate clients

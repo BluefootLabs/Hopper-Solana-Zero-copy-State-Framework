@@ -68,7 +68,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use syn::{Ident, LitStr};
 
 use super::anchor::{field_name, spelled};
@@ -1170,12 +1169,7 @@ impl<'a> Reader<'a> {
                     "Anchor IDL: the `discriminator` of the account `{name}` is not a list of bytes"
                 ))
             })?,
-            None => {
-                let mut hash = Sha256::new();
-                hash.update(b"account:");
-                hash.update(name.as_bytes());
-                hash.finalize()[..8].to_vec()
-            }
+            None => hopper_native::sha256::sha256_prefix8(b"account:", name.as_bytes()).to_vec(),
         };
         let tag_len = discriminator.len();
 

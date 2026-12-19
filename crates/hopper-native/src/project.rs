@@ -405,9 +405,9 @@ mod tests {
     #[test]
     fn projection_takes_a_shared_borrow_and_blocks_exclusive() {
         let mut backing = make_backing();
-        // SAFETY: `backing` has the loader layout (header + contiguous data)
-        // and lives for the whole test.
-        let account = unsafe { AccountView::new_unchecked(&mut backing.header) };
+        // SAFETY: the pointer covers both the header and its 16 data bytes.
+        // The repr(C) backing outlives the account view.
+        let account = unsafe { AccountView::new_unchecked((&raw mut backing).cast()) };
 
         // A live projection holds a shared borrow, so an exclusive borrow
         // must be refused while it exists...
@@ -430,8 +430,8 @@ mod tests {
     #[test]
     fn project_bounds_and_disc_checks_run_before_borrowing() {
         let mut backing = make_backing();
-        // SAFETY: as above.
-        let account = unsafe { AccountView::new_unchecked(&mut backing.header) };
+        // SAFETY: the contiguous header and data are one live allocation.
+        let account = unsafe { AccountView::new_unchecked((&raw mut backing).cast()) };
 
         // Out-of-bounds projection fails without leaking a borrow.
         assert!(project::<[u8; 32]>(&account, 0, None).is_err());

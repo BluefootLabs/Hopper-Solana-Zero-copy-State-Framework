@@ -266,7 +266,12 @@ macro_rules! hopper_fast_entrypoint {
                     // serializes the table, and `instruction_data` came from
                     // the `r2` pointer, so the table follows the program id
                     // that trails it.
-                    unsafe { $crate::raw_input::account_table(instruction_data) }
+                    unsafe {
+                        $crate::raw_input::account_table_in_frame::<false>(
+                            ix_data,
+                            instruction_data,
+                        )
+                    }
                 } else {
                     accounts.as_ptr() as *const $crate::AccountView<'_>
                 };

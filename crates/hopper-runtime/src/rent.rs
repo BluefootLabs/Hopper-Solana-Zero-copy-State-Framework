@@ -98,6 +98,22 @@ pub fn minimum_balance_once(data_len: usize) -> Result<u64, ProgramError> {
     }
 }
 
+/// The rent `added` more bytes of account data cost, read once and kept
+/// nowhere. The storage overhead every account pays is not part of it.
+#[inline(always)]
+pub fn added_rent_once(added: usize) -> Result<u64, ProgramError> {
+    #[cfg(target_os = "solana")]
+    {
+        let rent = hopper_native::sysvar::get_rent()?;
+        let product = (added as u64).wrapping_mul(rent.lamports_per_byte_year);
+        Ok(scale_once(product, rent.exemption_threshold.to_bits()))
+    }
+    #[cfg(not(target_os = "solana"))]
+    {
+        Ok(minimum_balance(added).saturating_sub(minimum_balance(0)))
+    }
+}
+
 /// One rent read for an account created with a PDA signature. Keep the
 /// fallback and the prefunded balance in the same frame as the CPI.
 #[doc(hidden)]

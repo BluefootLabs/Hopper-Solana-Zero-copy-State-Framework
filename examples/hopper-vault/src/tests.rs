@@ -57,14 +57,11 @@ fn seeded_vault_account(
     balance: u64,
 ) -> AccountFixture {
     let mut data = vec![0; crate::Vault::LEN];
-    layout::write_header(
-        &mut data,
-        crate::Vault::DISC,
-        crate::Vault::VERSION,
-        &crate::Vault::LAYOUT_ID,
-    )
-    .unwrap();
-    let vault = crate::Vault::overlay_mut(&mut data[layout::HEADER_LEN..]).unwrap();
+    // Written from the layout, so the fixture follows whatever header
+    // the declaration compiles to.
+    layout::init_header::<crate::Vault>(&mut data).unwrap();
+    let body = <crate::Vault as layout::LayoutContract>::TYPE_OFFSET;
+    let vault = crate::Vault::overlay_mut(&mut data[body..]).unwrap();
     vault.authority = authority;
     vault.balance = WireU64::new(balance);
     vault.bump = 0;

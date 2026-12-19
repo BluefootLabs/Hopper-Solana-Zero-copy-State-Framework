@@ -1,0 +1,1074 @@
+{
+  "counter-frame": [
+    {
+      "candidateCu": 16,
+      "case": "empty",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 17,
+      "case": "short",
+      "controlCu": 17,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 17,
+      "case": "long",
+      "controlCu": 17,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 31,
+      "case": "unsigned create",
+      "controlCu": 31,
+      "result": "Err(MissingRequiredSignature)"
+    },
+    {
+      "candidateCu": 1444,
+      "case": "create",
+      "controlCu": 1444,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1447,
+      "case": "one lamport",
+      "controlCu": 1447,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1447,
+      "case": "one short",
+      "controlCu": 1447,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1447,
+      "case": "fully funded",
+      "controlCu": 1447,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1447,
+      "case": "overfunded",
+      "controlCu": 1447,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1447,
+      "case": "large surplus",
+      "controlCu": 1447,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 31,
+      "case": "occupied",
+      "controlCu": 31,
+      "result": "Err(AccountAlreadyInitialized)"
+    },
+    {
+      "candidateCu": 11,
+      "case": "short create list",
+      "controlCu": 11,
+      "result": "Err(NotEnoughAccountKeys)"
+    },
+    {
+      "candidateCu": 16,
+      "case": "empty with short create list",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 9,
+      "case": "long create list",
+      "controlCu": 9,
+      "result": "Err(Custom(45057))"
+    },
+    {
+      "candidateCu": 16,
+      "case": "empty with long create list",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 12,
+      "case": "short update list",
+      "controlCu": 12,
+      "result": "Err(NotEnoughAccountKeys)"
+    },
+    {
+      "candidateCu": 16,
+      "case": "empty with short update list",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 10,
+      "case": "long update list",
+      "controlCu": 10,
+      "result": "Err(Custom(45057))"
+    },
+    {
+      "candidateCu": 16,
+      "case": "empty with long update list",
+      "controlCu": 16,
+      "result": "Err(InvalidInstructionData)"
+    },
+    {
+      "candidateCu": 22,
+      "case": "duplicate payer",
+      "controlCu": 22,
+      "result": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "duplicate counter",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 22,
+      "case": "owner byte 0",
+      "controlCu": 22,
+      "result": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 25,
+      "case": "owner byte 8",
+      "controlCu": 25,
+      "result": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 28,
+      "case": "owner byte 16",
+      "controlCu": 28,
+      "result": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 31,
+      "case": "owner byte 24",
+      "controlCu": 31,
+      "result": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 31,
+      "case": "owner byte 31",
+      "controlCu": 31,
+      "result": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 320,
+      "case": "trailing 1",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 320,
+      "case": "trailing 2",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 320,
+      "case": "trailing 3",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 320,
+      "case": "trailing 4",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 320,
+      "case": "trailing 5",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 320,
+      "case": "trailing 6",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 320,
+      "case": "trailing 7",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 320,
+      "case": "trailing 8",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 320,
+      "case": "update",
+      "controlCu": 320,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bump",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "unbound address",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 0, mask 0x01",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 0, mask 0x02",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 0, mask 0x04",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 0, mask 0x08",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 0, mask 0x10",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 0, mask 0x20",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 0, mask 0x40",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 0, mask 0x80",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 1, mask 0x01",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 1, mask 0x02",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 1, mask 0x04",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 1, mask 0x08",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 1, mask 0x10",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 1, mask 0x20",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 1, mask 0x40",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 1, mask 0x80",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 2, mask 0x01",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 2, mask 0x02",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 2, mask 0x04",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 2, mask 0x08",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 2, mask 0x10",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 2, mask 0x20",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 2, mask 0x40",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 2, mask 0x80",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 3, mask 0x01",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 3, mask 0x02",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 3, mask 0x04",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 3, mask 0x08",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 3, mask 0x10",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 3, mask 0x20",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 3, mask 0x40",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 3, mask 0x80",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 4, mask 0x01",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 4, mask 0x02",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 4, mask 0x04",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 4, mask 0x08",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 4, mask 0x10",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 4, mask 0x20",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 4, mask 0x40",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 4, mask 0x80",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 5, mask 0x01",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 5, mask 0x02",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 5, mask 0x04",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 5, mask 0x08",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 5, mask 0x10",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 5, mask 0x20",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 5, mask 0x40",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 5, mask 0x80",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 6, mask 0x01",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 6, mask 0x02",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 6, mask 0x04",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 6, mask 0x08",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 6, mask 0x10",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 6, mask 0x20",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 6, mask 0x40",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 6, mask 0x80",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 7, mask 0x01",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 7, mask 0x02",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 7, mask 0x04",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 7, mask 0x08",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 7, mask 0x10",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 7, mask 0x20",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 7, mask 0x40",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 203,
+      "case": "bound byte 7, mask 0x80",
+      "controlCu": 203,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 36,
+      "case": "extra account byte",
+      "controlCu": 36,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 22,
+      "case": "owner",
+      "controlCu": 22,
+      "result": "Err(IncorrectProgramId)"
+    },
+    {
+      "candidateCu": 12,
+      "case": "unsigned update",
+      "controlCu": 12,
+      "result": "Err(MissingRequiredSignature)"
+    },
+    {
+      "candidateCu": 20,
+      "case": "readonly",
+      "controlCu": 20,
+      "result": "Err(Immutable)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "truncated account",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 2",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 3",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 4",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 5",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 6",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 7",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 34,
+      "case": "count short 8",
+      "controlCu": 34,
+      "result": "Err(AccountDataTooSmall)"
+    },
+    {
+      "candidateCu": 215,
+      "case": "overflow",
+      "controlCu": 215,
+      "result": "Err(ArithmeticOverflow)"
+    }
+  ],
+  "any-bump": [
+    {
+      "candidateCu": 1454,
+      "case": "rate 2575, bump 250, balance 0",
+      "controlCu": 1454,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 161,
+      "case": "rate 2575, bump 250, balance 0 update",
+      "controlCu": 161,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 250, balance 0 tag 0x01",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 250, balance 0 tag 0x02",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 250, balance 0 tag 0x04",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 250, balance 0 tag 0x08",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 250, balance 0 tag 0x10",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 250, balance 0 tag 0x20",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 250, balance 0 tag 0x40",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 250, balance 0 tag 0x80",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 51,
+      "case": "rate 2575, bump 250, balance 0 other signer",
+      "controlCu": 51,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 250, balance 1",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 250, balance 435174",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 250, balance 435175",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 250, balance 435176",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 250, balance 4294967296",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1454,
+      "case": "rate 2575, bump 249, balance 0",
+      "controlCu": 1454,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 161,
+      "case": "rate 2575, bump 249, balance 0 update",
+      "controlCu": 161,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 249, balance 0 tag 0x01",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 249, balance 0 tag 0x02",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 249, balance 0 tag 0x04",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 249, balance 0 tag 0x08",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 249, balance 0 tag 0x10",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 249, balance 0 tag 0x20",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 249, balance 0 tag 0x40",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 2575, bump 249, balance 0 tag 0x80",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 51,
+      "case": "rate 2575, bump 249, balance 0 other signer",
+      "controlCu": 51,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 249, balance 1",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 249, balance 435174",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 249, balance 435175",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 249, balance 435176",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 2575, bump 249, balance 4294967296",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1454,
+      "case": "rate 6960, bump 250, balance 0",
+      "controlCu": 1454,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 161,
+      "case": "rate 6960, bump 250, balance 0 update",
+      "controlCu": 161,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 250, balance 0 tag 0x01",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 250, balance 0 tag 0x02",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 250, balance 0 tag 0x04",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 250, balance 0 tag 0x08",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 250, balance 0 tag 0x10",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 250, balance 0 tag 0x20",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 250, balance 0 tag 0x40",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 250, balance 0 tag 0x80",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 51,
+      "case": "rate 6960, bump 250, balance 0 other signer",
+      "controlCu": 51,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 250, balance 1",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 250, balance 1176239",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 250, balance 1176240",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 250, balance 1176241",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 250, balance 4294967296",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1454,
+      "case": "rate 6960, bump 249, balance 0",
+      "controlCu": 1454,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 161,
+      "case": "rate 6960, bump 249, balance 0 update",
+      "controlCu": 161,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 249, balance 0 tag 0x01",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 249, balance 0 tag 0x02",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 249, balance 0 tag 0x04",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 249, balance 0 tag 0x08",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 249, balance 0 tag 0x10",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 249, balance 0 tag 0x20",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 249, balance 0 tag 0x40",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 49,
+      "case": "rate 6960, bump 249, balance 0 tag 0x80",
+      "controlCu": 49,
+      "result": "Err(InvalidAccountData)"
+    },
+    {
+      "candidateCu": 51,
+      "case": "rate 6960, bump 249, balance 0 other signer",
+      "controlCu": 51,
+      "result": "Err(InvalidSeeds)"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 249, balance 1",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 249, balance 1176239",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 249, balance 1176240",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 249, balance 1176241",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    },
+    {
+      "candidateCu": 1457,
+      "case": "rate 6960, bump 249, balance 4294967296",
+      "controlCu": 1457,
+      "result": "Ok(())"
+    }
+  ]
+}

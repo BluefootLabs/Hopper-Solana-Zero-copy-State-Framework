@@ -714,3 +714,65 @@ fn vault_lamports_cannot_reconstruct_either_state_word() {
         state(&account(&gift, &v.address))
     );
 }
+
+/// Replay two compiled layouts in separate VMs with the same program ID.
+/// The second image renames the deposits field to rewards. Neither
+/// image has a predecessor lock, so both accept the same stored bytes.
+#[cfg(feature = "header0")]
+#[test]
+#[ignore = "requires the two unlocked layout collision controls"]
+fn same_tag_across_vault_builds() {
+    for (path, id) in [
+        ("HOPPER_VAULT_FIXTURE_SBF", 0x40bddebdd2342f6e_u64),
+        ("HOPPER_VAULT_RENAMED_SBF", 0xc09e550c732ae0f0_u64),
+    ] {
+        let elf = std::fs::read(std::env::var(path).unwrap()).unwrap();
+        assert!(
+            elf.windows(8).any(|bytes| bytes == id.to_be_bytes()),
+            "{path}"
+        );
+    }
+    let original = Vault::new();
+    let renamed = Vault::from_env("HOPPER_VAULT_RENAMED_SBF");
+    assert_eq!(original.address, renamed.address);
+    assert_eq!(original.bump, renamed.bump);
+    let create = |vault: &Vault| {
+        let result = vault.initialize(Account::default());
+        assert_eq!(result.raw_result, Ok(()));
+        let held = account(&result, &vault.address);
+        assert_eq!(held.data.len(), 49);
+        assert_eq!(held.data.last(), Some(&0x80));
+        [
+            (AUTHORITY, account(&result, &AUTHORITY)),
+            (vault.address, held),
+        ]
+    };
+    let mut current = create(&original);
+    assert_eq!(current, create(&renamed));
+    for (i, writer) in [&original, &renamed, &original].into_iter().enumerate() {
+        let call = |v: &Vault| v.run(&with_amount(1, AMOUNT), AUTHORITY, true, &current);
+        let expected = call(&original);
+        let result = call(writer);
+        assert_eq!(result.raw_result, Ok(()));
+        assert_eq!(result.resulting_accounts, expected.resulting_accounts);
+        assert_eq!(
+            result.compute_units_consumed,
+            expected.compute_units_consumed
+        );
+        let held = account(&result, &writer.address);
+        let count = (i + 1) as u64;
+        assert_eq!(state(&held), (AMOUNT * count, count));
+        println!(
+            "vault replay {}",
+            serde_json::json!({
+                "address": writer.address.to_string(), "bump": writer.bump, "deposit": count,
+                "cu": result.compute_units_consumed, "bytes": held.data.len(), "tag": held.data.last(),
+                "balance": state(&held).0, "secondWord": state(&held).1
+            })
+        );
+        current = [
+            (AUTHORITY, account(&result, &AUTHORITY)),
+            (writer.address, held),
+        ];
+    }
+}

@@ -1,6 +1,5 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
-use sha2::{Digest, Sha256};
 use syn::{
     meta::ParseNestedMeta, punctuated::Punctuated, Field, Ident, LitInt, Result, Token, Type,
 };
@@ -153,24 +152,24 @@ impl Index {
         let sparse = u16::from(mask) != lanes - 1;
         // Changing where an ID lives changes the interpretation of existing data.
         // Bind geometry to both the typed layout check and the PDA namespace.
-        let mut hash = Sha256::new();
-        hash.update(if banks.is_some() {
+        let mut hash = hopper_native::sha256::ConstSha256::new();
+        hash = hash.update(if banks.is_some() {
             hopper_core::placement::BANK_SCHEME.as_bytes()
         } else if sparse {
             &b"hopper-index-mask-v1"[..]
         } else {
             &b"hopper-index-v1"[..]
         });
-        hash.update(*layout_id);
-        hash.update(slots.to_le_bytes());
+        hash = hash.update(layout_id);
+        hash = hash.update(&slots.to_le_bytes());
         if let Some(bits) = &banks {
-            hash.update(bits);
+            hash = hash.update(bits);
         } else if sparse {
-            hash.update([mask]);
+            hash = hash.update(&[mask]);
         } else {
-            hash.update(lanes.to_le_bytes());
+            hash = hash.update(&lanes.to_le_bytes());
         }
-        hash.update(field.to_string().as_bytes());
+        hash = hash.update(field.to_string().as_bytes());
         layout_id.copy_from_slice(&hash.finalize()[..8]);
         let page_seed = if packed {
             quote!(::hopper::hopper_core::placement::packed_page_seed(

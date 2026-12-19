@@ -2,8 +2,10 @@
 
 The two-account reader takes the first record after the count. It resolves
 the second through the loader table or reads the next record marker when
-walking. A duplicate points back to the first record. The pointer-table
-calculation keeps the provenance of the loader frame.
+walking. A duplicate points back to the first record. For a table read,
+`raw_input::account_table_in_frame` uses the original loader pointer.
+The instruction slice gives the offset but covers none of the table.
+Use `account_table` and `aligned_account_table` only to locate its address.
 Guards retain a raw pointer to the shared borrow byte. Checking an alias
 leaves the original guard able to release its borrow. Run
 `sh scripts/miri-core.sh` from the workspace root to test both readers

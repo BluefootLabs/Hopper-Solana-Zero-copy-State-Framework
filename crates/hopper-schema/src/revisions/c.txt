@@ -1,0 +1,39 @@
+
+typedef struct {
+    HopperPubkey address;
+    HopperPubkey owner;
+    const uint8_t *data;
+    size_t len;
+    uint64_t slot;
+} HopperRevisionSnapshot;
+@decoder
+static inline HopperPubkey hopper_@role_revision_address(void) {
+    return (HopperPubkey){{@record}};
+}
+
+typedef struct {
+@fields} Hopper@NameRevision;
+
+static inline bool hopper_decode_@role_revision(HopperRevisionSnapshot instance,
+        HopperPubkey authority, HopperRevisionSnapshot record, Hopper@NameRevision *result) {
+    static const uint8_t program[] = {@program};
+    const HopperPubkey address = hopper_@role_revision_address();
+    static const uint8_t id[] = {@id};
+    static const uint8_t seed[] = {@seed};
+    const uint8_t *d = instance.data;
+    if (!d || !record.data || !result || instance.slot != record.slot ||
+        instance.len != @length || record.len != sizeof(id) ||
+        memcmp(instance.owner.bytes, program, 32) || memcmp(record.owner.bytes, program, 32) ||
+        memcmp(record.address.bytes, address.bytes, 32) || memcmp(record.data, id, sizeof(id))) return false;
+    uint8_t key[32], message[sizeof(seed) + 32 + 1 + 32 + 21];
+    memcpy(message, seed, sizeof(seed));
+    memcpy(message + sizeof(seed), authority.bytes, 32);
+    message[sizeof(seed) + 32] = d[0] ^ @mask;
+    memcpy(message + sizeof(seed) + 33, program, 32);
+    memcpy(message + sizeof(seed) + 65, "ProgramDerivedAddress", 21);
+    hopper_sha256(message, sizeof(message), key);
+    if (memcmp(key, instance.address.bytes, 32) || hopper_on_curve(key)) return false;
+    for (size_t i = @end; i < instance.len; i++) if (d[i]) return false;
+@checks@values    return true;
+}
+

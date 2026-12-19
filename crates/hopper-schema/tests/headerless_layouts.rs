@@ -4,7 +4,7 @@
 //! front names it. A layout bound to its address stores nothing that says
 //! what it is, so a client can hold it only to its exact length. A layout
 //! that stores its seeds closes with one tag made from its fingerprint,
-//! and a client holds it to the length and to that byte.
+//! and the client checks any retained bump immediately before the tag.
 
 use hopper_schema::{
     anchor_idl::AnchorIdlFromManifest,
@@ -215,6 +215,7 @@ fn only_a_layout_that_stores_its_seeds_closes_with_a_tag() {
         ],
     );
     assert_eq!(NO_TAG.final_tag(), None);
+    assert!(!NO_TAG.matches_tag0(&[0; NO_TAG.total_size]));
     // And a `tag` row under another discriminator is the author's field.
     const OWN_TAG: LayoutManifest = layout(
         "OwnTag",
@@ -263,6 +264,8 @@ fn identification_prefers_stored_bytes_and_refuses_a_tie() {
 
     let mut lease = vec![0u8; 12];
     lease[11] = 0xba;
+    assert!(identify_account(&lease, layouts).is_none());
+    lease[10] = 254;
     assert_eq!(
         identify_account(&lease, layouts).map(|(_, l)| l.name),
         Some("Lease")
@@ -348,6 +351,8 @@ fn every_client_holds_a_bare_account_to_its_length_and_final_tag() {
     assert!(c.contains(
         "    if (data[HOPPER_LEASE_TOTAL_SIZE - 1u] != 0xbau) return HOPPER_CLIENT_LAYOUT_MISMATCH;"
     ));
+    assert!(c.contains("if (data[HOPPER_LEASE_TOTAL_SIZE - 2u] == 0u)"));
+    assert!(!c.contains("HOPPER_MOORING_TOTAL_SIZE - 2u"));
     assert!(c.contains("out->draft = hopper_read_le_u64(data + 32);"));
 
     let go = GoClientGen(&QUAY).to_string();
@@ -355,12 +360,18 @@ fn every_client_holds_a_bare_account_to_its_length_and_final_tag() {
     assert!(go.contains("\tif data[MooringTotalSize-1] != 161 {"));
     assert!(go.contains("\tif data[LeaseTotalSize-1] != 186 {"));
 
+    assert!(go.contains("if data[LeaseTotalSize-2] == 0"));
+    assert!(!go.contains("MooringTotalSize-2"));
+
     let py = PyClientGen(&QUAY).to_string();
     assert!(py.contains("        if buf[-1] != 161:"));
     assert!(py.contains("        if buf[-1] != 186:"));
     assert!(py.contains("        fee = struct.unpack_from(\"<Q\", buf, 0)[0]"));
 
+    assert_eq!(py.matches("if buf[-2] == 0:").count(), 1);
     let rust = RsClientGen(&QUAY).to_string();
+    assert!(rust.contains("if data[LEASE_TOTAL_SIZE - 2] == 0"));
+    assert!(!rust.contains("MOORING_TOTAL_SIZE - 2]"));
     assert!(rust.contains("// Berth (40 bytes total, 40 body bytes)"));
     assert!(rust.contains("    if data.len() != BERTH_TOTAL_SIZE {"));
     assert!(rust.contains("    if data[MOORING_TOTAL_SIZE - 1] != 161 {"));
@@ -373,6 +384,8 @@ fn every_client_holds_a_bare_account_to_its_length_and_final_tag() {
         TsClientGen(&QUAY).to_string(),
         TsKitClient(&QUAY).to_string(),
     ] {
+        assert!(ts.contains("if (data[LEASE_SIZE - 2] === 0)"));
+        assert!(!ts.contains("MOORING_SIZE - 2]"));
         assert!(ts.contains("export type AccountEncoding = \"headered\" | \"compact\" | \"bare\";"));
         assert!(ts.contains("export const BERTH_ACCOUNT_ENCODING: AccountEncoding = \"bare\";"));
         assert!(ts.contains(
@@ -385,6 +398,8 @@ fn every_client_holds_a_bare_account_to_its_length_and_final_tag() {
     }
 
     let kotlin = KtClientGen(&QUAY).to_string();
+    assert!(kotlin.contains("require(data[LEASE_SIZE - 2].toInt() != 0)"));
+    assert!(!kotlin.contains("MOORING_SIZE - 2]"));
     assert!(kotlin.contains("enum class AccountEncoding { Headered, Compact, Bare }"));
     assert!(kotlin.contains("val LEASE_ACCOUNT_ENCODING: AccountEncoding = AccountEncoding.Bare"));
     assert!(kotlin.contains(

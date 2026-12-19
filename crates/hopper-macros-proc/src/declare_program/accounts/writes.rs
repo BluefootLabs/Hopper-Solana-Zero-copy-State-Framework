@@ -30,7 +30,7 @@ impl Reader<'_> {
                     )
                 })?,
                 None if event["fields"].is_array() => {
-                    Sha256::digest(format!("event:{name}").as_bytes())[..8].to_vec()
+                    hopper_native::sha256::sha256_prefix8(b"event:", name.as_bytes()).to_vec()
                 }
                 None => continue,
             };

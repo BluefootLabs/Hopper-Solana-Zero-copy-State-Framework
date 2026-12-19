@@ -1,0 +1,365 @@
+[
+  {
+    "case": "counter",
+    "original": {
+      "case": "counter",
+      "framework": "pinocchio",
+      "bytes": 5336,
+      "sha256": "df64173bca301141018e6eea3e95f091c704c719f7203f4b96d1e662e81ca30e",
+      "args": [
+        "--program-id",
+        "GJQcuWrT2f3f4KNuJcXhhwUa1ZQTYbxzzJ1hotzKu8hS",
+        "--case",
+        "counter",
+        "--initialize-takes-bump",
+        "--initialize-data",
+        "00",
+        "--increment-data",
+        "01",
+        "--account-size",
+        "10",
+        "--account-discriminator",
+        "01",
+        "--bump-offset",
+        "1",
+        "--count-offset",
+        "2"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1489,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1719,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      }
+    },
+    "sourcePort": {
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1496,
+          "ok": true
+        },
+        {
+          "name": "increment",
+          "compute_units": 1717,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "counter": {
+          "bytes": 10,
+          "minimumLamports": 355350
+        }
+      },
+      "bytes": 5272,
+      "sha256": "2e1fb095d3f555698b446e0bc20aa8dc5bbf0e5f2d121a594ad6a75783729130"
+    }
+  },
+  {
+    "case": "hello",
+    "original": {
+      "case": "hello",
+      "framework": "pinocchio",
+      "bytes": 2520,
+      "sha256": "996050b6590521b13acb4c7281365a9a8cea0f7578edfa1600cb6270c68e154c",
+      "args": [
+        "--program-id",
+        "DCF5KBmtQ9ryDC7mQezKLwuJHem6coVUCmKkw37M9J4A",
+        "--case",
+        "hello",
+        "--hello-data",
+        "",
+        "--expect-log",
+        "Hello, Solana!"
+      ],
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 111,
+          "ok": true
+        }
+      ],
+      "layouts": {}
+    },
+    "sourcePort": {
+      "instructions": [
+        {
+          "name": "hello",
+          "compute_units": 106,
+          "ok": true
+        }
+      ],
+      "layouts": {},
+      "bytes": 1344,
+      "sha256": "538633387e178cb39921b6f0443233bbf46977aa6758effa75ff1f799c89b0be"
+    }
+  },
+  {
+    "case": "treasury",
+    "original": {
+      "case": "treasury",
+      "framework": "pinocchio",
+      "bytes": 21632,
+      "sha256": "ed6b3f9426b9edb66fe6cc3ccdd582e8d63487816200b9a7424d7a20057df692",
+      "args": [
+        "--program-id",
+        "8VWGXJZJJy9gRVtkNc8AfbwHwXkoAUbuaGeohRZC9SjC",
+        "--case",
+        "treasury",
+        "--initialize-takes-bump",
+        "--ix",
+        "init_treasury=00",
+        "--ix",
+        "set_guardian=01",
+        "--ix",
+        "set_paused=02",
+        "--ix",
+        "deposit=03",
+        "--ix",
+        "add_member=04",
+        "--ix",
+        "update_member=05",
+        "--ix",
+        "remove_member=06",
+        "--ix",
+        "create_proposal=07",
+        "--ix",
+        "approve_proposal=08",
+        "--ix",
+        "execute_proposal=09"
+      ],
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1437,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1677,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 87,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1259,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3090,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3349,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3150,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3378,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3440,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3353,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      }
+    },
+    "sourcePort": {
+      "instructions": [
+        {
+          "name": "init_treasury",
+          "compute_units": 1438,
+          "ok": true
+        },
+        {
+          "name": "set_guardian",
+          "compute_units": 1665,
+          "ok": true
+        },
+        {
+          "name": "set_paused",
+          "compute_units": 82,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 1235,
+          "ok": true
+        },
+        {
+          "name": "add_member",
+          "compute_units": 3082,
+          "ok": true
+        },
+        {
+          "name": "update_member",
+          "compute_units": 3323,
+          "ok": true
+        },
+        {
+          "name": "create_proposal",
+          "compute_units": 3165,
+          "ok": true
+        },
+        {
+          "name": "approve_proposal",
+          "compute_units": 3370,
+          "ok": true
+        },
+        {
+          "name": "execute_proposal",
+          "compute_units": 3449,
+          "ok": true
+        },
+        {
+          "name": "remove_member",
+          "compute_units": 3413,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "treasury": {
+          "bytes": 85,
+          "minimumLamports": 548475
+        },
+        "member": {
+          "bytes": 84,
+          "minimumLamports": 545900
+        },
+        "proposal": {
+          "bytes": 148,
+          "minimumLamports": 710700
+        }
+      },
+      "bytes": 26080,
+      "sha256": "f69f09e0350cffc0176ecc27f9526d3dd42c00e8913b9948bdcc1f4f2a25b53c"
+    }
+  },
+  {
+    "case": "vault",
+    "original": {
+      "case": "vault",
+      "framework": "pinocchio",
+      "bytes": 8096,
+      "sha256": "6fcd95775a84f995d958a0e054c888dd5d918e028728e26b9619a0c35809c106",
+      "args": [
+        "--program-id",
+        "9TRo8vkiNyEFLdtMo8QfCAExaXbBkw7nWssUPFFhKT1G",
+        "--case",
+        "vault",
+        "--initialize-takes-bump",
+        "--ix",
+        "initialize=00",
+        "--ix",
+        "deposit=01",
+        "--ix",
+        "withdraw=02",
+        "--ix",
+        "close=03"
+      ],
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1393,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2837,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 1656,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 1675,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      }
+    },
+    "sourcePort": {
+      "instructions": [
+        {
+          "name": "initialize",
+          "compute_units": 1409,
+          "ok": true
+        },
+        {
+          "name": "deposit",
+          "compute_units": 2828,
+          "ok": true
+        },
+        {
+          "name": "withdraw",
+          "compute_units": 1673,
+          "ok": true
+        },
+        {
+          "name": "close",
+          "compute_units": 1724,
+          "ok": true
+        }
+      ],
+      "layouts": {
+        "vault": {
+          "bytes": 50,
+          "minimumLamports": 458350
+        }
+      },
+      "bytes": 8752,
+      "sha256": "0f88b2d0213b61297a400bff00d6f38eb0b3d202f863450d29b2f4f70b56eb7b"
+    }
+  }
+]

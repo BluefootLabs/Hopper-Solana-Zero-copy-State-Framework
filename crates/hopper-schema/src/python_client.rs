@@ -316,6 +316,10 @@ fn fmt_layout(f: &mut fmt::Formatter<'_>, layout: &LayoutManifest, names: &Roll)
         if let Some(tag) = layout.final_tag() {
             writeln!(f, "        if buf[-1] != {tag}:")?;
             writeln!(f, "            raise ValueError(f\"final tag mismatch: expected {tag}, got {{buf[-1]}}\")")?;
+            if layout.kept_bump_offset().is_some() {
+                writeln!(f, "        if buf[-2] == 0:")?;
+                writeln!(f, "            raise ValueError(\"retained bump is zero\")")?;
+            }
         }
     } else if layout_is_compact(layout) {
         writeln!(f, "        if not buf:")?;
@@ -839,6 +843,9 @@ const ACCOUNT_METAS: &[&str] = &[
     "        else:",
     "            address = accounts[name]",
     "        address, signer = _hopper_passed_as(name, flags, address)",
+    "        if \"address\" in flags and address != flags[\"address\"]:",
+    "            if _hopper_address_bytes(address) != _hopper_address_bytes(flags[\"address\"]):",
+    "                raise _hopper_builtins.ValueError(\"wrong address for %s\" % name)",
     "        metas.append((address, signer, flags[\"writable\"]))",
     "    for name, group in _hopper_builtins.getattr(builder, \"ACCOUNT_GROUPS\", ()):",
     "        passed = accounts[name]",

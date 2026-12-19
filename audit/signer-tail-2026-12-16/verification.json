@@ -1,0 +1,135 @@
+{
+  "localDate": "2026-12-16",
+  "sourceCommit": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+  "sourceTreeClean": false,
+  "changedInputsSha256LF": {
+    "audit/signer-tail-2026-12-16/bytewise.patch": "779b97b54560ff747842b91c4103c01d211cb25faa35391c4c2b0372cea13fce",
+    "audit/signer-tail-2026-12-16/generated.rs": "60f3fa00d7f92d9c8135b7a6922260723a51a02fccd5e15047a7d2bfd46b6a1e",
+    "audit/signer-tail-2026-12-16/lifecycle.rs": "327895e57789d53ef35e8e9965e16babcb78cc2ad4e2a546899aaa6b68cb775b",
+    "audit/signer-tail-2026-12-16/native.py": "fb392872993475d8b5cfc7d0895ce1f71eb79c3e6e70c7962cac54c04ece77c9",
+    "audit/signer-tail-2026-12-16/probe.rs": "2c8b94b2dfd1c6db38a8176887b59c8e704b021ae3d279226fba30f6f0f0d284",
+    "audit/signer-tail-2026-12-16/replay.py": "a8dba10d7d70964288f3bfb251f25abdca9e591880d690c763bdc438ce980671",
+    "audit/signer-tail-2026-12-16/replay.rs": "68e6d32d9245fba01011e3a28cb5c894d9ef26fcd94b2e4fcc3e7b7938ec6191",
+    "audit/signer-tail-2026-12-16/vault.rs": "4fc94b1829ec9f5fbd7c76e706ea2f8da040289eca61c34f33a5dea03ef15301",
+    "bench/framework-comparison/programs/counter/hopper/Cargo.toml": "901942aa02d842c9c00f8c62b9ccb57b2c114a0dff875772ed4c0a8693bbd9a5",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "e74406398b21acff4a837caf59bf43a50650d62c2db6a5ca9573cd71341eaf2e",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "98dc913e2309f93135c515f0568718ec5d451ec39e6d94f687f2a3a7742055f6",
+    "bench/framework-comparison/verifier/tests/stipend_fixture_sbf.rs": "c9ef0990722d89d5c17f85636c4b2296a9b4023ec127bca55e844aef9e5b056b",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "35bf4bc38db2d65074a4d487befb939906433a30a68730033e1f08897b1c61c2",
+    "crates/hopper-core/src/manifest.rs": "d0437373ebb952509ffca96a4116a4637e43af4e57fac70f112f2e5ddef0361c",
+    "crates/hopper-macros-proc/src/context/alias_plan.rs": "89b3b1efaaeae532872d00a5dfaa8c835792201d22ba6ba60f69c6cc4e625fab",
+    "crates/hopper-macros-proc/src/program.rs": "55e47565d6cf36f3035acb24e99bfe83776c926c0ab5fbcc6058e4026fae4b39",
+    "crates/hopper-macros-proc/src/program/layout_lock.rs": "ef5b37c75ee44087b22bb77360ea17030735d558697531ba5b2eb29d2c4ce4a8",
+    "crates/hopper-macros-proc/src/state.rs": "0facf86e5ee5a1c7ef436dc98746102e75b96a7bdd011851745d4a1a311321ce",
+    "crates/hopper-native/src/cpi.rs": "74780a3b8db8c23a686534cd03b219bd58b0a85b40b862a482c3749ce8596ad7",
+    "crates/hopper-native/src/entrypoint.rs": "e3ae91975270c25f6875935097c38d09cb1ce14bc81c918b45e00dd66221fbac",
+    "crates/hopper-native/src/project.rs": "e0c193b8c37b0cda12358559bc4cc7064681b5ef5b6706b76d879ae222139f9b",
+    "crates/hopper-native/src/raw_input.rs": "2d4a301358f00fb03ae55d7125b5ded7daf8b1b546b12b547283b49fef491d03",
+    "crates/hopper-native/src/sysvar.rs": "ee0c048357f55dab532defb07a3ff91ce2ed8b695f303daf1b2feb62417b0882",
+    "crates/hopper-runtime/src/cpi.rs": "2072cb32d18e22c8623c821a6a0ce9cce7063b5408152923c1faebd42ebc2146",
+    "crates/hopper-runtime/src/layout.rs": "f4c5b1a76156f1a9b249a4b744f3a5a7e2675835504286ec6660eb6f5addf520",
+    "crates/hopper-runtime/src/lib.rs": "533fe70e37873872f4153b26d98120343f5dcbe05eba9a7dbde3bf59ca82e9ff",
+    "crates/hopper-runtime/src/migrate.rs": "7d0bd802ec2a6e30f9b4fa3f97aa1b8b779b5ce6e6848185d869bb987f699f93",
+    "crates/hopper-runtime/src/migrate/signer_tail.rs": "92ade13eea85d652eee86abdcfa0a812da9cf0cd50990ba4abf0d9fd43bb6b96",
+    "crates/hopper-schema/src/c_client.rs": "cb149983b127974cadb32585d25148bd400b23b9106e44e8c223f1006d97f2ea",
+    "crates/hopper-schema/src/clientgen.rs": "db3f5ce6355834b921aaede52f981e581f46d4fbb3e9ac19900e4e3611f52e50",
+    "crates/hopper-schema/src/go_client.rs": "024b1da97b7fefaaab37b015493988b915499dce66191bfa8c36f97936e5128d",
+    "crates/hopper-schema/src/lib.rs": "81a2a9e73f8b4a35509790f3b416bd4c0bd0cfa0a954b126a86c9fdd45b54acb",
+    "crates/hopper-schema/src/python_client.rs": "0ad85cb68236d1b68419e933484083855d337de01e4af63369a33f1dd1bd83cd",
+    "crates/hopper-schema/src/rust_client.rs": "79eb2680706e36fab4f751e96c84f5da6d007a216ef8df9830570ad86e18002a",
+    "crates/hopper-schema/tests/headerless_layouts.rs": "b97034ae4001c150128842d6f06faea45e0518a53ef5cdd21ca98b2068e8c8f8",
+    "crates/hopper-sdk/src/fingerprint.rs": "5fef76208bcc0d569f1a2ef5157904f90634531adfd0dadb009a9b5c5a970f2e",
+    "src/lib.rs": "96adbe109a6058f124888b2e7bb0d1fa0296cbd7077afe14bee628f7e2c23319",
+    "tests/fixtures/layout-lock.json": "a89eaa58ac73e5cf2c19c3338279b7cdb056710890793a9d81f42fe0bb7b99e7",
+    "tests/headerless_layouts.rs": "ed9d0c5004b3f47ab83fd97cc961e2b759bf6bfb8059ec54ea95d28959ebd364",
+    "tests/layout_lock.rs": "d4833f81303fd5c85c2e547539fa569395e2720bffb60e48161b592faad6cfc5",
+    "tests/signer_tail.rs": "a375871f91cc874d0d586f8a9583fccc2e0d2d67b9a28eb5dbc0fd472d1039ac",
+    "tools/hopper-cli/src/cmd/mod.rs": "6b94c9fccd79a77e19a46592916420b3147ce5cb0c4b64380eb854c65a075f95",
+    "tools/hopper-cli/src/cmd/schema_validate.rs": "634b1db0f87a15d0b4d5c528e458597f84e295eaf6073519fec8850d2582c346",
+    "tools/hopper-cli/src/main.rs": "4d8cfa168175736e736bd74e937dd64343b418808123f38c6336ff714d33ea0d",
+    "tools/hopper-cli/tests/schema_validate.rs": "5c1bf1275be74d0539e5c30a9cd29ca931ff8fb8083f23c5ccc0796d81b5b492"
+  },
+  "measurement": {
+    "baseline": "../header-forms-2026-12-16/results.json",
+    "toolchain": {
+      "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+      "platform-tools": "v1.57",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+    },
+    "releaseProfile": {
+      "CARGO_PROFILE_RELEASE_LTO": "fat",
+      "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+      "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+      "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+    },
+    "agave": "4.5.0",
+    "mollusk": "0.18.1",
+    "peerCommit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "lockfileSha256": "b71a12fec1e450d3548d66234f3dccfdd4086b22ee57fc3b517ed42cbe950f78",
+    "comparisonRuns": {
+      "signerTail": {
+        "generated": "2026-12-17 01:36 UTC",
+        "build_mode": "rebuilt",
+        "source_commit": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+        "source_tree_clean": false
+      }
+    },
+    "normalizedBuildsSha256": "98422f3cea8fbf2dc8d0b7fd0bb5e0d0c3d8b287d6df64281e392f7f09ae8f88",
+    "normalizedFlowsSha256": "a199145ba92b5b9a55f600e2d8373659026c9e461ea0e23eb78740e50689140f",
+    "rebuiltGrid": 28,
+    "localRows": 10,
+    "retainedAdditionalPeerRows": 21,
+    "retainedPackedScorecardRows": 49,
+    "lamportsPerByte": 2575
+  },
+  "vaultPeerSourceSha256": {
+    "pinocchio": "bf975f41bfdd54bfa9d8da42c1122d898cac3d9d252d51bc47dcf8dc2db7a5de",
+    "pina": "89a9c4e3210e631cc7acb34d142bca3c7f0c23ca9a01bc6806198aeadfbe7711",
+    "quasar": "4d02002e68ecff5defadc7f2b3e56f5efbefaffec1d1d0fc5ff4308a99328a48"
+  },
+  "verification": {
+    "workspace": {
+      "passed": 3681,
+      "failed": 0,
+      "ignored": 156
+    },
+    "doctests": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 304
+    },
+    "trybuild": "passed",
+    "clippy": [
+      "workspace --all-targets",
+      "header0 verifier tests"
+    ],
+    "driverTests": 9,
+    "miri": {
+      "default": {
+        "passed": 15,
+        "failed": 0,
+        "ignored": 0
+      },
+      "treeBorrows": {
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "linuxTools": [
+      "rustc 1.102.0-nightly (995a63205 2026-12-14)",
+      "miri 0.1.0 (995a63205e 2026-12-14)",
+      "cargo-kani 0.67.0"
+    ],
+    "kani": {
+      "runtime": 19,
+      "directNative": 22,
+      "scanner": 91
+    },
+    "fullNative": "open",
+    "proofs": "proofs.json",
+    "unsafeMapSites": 1096,
+    "unsafeContractFiles": 407,
+    "publicPackages": 29
+  }
+}

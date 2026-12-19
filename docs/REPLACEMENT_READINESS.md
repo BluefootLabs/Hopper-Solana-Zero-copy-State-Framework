@@ -32,12 +32,28 @@ ELF sizes, signers and peer verifier inputs.
 
 ## Remaining instruction gaps
 
-On [Agave 4.5.0](../audit/member-storage-2026-12-15/scorecard.md), Hopper leads or ties on 16 of 17
-instructions. The macro hello checks its selector, account count and signer
-in 112 CU. The matching Pinocchio r2 program takes 120 CU. Its log-only
-entrypoint takes 105 CU, the same as Hopper's raw hello.
+In the [December 18 comparison](../audit/upgrade-review-2026-12-18/scorecard.md)
+on Agave 4.5.0, Hopper leads or ties on 16 of 17 instructions, three of four
+program sizes and all five account sizes. Its macro hello checks the selector,
+account count and signer in 112 CU. Checked Pinocchio r2 takes 120 CU.
+Log-only r2 takes 105 CU and occupies 592 bytes, against 736 bytes for
+checked Hopper.
 
-The [default counter](../audit/layout-identity-2026-12-15/README.md)
+The managed counter uses 9 bytes and 352,775 rent-exempt lamports, with
+a 320 CU increment. The managed vault uses 49 bytes. Treasury, member
+and proposal use 84, 82 and 137 bytes on the measured path.
+[Storage choices](WRITING_HOPPER_PROGRAMS.md#managed-layouts-for-new-pdas)
+determine the identity and migration checks a reader can perform.
+
+Direct Pinocchio source ports preserve the original account sizes. In
+the [four-program replay](../audit/upgrade-review-2026-12-18/scorecard.md#direct-pinocchio-ports)
+they led or tied on 9 of 17 CU rows and two binary sizes. Thirteen
+counter refusals preserved the errors and account contents. Recheck the
+instructions and errors your clients rely on for each application.
+
+## December 15 storage comparison
+
+In this run the [default counter](../audit/layout-identity-2026-12-15/README.md)
 uses 18 bytes and 375,950 rent-exempt lamports. Storing the authority
 lowers the update from 325 to 165 CU, with 50 bytes and 458,350 lamports.
 With the same [permission packing](../audit/member-storage-2026-12-15/README.md)

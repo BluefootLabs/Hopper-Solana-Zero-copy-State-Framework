@@ -1,0 +1,12 @@
+{
+  "direct": {
+    "offCurve": 132,
+    "onCurve": 123,
+    "zeroRefused": 1
+  },
+  "staged": {
+    "offCurve": 132,
+    "onCurve": 123,
+    "zeroRefused": 1
+  }
+}

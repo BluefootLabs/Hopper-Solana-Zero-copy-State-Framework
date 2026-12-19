@@ -1,0 +1,162 @@
+{
+  "reviewDate": "2026-12-16",
+  "base": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+  "changedRustAndCargoInputsSha256LF": {
+    "bench/framework-comparison/programs/counter/hopper/Cargo.toml": "901942aa02d842c9c00f8c62b9ccb57b2c114a0dff875772ed4c0a8693bbd9a5",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "e74406398b21acff4a837caf59bf43a50650d62c2db6a5ca9573cd71341eaf2e",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "98dc913e2309f93135c515f0568718ec5d451ec39e6d94f687f2a3a7742055f6",
+    "bench/framework-comparison/verifier/tests/stipend_fixture_sbf.rs": "c9ef0990722d89d5c17f85636c4b2296a9b4023ec127bca55e844aef9e5b056b",
+    "crates/hopper-native/src/cpi.rs": "74780a3b8db8c23a686534cd03b219bd58b0a85b40b862a482c3749ce8596ad7",
+    "crates/hopper-native/src/entrypoint.rs": "e3ae91975270c25f6875935097c38d09cb1ce14bc81c918b45e00dd66221fbac",
+    "crates/hopper-native/src/project.rs": "e0c193b8c37b0cda12358559bc4cc7064681b5ef5b6706b76d879ae222139f9b",
+    "crates/hopper-native/src/raw_input.rs": "2d4a301358f00fb03ae55d7125b5ded7daf8b1b546b12b547283b49fef491d03",
+    "crates/hopper-native/src/sysvar.rs": "ee0c048357f55dab532defb07a3ff91ce2ed8b695f303daf1b2feb62417b0882",
+    "crates/hopper-runtime/src/cpi.rs": "2072cb32d18e22c8623c821a6a0ce9cce7063b5408152923c1faebd42ebc2146",
+    "crates/hopper-runtime/src/layout.rs": "82e5693d5e6fe82d6de49a281d2f29d74f530d54ce176c3bc8b1e9c7c798dfe0",
+    "crates/hopper-runtime/src/lib.rs": "a982bc97576e77a2a89e9fa68ac9c39845f5d4eb547e41333cb22e2e43650bdc",
+    "tests/headerless_layouts.rs": "2881b6130086d89e1cccdd523cbbf55207d933b2ad52dce48151f9c8ed8dfef9",
+    "tools/hopper-cli/src/cmd/mod.rs": "6b94c9fccd79a77e19a46592916420b3147ce5cb0c4b64380eb854c65a075f95",
+    "tools/hopper-cli/src/cmd/schema_validate.rs": "634b1db0f87a15d0b4d5c528e458597f84e295eaf6073519fec8850d2582c346",
+    "tools/hopper-cli/src/main.rs": "712cccf45ee5bd0eb542a83a6dd18689b25a7d32868cc0fb915f2288b3d219bb",
+    "tools/hopper-cli/tests/schema_validate.rs": "e1ed00490a541b06a4dad32300cb2245e00295d8da9d4a59f33efe16fc35e004"
+  },
+  "measurement": {
+    "baseline": "../header-forms-2026-12-16/results.json",
+    "toolchain": {
+      "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+      "platform-tools": "v1.57",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+    },
+    "releaseProfile": {
+      "CARGO_PROFILE_RELEASE_LTO": "fat",
+      "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+      "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+      "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+    },
+    "agave": "4.5.0",
+    "mollusk": "0.18.1",
+    "peerCommit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "lockfileSha256": "b71a12fec1e450d3548d66234f3dccfdd4086b22ee57fc3b517ed42cbe950f78",
+    "comparisonRuns": {
+      "clean": {
+        "generated": "2026-12-16 21:23 UTC",
+        "source_commit": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+        "source_tree_clean": true,
+        "build_mode": "rebuilt"
+      },
+      "readerChanges": {
+        "generated": "2026-12-16 21:44 UTC",
+        "source_commit": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+        "source_tree_clean": false,
+        "build_mode": "rebuilt"
+      },
+      "final": {
+        "generated": "2026-12-16 22:07 UTC",
+        "source_commit": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+        "source_tree_clean": false,
+        "build_mode": "rebuilt"
+      }
+    },
+    "normalizedBuildsSha256": "98422f3cea8fbf2dc8d0b7fd0bb5e0d0c3d8b287d6df64281e392f7f09ae8f88",
+    "normalizedFlowsSha256": "a199145ba92b5b9a55f600e2d8373659026c9e461ea0e23eb78740e50689140f",
+    "rebuiltGrid": 28,
+    "localRows": 10,
+    "retainedAdditionalPeerRows": 21,
+    "retainedPackedScorecardRows": 49
+  },
+  "devnet": {
+    "receipt": "../header-forms-2026-12-16/devnet.json",
+    "source": "295b22e5207d18363d81b0491bfa91e84f289225",
+    "statusQuery": {
+      "apiVersion": "4.5.0",
+      "slot": 533837731
+    },
+    "finalized": 51,
+    "transactionSlotErrorCuMatches": 51,
+    "originalImageHashesChecked": 10,
+    "changedImageDeployed": false
+  },
+  "stipend": {
+    "previousElfSha256": "7768e9ab6b59dd77d3bb483857772f8952a6ba11edd70669a636011cf3161572",
+    "rebuiltElfSha256": "028f7d8ae8a7c9b43c74d36325da112034706d83d3f985e897e601587d4eff93",
+    "bytes": 5264,
+    "accountBytes": 50,
+    "openCu": 1362,
+    "drawCu": 1293,
+    "tokenCu": 105,
+    "zeroBumpBefore": "ProgramFailedToComplete",
+    "zeroBumpAfter": "InvalidSeeds"
+  },
+  "tests": {
+    "hostRust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "lockedWorkspace": {
+      "passed": 3661,
+      "failed": 0,
+      "ignored": 156
+    },
+    "doctests": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 304
+    },
+    "currentSelectedSbf": {
+      "passed": 34,
+      "failed": 0,
+      "ignored": 0
+    },
+    "legacyCounterSbf": {
+      "passed": 15,
+      "failed": 0,
+      "ignored": 0
+    },
+    "clippy": [
+      "workspace --all-targets",
+      "header0 counter_frame, seeded_counter_sbf, stipend_fixture_sbf"
+    ],
+    "unsafeMapSites": 1096,
+    "unsafeContractFiles": 405,
+    "driverTests": 9,
+    "miri": {
+      "toolchain": "nightly-2026-12-14 (995a63205eff9820d50bcdd66137a222c8f67cc2)",
+      "defaultBorrowModel": {
+        "native": 16,
+        "policy": 81,
+        "suites": 15,
+        "seeds": 38
+      },
+      "treeBorrows": {
+        "passed": 76,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "kani": {
+      "version": "0.67.0",
+      "completed": {
+        "runtime": 18,
+        "systems": 2,
+        "spl": 74,
+        "nativeSelected": 5
+      },
+      "nativeSelection": [
+        "sysvar::kani_rent_proofs::const_and_sysvar_agree_at_launch_snapshot",
+        "raw_input::kani_proofs::account_pair_rejects_bad_second_marker",
+        "raw_input::kani_proofs::account_pair_keeps_canonical_pointers",
+        "sysvar::kani_rent_proofs::sysvar_minimum_balance_integer_part_never_overflows",
+        "sysvar::kani_rent_proofs::const_rent_exempt_minimum_never_overflows"
+      ],
+      "fullNative": "incomplete after linker OOM and WSL interruptions"
+    },
+    "fuzz": {
+      "cargoFuzz": "0.13.2",
+      "timeLimitSecondsPerTarget": 12,
+      "runs": {
+        "fuzz_account_view_load": 641345,
+        "fuzz_decode_header": 743915,
+        "fuzz_decode_segments": 13748278,
+        "fuzz_instruction_frame": 14401577,
+        "fuzz_pod_overlay": 23243187
+      }
+    }
+  }
+}

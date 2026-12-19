@@ -29,6 +29,35 @@ fn account_key(prog: &ProgramManifest, ix: &InstructionDescriptor, name: &str) -
     format!("accounts.{}", pascal_case(name))
 }
 
+// Keep the public fields for callers that already fill every slot. The
+// builder receives a copy, so resolving a zero key leaves the caller alone.
+pub(super) fn write_fixed_keys(
+    f: &mut fmt::Formatter<'_>,
+    prog: &ProgramManifest,
+    ix: &InstructionDescriptor,
+) -> fmt::Result {
+    for account in ix.accounts {
+        if clientgen::account_is_optional(prog, ix, account) {
+            continue;
+        }
+        let Some(key) = clientgen::account_fixed_address(account) else {
+            continue;
+        };
+        let field = pascal_case(account.name);
+        writeln!(f, "\t// {field} = {key}")?;
+        writeln!(f, "\t{{")?;
+        writeln!(f, "\t\twant := {}", key_literal(&key.0))?;
+        writeln!(
+            f,
+            "\t\tif accounts.{field} != (Pubkey{{}}) && accounts.{field} != want {{"
+        )?;
+        writeln!(f, "\t\t\treturn Instruction{{}}, errors.New(\"hopper client: wrong address for {field}\")")?;
+        writeln!(f, "\t\t}}")?;
+        writeln!(f, "\t\taccounts.{field} = want\n\t}}")?;
+    }
+    Ok(())
+}
+
 fn write_integer(f: &mut fmt::Formatter<'_>, index: usize, int: &IntegerSeed<'_>) -> fmt::Result {
     let field = pascal_case(int.arg.name);
     let width = int.width;

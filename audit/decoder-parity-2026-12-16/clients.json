@@ -1,0 +1,24 @@
+{
+  "clientSha256LF": {
+    "client.rs": "c2473ea2453dc06fdd1f1a935732f0338185cedec0e67c2d56bfa614db5c65de",
+    "client.py": "cfb565190bb42cca90fd2526264185ba4707a4fd0b8cb166e20826f51bf64364",
+    "client.go": "2f36aec6ff4759fe26aaf9909a2d655c23fdae1b9e3aec0834d798ab431d2288",
+    "Client.kt": "bb4a96ff16235ef3474bb71c48672082e7cd89548d6a3f070247f87071652dc3",
+    "client.h": "d3488b722a173d3911e21867c9725b0422e58f12423c4947b59391904137aa60",
+    "client.ts": "55173b4257c233e20dad9770b9ff5a3ab6d801d52164cc84226ec5cea9d6d1f4",
+    "kit.ts": "b802d68f1fdd82f449c1029c9c81a939b5c6d265610ebb823b9dd88cc9d3fd92",
+    "manifest.json": "c4e397463a79a163cbe95bf61a9367c0aa4cc7e581f6e82b1347f2e2798860cf"
+  },
+  "corpusSha256": "3204a7550ae745535ff7a9cba062e109557feffded1b3bcd3aed43fbf663367e",
+  "passed": {
+    "Python": 3844,
+    "C": 3844,
+    "Go": 3844,
+    "client.ts guards": 3844,
+    "kit.ts guards": 3844,
+    "Kotlin guards": 3844,
+    "Rust": 3844
+  },
+  "validPerTarget": 2807,
+  "invalidPerTarget": 1037
+}

@@ -1,0 +1,52 @@
+{
+  "original": {
+    "bytes": 3128,
+    "sha256": "5919a413dd2efc89d9f4374c8482501c099f09d4f71e010972f72bd83cdaefc5"
+  },
+  "revision": {
+    "bytes": 8256,
+    "sha256": "1fe5dffcae1cbf3b341217aa6afae9617006c6417cff5cd9b763d8846f183e37",
+    "ids": [
+      "636f756e7465723eb4fc28f9ae7dad",
+      "5178965913a2904d",
+      "ced20b6c7218918b9e37613f487851eb6d068597d1a37eee6b8ceb25a007df47"
+    ]
+  },
+  "conflict": {
+    "bytes": 8256,
+    "sha256": "61f80d3d5c7050f67620bcd674d01273320b85668a66afeff252b85ccca9ddb1",
+    "ids": [
+      "636f756e7465723eb4fc28f9ae7dad",
+      "a9641c424ca28ad9",
+      "ced20b6c7218918b9e37613f487851eb6d068597d1a37eee6b8ceb25a007df47"
+    ]
+  },
+  "vm": {
+    "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+    "bump": 255,
+    "incrementCu": 556,
+    "incrementV1Cu": 320,
+    "initV1Cu": 1444,
+    "instanceBytes": 9,
+    "minimumLamports": 352775,
+    "onCurve": 115,
+    "peerMinimumLamports": 355350,
+    "peerTotalRent": 48682950,
+    "prefundedCu": [
+      1411,
+      1411
+    ],
+    "readCu": 448,
+    "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+    "recordBytes": 8,
+    "refusals": 1225,
+    "registerCu": 1408,
+    "rentParityCount": 136,
+    "sharedInstances": 137,
+    "sharedLamports": 350200,
+    "totalRent": 48680375,
+    "upgradeCu": 452,
+    "validBumps": 141,
+    "writerConflicts": 3
+  }
+}

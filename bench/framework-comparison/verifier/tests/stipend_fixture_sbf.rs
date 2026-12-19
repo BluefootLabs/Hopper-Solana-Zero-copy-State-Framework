@@ -379,6 +379,11 @@ fn the_stipend_refuses_what_it_should() {
         InstructionError::InvalidSeeds,
         "another stored payee",
     );
+    refused_as(
+        changed(&|a| a.data[BUMP_AT] = 0),
+        InstructionError::InvalidSeeds,
+        "zero stored bump with an intact layout tag",
+    );
     // The stored bump is what signs. Another bump that derives an address
     // derives another one, and the runtime refuses the signature.
     let (lower, _) = lower_bump(&s);

@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `realloc` cannot change the length of an account with no header: grow it with `grow_paid_by` or a generated `set_<field>_paid_by`
+  --> tests/compile_fail/tag0_realloc.rs:17:10
+   |
+17 | #[derive(Accounts)]
+   |          ^^^^^^^^ evaluation of `__HopperGrowCreator::<'ctx, 'a, __HOPPER_BASE, __HOPPER_SITE>::__hopper_size_slip::_` failed here

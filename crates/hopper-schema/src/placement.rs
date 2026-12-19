@@ -7,6 +7,9 @@
 //! from the manifest at run time reads them here, so both ask a caller for
 //! the same accounts.
 
+#[cfg(not(target_os = "solana"))]
+extern crate alloc;
+
 use crate::{clientgen, InstructionDescriptor, ProgramManifest, SeedPart};
 
 /// The most seeds an address is derived from, the bump not counted.
@@ -419,6 +422,54 @@ pub enum DeriveError {
 }
 
 impl ProgramManifest {
+    /// Resolve the program's shared revision roles during manifest export.
+    /// A role must be unambiguous in every instruction where it occurs.
+    #[cfg(not(target_os = "solana"))]
+    #[doc(hidden)]
+    pub fn add_revision_addresses(
+        &self,
+        fixed: &mut alloc::vec::Vec<(&'static str, &'static str, [u8; 32])>,
+        revisions: &[(&str, [u8; 32])],
+    ) {
+        use crate::accounts::AccountLifecycle;
+
+        for &(role, address) in revisions {
+            let role = role.strip_prefix("r#").unwrap_or(role);
+            let start = fixed.len();
+            for ix in self.instructions {
+                for (index, slot) in ix
+                    .accounts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, a)| a.name == role)
+                {
+                    let Some(ctx) = self.instruction_context(ix) else {
+                        panic!("no unique context for revision account {}.{role}", ix.name);
+                    };
+                    let field = &ctx.accounts[index];
+                    assert!(
+                        field.kind == "UncheckedAccount"
+                            && !field.optional
+                            && !slot.signer
+                            && !field.signer
+                            && field.lifecycle == AccountLifecycle::Existing
+                            && field.expected_address.is_empty()
+                            && field.seeds.is_empty()
+                            && slot.seeds.is_empty()
+                            && self.account_placement(ix, index) == AccountPlacement::Asked
+                            && !fixed.iter().any(|&(name, key, _)| name == ix.name && key == role),
+                        "revision account {}.{role} must be a required non-signing UncheckedAccount with one address source", ix.name
+                    );
+                    fixed.push((ix.name, slot.name, address));
+                }
+            }
+            assert!(
+                fixed.len() > start,
+                "no instruction has revision account {role}"
+            );
+        }
+    }
+
     /// How a client comes by the account at `index` of `ix`, an instruction
     /// of this manifest: what [`InstructionDescriptor::account_placement`]
     /// says, and two things the row alone does not. An account the

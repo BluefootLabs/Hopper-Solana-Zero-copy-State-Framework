@@ -11,14 +11,14 @@ one, with a SHA-256 of its code.
 
 ## Totals
 
-- Sites: 1,095 (339 more inside test and proof modules are not listed)
-- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 1,016
+- Sites: 1,104 (341 more inside test and proof modules are not listed)
+- `specific`: a `SAFETY` comment or `# Safety` section written for the site: 1,025
 - `shared`: the `SAFETY` comment of a neighbouring site within three lines: 79
 - `unlabelled`: a comment directly above with no `SAFETY` label: 0
 - `boilerplate`: the sentence every unreasoned site carries: 0
 - `none`: no comment next to the site: 0
-- Enclosing function called by name from a test, proof, or fuzz target: 637 of 882 attributable
-- Not called by name, reached through a function a test calls: 228
+- Enclosing function called by name from a test, proof, or fuzz target: 645 of 891 attributable
+- Not called by name, reached through a function a test calls: 229
 - Compiled for the VM only, so covered by the compiled-program suites and devnet, not by host tests: 29
 - Attributable, on the host, and not reached from any test: 0
 
@@ -40,8 +40,8 @@ names too common to attribute (`new`, `get`, `load`).
 
 | Crate | Sites | Specific | Shared | Unlabelled | Boilerplate | None | Public unsafe fn | Called from a test |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `hopper-runtime` | 488 | 468 | 20 | 0 | 0 | 0 | 85 | 277 |
-| `hopper-native` | 377 | 329 | 48 | 0 | 0 | 0 | 44 | 259 |
+| `hopper-runtime` | 496 | 476 | 20 | 0 | 0 | 0 | 85 | 284 |
+| `hopper-native` | 378 | 330 | 48 | 0 | 0 | 0 | 45 | 260 |
 | `hopper-core` | 126 | 117 | 9 | 0 | 0 | 0 | 6 | 60 |
 | `hopper-macros-proc` | 47 | 47 | 0 | 0 | 0 | 0 | 5 | 4 |
 | `hopper-builtins` | 31 | 31 | 0 | 0 | 0 | 0 | 11 | 22 |
@@ -56,12 +56,12 @@ names too common to attribute (`new`, `get`, `load`).
 
 | File | Sites | Boilerplate or none | Not called from a test |
 |---|---:|---:|---:|
-| `crates/hopper-native/src/raw_input.rs` | 83 | 0 | 1 |
+| `crates/hopper-native/src/raw_input.rs` | 84 | 0 | 1 |
 | `crates/hopper-runtime/src/account.rs` | 70 | 0 | 23 |
 | `crates/hopper-native/src/account_view.rs` | 69 | 0 | 15 |
 | `crates/hopper-runtime/src/cpi.rs` | 56 | 0 | 44 |
+| `crates/hopper-runtime/src/account_wrappers.rs` | 52 | 0 | 13 |
 | `crates/hopper-runtime/src/syscalls.rs` | 46 | 0 | 38 |
-| `crates/hopper-runtime/src/account_wrappers.rs` | 44 | 0 | 12 |
 | `crates/hopper-runtime/src/lib.rs` | 37 | 0 | 8 |
 | `crates/hopper-native/src/entrypoint.rs` | 33 | 0 | 6 |
 | `crates/hopper-builtins/src/lib.rs` | 31 | 0 | 9 |
@@ -179,9 +179,9 @@ with its code.
 | Site | Line | Kind | Justification | Tests |
 |---|---:|---|---|---|
 | `crates/hopper-builtins/src/lib.rs::bcmp#1` | 338 | pub unsafe fn | specific | VM only |
-| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 8367 | pub unsafe fn | specific | through `expand` |
-| `crates/hopper-macros-proc/src/program.rs::?#2` | 855 | pub unsafe fn | specific | none |
-| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1766 | pub unsafe fn | specific | through `expand_program` |
+| `crates/hopper-macros-proc/src/context.rs::__hopper_view_at#1` | 8398 | pub unsafe fn | specific | through `expand` |
+| `crates/hopper-macros-proc/src/program.rs::?#2` | 857 | pub unsafe fn | specific | none |
+| `crates/hopper-macros-proc/src/program.rs::__hopper_exact_event_sink#1` | 1751 | pub unsafe fn | specific | through `expand_program` |
 | `crates/hopper-native/src/cpi.rs::invoke_unchecked#1` | 145 | pub unsafe fn | specific | through `invoke_signed` |
 | `crates/hopper-native/src/cpi.rs::invoke_signed_unchecked#1` | 190 | pub unsafe fn | specific | through `forward_indexed_compact_in` |
 | `crates/hopper-native/src/pod.rs::Pod#1` | 71 | pub unsafe trait | specific | none |
@@ -190,12 +190,12 @@ with its code.
 | `crates/hopper-runtime/src/context.rs::as_mut_ptr#1` | 1063 | pub unsafe fn | specific | none |
 | `crates/hopper-runtime/src/cpi.rs::invoke_signed_unchecked#1` | 83 | pub unsafe fn | specific | through `forward_indexed_compact_in` |
 | `crates/hopper-runtime/src/cpi.rs::invoke_unsigned_unchecked#1` | 134 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#1` | 1184 | pub unsafe fn | specific | through `invoke_signed_at` |
-| `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1541 | pub unsafe fn | specific | through `invoke_signed` |
-| `crates/hopper-runtime/src/cpi.rs::submit_deduped_in#1` | 1599 | pub unsafe fn | specific | through `invoke_signed_deduped_in` |
+| `crates/hopper-runtime/src/cpi.rs::invoke_signed_funded_create_at#1` | 1193 | pub unsafe fn | specific | through `invoke_signed_at` |
+| `crates/hopper-runtime/src/cpi.rs::submit_deduped#1` | 1550 | pub unsafe fn | specific | through `invoke_signed` |
+| `crates/hopper-runtime/src/cpi.rs::submit_deduped_in#1` | 1608 | pub unsafe fn | specific | through `invoke_signed_deduped_in` |
 | `crates/hopper-runtime/src/foreign.rs::ExternalOverlay#1` | 171 | pub unsafe trait | specific | none |
-| `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 322 | pub unsafe trait | specific | none |
-| `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `emit_event` |
+| `crates/hopper-runtime/src/layout.rs::StoredSeeds#1` | 333 | pub unsafe trait | specific | none |
+| `crates/hopper-runtime/src/syscalls.rs::sol_log_data#1` | 69 | pub unsafe fn | specific | through `after` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_secp256k1_recover#1` | 158 | pub unsafe fn | specific | through `secp256k1_recover` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_curve_validate_point#1` | 192 | pub unsafe fn | specific | through `curve_validate_point` |
 | `crates/hopper-runtime/src/syscalls.rs::sol_curve_group_op#1` | 225 | pub unsafe fn | specific | through `curve_group_mul` |
@@ -225,8 +225,8 @@ with its code.
 | `crates/hopper-core/src/accounts/program_account.rs::owner#1` | 70 | pub unsafe fn | specific | none |
 | `crates/hopper-core/src/accounts/unchecked.rs::owner#1` | 54 | pub unsafe fn | specific | none |
 | `crates/hopper-core/src/frame/mod.rs::segment_mut_unchecked#1` | 337 | pub unsafe fn | specific | 1 |
-| `crates/hopper-macros-proc/src/program.rs::?#1` | 834 | pub unsafe fn | specific | none |
-| `crates/hopper-macros-proc/src/program.rs::?#3` | 924 | pub unsafe fn | specific | none |
+| `crates/hopper-macros-proc/src/program.rs::?#1` | 836 | pub unsafe fn | specific | none |
+| `crates/hopper-macros-proc/src/program.rs::?#3` | 926 | pub unsafe fn | specific | none |
 | `crates/hopper-native/src/account_view.rs::owner#1` | 79 | pub unsafe fn | specific | none |
 | `crates/hopper-native/src/account_view.rs::borrow_mut_unborrowed#1` | 428 | pub unsafe fn | specific | 1 |
 | `crates/hopper-native/src/account_view.rs::segment_ref_unchecked#1` | 501 | pub unsafe fn | specific | 1 |

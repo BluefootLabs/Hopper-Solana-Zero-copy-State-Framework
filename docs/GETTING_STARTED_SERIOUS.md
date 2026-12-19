@@ -25,14 +25,19 @@ hopper init my-vault --template minimal --yes
 cd my-vault
 ```
 
-The generated manifest uses a compatible 0.5 dependency. Pin an exact version
+The generated manifest uses a compatible 0.6 dependency. Pin an exact version
 in your application if your release process requires it. It imports the published `hopper-lang` package as the Rust
 crate `hopper`:
 
 ```toml
 [dependencies]
-hopper = { package = "hopper-lang", version = "0.6.0", default-features = false, features = ["proc-macros"] }
+hopper = { package = "hopper-lang", version = "0.6.0", features = ["proc-macros"] }
 ```
+
+Keep the default features. They hold `simd-0449`, the entry path that reads
+the account table the loader writes, and Hopper's compute figures are
+measured with it. The 0.6.0 CLI writes `default-features = false` into this
+line, which turns the table off; delete that part.
 
 The package is named `hopper-lang` on crates.io because the `hopper` package
 name is already occupied by an unrelated crate. The library crate is still

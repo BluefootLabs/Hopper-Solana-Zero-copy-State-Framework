@@ -31,6 +31,7 @@ use syn::{
 };
 
 mod instruction_tags;
+mod layout_lock;
 
 /// A discovered instruction handler.
 ///
@@ -128,6 +129,7 @@ struct ProgramPolicyArgs {
     builders: Option<bool>,
     /// Manifest-relative Anchor IDL supplying handler selectors.
     discriminators: Option<syn::LitStr>,
+    layout_lock: Option<syn::LitStr>,
     require_all_instructions: Option<Span>,
 }
 
@@ -1226,18 +1228,12 @@ pub(crate) fn expand_program(
             .collect();
         address_visitors.push(quote! {
             #spec::__hopper_visit_address_recipes(&mut |recipe, roles, constants| {
-                let resolved = if roles.iter().all(|role| #accounts_arr_ident.iter().filter(|a| a.name == *role).count() == 1) {
-                    resolve(recipe, constants).and_then(|recipe| {
-                        ::hopper::hopper_schema::recipe_with_argument_types(
-                            recipe,
-                            &[#(#arg_kinds),*],
-                        )
-                    })
-                } else {
-                    None
-                };
-                if let Some(recipe) = resolved {
-                    emit(#fn_name_str, recipe);
+                if roles.iter().all(|role| #accounts_arr_ident.iter().filter(|a| a.name == *role).count() == 1) {
+                    if let Some(text) = ::hopper::hopper_schema::address_recipe_text(
+                        recipe, constants, &[#(#arg_kinds),*],
+                    ) {
+                        recipes.push((#fn_name_str, text));
+                    }
                 }
             });
         });
@@ -1558,35 +1554,18 @@ pub(crate) fn expand_program(
             extern crate std;
             #[allow(unused_imports)]
             use ::hopper::hopper_schema::DefaultAddressRecipes as _;
-            let _ = &emit;
-            // A recipe names a constant seed by its place. Its bytes are
-            // written in here, where the constant has a value. A seed
-            // longer than an address can hold derives nothing, and its
-            // recipe is left out.
-            let resolve = |recipe: &'static str, constants: &[&[u8]]| -> Option<&'static str> {
-                if constants.is_empty() {
-                    return Some(recipe);
-                }
-                let mut text = std::string::String::from(recipe);
-                for (place, bytes) in constants.iter().enumerate() {
-                    if bytes.len() > 32 {
-                        return None;
-                    }
-                    let list = bytes
-                        .iter()
-                        .map(|byte| std::format!("{byte}"))
-                        .collect::<std::vec::Vec<_>>()
-                        .join(",");
-                    text = text.replace(
-                        &std::format!("{{\"constant\":{place}}}"),
-                        &std::format!("{{\"bytes\":[{list}]}}"),
-                    );
-                }
-                let kept: &'static str = std::boxed::Box::leak(text.into_boxed_str());
-                Some(kept)
-            };
-            let _ = &resolve;
-            #(#address_visitors)*
+            // Visitors borrow the same resolved text for the lifetime of the program.
+            type Recipe = (&'static str, std::borrow::Cow<'static, str>);
+            static RECIPES: std::sync::OnceLock<std::vec::Vec<Recipe>> = std::sync::OnceLock::new();
+            let saved = RECIPES.get_or_init(|| {
+                #[allow(unused_mut)]
+                let mut recipes = std::vec::Vec::new();
+                #(#address_visitors)*
+                recipes
+            });
+            for (name, text) in saved {
+                emit(name, text);
+            }
         }
     });
     items.push(syn::parse_quote! {
@@ -1698,13 +1677,19 @@ pub(crate) fn expand_program(
     // another. Settled here, over every layout the contexts name, so a
     // layout can keep one byte of identity, or none, and the program runs
     // no check for it.
-    if !typed_specs.is_empty() {
+    let locked = policy
+        .layout_lock
+        .as_ref()
+        .map(layout_lock::check)
+        .transpose()?;
+    if !typed_specs.is_empty() || locked.is_some() {
         items.push(syn::parse_quote! {
             const _: () = {
                 const TABLES: &[&::hopper::__runtime::layout::LayoutTable] =
                     &[#(&#typed_specs::__HOPPER_LAYOUTS),*];
                 const COUNT: usize = ::hopper::__runtime::layout::table_count(TABLES);
                 ::hopper::__runtime::layout::assert_told_apart::<COUNT>(TABLES);
+                #locked
             };
         });
     }
@@ -2365,6 +2350,25 @@ fn parse_program_policy(attr: TokenStream) -> Result<ProgramPolicyArgs> {
             },
             Meta::NameValue(nv) => {
                 let name = path_ident(&nv.path)?;
+                if name == "layout_lock" {
+                    let Expr::Lit(ExprLit {
+                        lit: Lit::Str(file),
+                        ..
+                    }) = nv.value
+                    else {
+                        return Err(syn::Error::new_spanned(
+                            nv,
+                            "layout_lock expects a path to the deployed Hopper manifest",
+                        ));
+                    };
+                    if policy.layout_lock.replace(file).is_some() {
+                        return Err(syn::Error::new_spanned(
+                            nv.path,
+                            "layout_lock was supplied twice",
+                        ));
+                    }
+                    continue;
+                }
                 if name == "discriminators" {
                     let Expr::Lit(ExprLit {
                         lit: Lit::Str(path),
@@ -2436,7 +2440,7 @@ fn parse_program_policy(attr: TokenStream) -> Result<ProgramPolicyArgs> {
                         return Err(syn::Error::new(
                             nv.path.span(),
                             format!(
-                                "unknown program policy lever `{other}`; expected `strict`, `enforce_token_checks`, `allow_unsafe`, `entrypoint`, `split_account_scan`, `unknown_discriminator_error`, `builders`, `max_accounts`, `profile`, `manifest`, or `discriminators`",
+                                "unknown program policy lever `{other}`; expected `strict`, `enforce_token_checks`, `allow_unsafe`, `entrypoint`, `split_account_scan`, `unknown_discriminator_error`, `builders`, `max_accounts`, `profile`, `manifest`, `layout_lock`, or `discriminators`",
                             ),
                         ));
                     }

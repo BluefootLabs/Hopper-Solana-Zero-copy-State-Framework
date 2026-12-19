@@ -5,7 +5,9 @@
 //! against. This prevents the classic "program was redeployed with a new
 //! layout and my client silently misparsed the bytes" bug class.
 //!
-//! Manifest-based checks read all eight bytes at the declared offset.
+//! Headered layouts store all eight bytes at the declared offset. For
+//! headerless layouts, check exact length, the final tag if present,
+//! and the signing bump when the layout keeps one.
 //! The raw reader assumes a 16- or 12-byte header.
 
 use hopper_schema::{LayoutManifest, ProgramIdl};
@@ -54,7 +56,8 @@ fn read_at(bytes: &[u8], offset: usize) -> Result<[u8; 8], FingerprintError> {
 ///
 /// A layout with no header stores no fingerprint. Its account matches
 /// when it has the layout's exact length and, if the layout stores its
-/// seeds, closes with the layout's final tag. On a mismatch `actual`
+/// seeds, closes with the layout's final tag. A retained signing bump
+/// must be nonzero. On a mismatch `actual`
 /// holds the account's last byte followed by zeros.
 pub fn check_against_layout(
     bytes: &[u8],

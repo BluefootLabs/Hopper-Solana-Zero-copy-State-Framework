@@ -1,5 +1,30 @@
 # hopper-derive
 
+Each appended field has a single `#[since(N)]` declaration. Repeating it
+is a build error, even if the two numbers agree. Field names must be unique
+and leave the held account's own methods accessible. See the
+[account growth guide](../../docs/WRITING_HOPPER_PROGRAMS.md#adding-fields-to-a-headerless-account).
+
+Macro expansion uses Hopper's SHA-256 and PDA search for layout IDs,
+selectors and literal addresses. The same strict Base58 parser handles
+program IDs in declarations and imported manifests. Tests compare the
+derived keys and bumps with the Solana SDK.
+
+Fixed revision bodies export their field rules for the host manifest.
+When the managed import infers an 11-byte header, it keeps the existing
+revision ID for the body stored inside another account. An explicit
+`header11` keeps the fingerprint of that format.
+Declare `revisions = [record = CURRENT]` once in `program_manifest!`
+to generate the record address and a reader in each
+[client](../../docs/WRITING_HOPPER_PROGRAMS.md#when-every-value-bit-is-in-use).
+
+`#[program(layout_lock = "deploy/live.json")]` checks the layouts in a
+saved program manifest against the accounts named by the handlers.
+The path starts at the program crate's Cargo.toml. Cargo tracks changes
+to the file. Each deployed layout needs its full ID, including both
+rows of a seed pair. The two widths export the same field rules.
+[Upgrade checks](../../docs/WRITING_HOPPER_PROGRAMS.md#checking-an-upgrade)
+
 For a bind-time creation, `seeds = [b"bid", market, market.next_bid]`
 reads a fixed-width field from an existing typed account. A `tag9` layout
 can pair the last `u64` seed with an immutable `u64` argument using
@@ -23,7 +48,16 @@ every context field of the type has to derive from it. With
 keeps the bump before it. `salt = N` moves a tag that collides.
 `#[program]` compares the layouts of its contexts at compile time and
 refuses two that one account's bytes could satisfy.
+For a fixed seed followed by one stored `Address`, the macro implements
+`SignerSeed` so [`SignerTail`](../../docs/WRITING_HOPPER_PROGRAMS.md#upgrading-a-headerless-account)
+can check the same field rules during a signed in-place upgrade.
+The original account layout stays unchanged until explicit adoption.
 [No header](../../docs/WRITING_HOPPER_PROGRAMS.md#leave-the-header-out)
+
+Import `hopper::managed::{account, Accounts}` for new PDAs. The derive
+uses the same bound first word for creation and for static client
+recipes. A managed stored-key layout also generates `verify_origin`.
+[Selection and address changes](../../docs/WRITING_HOPPER_PROGRAMS.md#managed-layouts-for-new-pdas)
 
 In multi-instruction tiny programs, a typed instruction without arguments
 or remaining accounts can reuse the owner address during PDA verification.

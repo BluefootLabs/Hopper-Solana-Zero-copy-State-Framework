@@ -266,9 +266,38 @@ Large manifests take the Allocate, chunked Write, Initialize path; a large
 published manifest. Publishing the declaration does not bind it to the
 deployed ELF; `hopper verify --release` and `--baseline-program` do that.
 
-### `hopper schema validate <manifest.json>`
+### Checking live layouts
 
-Static validation of a manifest file.
+```sh
+hopper schema validate candidate.json
+hopper schema validate candidate.json --against live.json
+```
+
+The first command checks the candidate's layouts, instruction tags and
+event tags. It rejects ambiguous account forms and checks any exported
+`headerLen` and `finalTag` against the fields and layout ID. When layouts
+use different header forms, it conservatively treats a leading header's
+size as a minimum.
+
+For an upgrade, save the program manifest from the deployed build as
+`live.json`. Include every layout still in use, including both widths of a
+stored pair. The second command requires the same program name and every
+live layout to remain unchanged. It compares all eight bytes of the layout
+ID, the discriminator, version, size, tail and field descriptions. You can
+add a distinct layout. A missing live layout, an empty live layout list,
+or a replacement that reuses the same length and short tag fails with
+exit code 1. Keep the original type until its accounts have been migrated.
+
+With [`#[program(layout_lock = "deploy/live.json")]`](WRITING_HOPPER_PROGRAMS.md#checking-an-upgrade)
+the compiler checks the saved IDs against the program's typed accounts
+even if a candidate manifest omits a type. It also checks the first
+seed used to bind an account to its address. Keep the CLI comparison
+for program and field names, resolved types and field intent.
+
+This is an offline comparison of the two supplied manifests. It cannot
+discover missing historical declarations, check deployed code or verify
+the PDA, owner or instruction behavior. Use the manifest for each live
+version if accounts from several deployments still exist.
 
 ### `hopper schema diff @old-layout.json @new-layout.json`
 
@@ -512,7 +541,9 @@ not report independently observed schema-epoch migration history.
 - `manager summary <manifest>` prints a manifest summary.
 - `manager identify <manifest> <hex-data>` matches supplied account bytes
   to a declared layout; it does not map a program ID to a name. A layout
-  with no header (`tag0`) matches by its exact length and final tag.
+  with no header (`tag0`) matches by exact length and, when present, the
+  final tag and a nonzero retained signing bump. The manager reports
+  header bytes only for a match with a stored header.
 - `manager decode <manifest> <hex-data>` decodes supplied account bytes
   against that layout; it does not fetch an account "under" a manager.
 - `manager invoke <program-id> <instruction> [options]` builds one instruction
@@ -533,6 +564,30 @@ not report independently observed schema-epoch migration history.
 - `manager crank list <manifest>` lists the instructions whose `capabilities`
   contain `"Crank"`, and `manager crank run <manifest>` sends each on an
   interval.
+
+## Porting
+
+### `hopper port --source <program-crate> --out <new-directory> [--local-hopper <directory>]`
+
+Rewrites an Anchor, Quasar or Pinocchio program as a Hopper crate in a new
+directory, which must not exist yet. `PORTING.md` in it lists what the port
+left for you and each place where Hopper behaves differently. A Pinocchio
+program, 0.8 to 0.12, stays on Hopper's raw layer with its instruction
+data, account bytes and own error codes, so it can upgrade the deployed
+program. An Anchor or Quasar program becomes a
+`#[program]` crate whose accounts start with Hopper's header, so its
+clients are rebuilt from the new manifest. The new crate's `Cargo.toml`
+keeps the original's name, version, edition, authors, description,
+license, dependencies and features. See
+[the CLI README](../tools/hopper-cli/README.md#port-a-program-from-its-source).
+
+### `hopper port --idl <anchor.json> --out <new-directory> [--crate <anchor-crate>] [--local-hopper <directory>] [--pda-bumps canonical]`
+
+Starts a Hopper crate from a deployed Anchor program's IDL. It keeps the
+instruction selectors, account roles and custom error numbers, and each
+handler stub takes its original arguments, decoded and checked. The
+handler bodies are left to write. See
+[the CLI README](../tools/hopper-cli/README.md#start-an-anchor-port).
 
 ## Migrations
 

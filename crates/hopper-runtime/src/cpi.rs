@@ -500,6 +500,15 @@ fn emulate_host_system_transfer(
     crate::write_policy::check_lamport_mutation(from.address())?;
     crate::write_policy::check_lamport_mutation(to.address())?;
 
+    // The System Program checks the source before moving lamports. A
+    // nonzero debit also requires the System Program to own the source.
+    if from.data_len() != 0 {
+        return Err(ProgramError::InvalidArgument);
+    }
+    if amount != 0 {
+        from.check_owned_by(&crate::system::SYSTEM_PROGRAM_ID)?;
+    }
+
     // Self-transfer (same address = same underlying account): net zero.
     // Handled explicitly because the compute-both-then-apply sequence
     // below would otherwise credit from the pre-debit balance and mint
@@ -1825,7 +1834,6 @@ fn forward_call<const MAX_ACCOUNTS: usize>(
     let request = |index: usize| flags.map(|flags| flags[index]);
     let mut metas: [MaybeUninit<InstructionAccount<'_>>; MAX_ACCOUNTS] =
         [const { MaybeUninit::uninit() }; MAX_ACCOUNTS];
-    let meta_slice = metas.as_ptr() as *const InstructionAccount<'_>;
 
     if MAX_ACCOUNTS > FORWARD_ONE_FRAME {
         let mut i = 0;
@@ -1835,7 +1843,9 @@ fn forward_call<const MAX_ACCOUNTS: usize>(
         }
         // SAFETY: the loop wrote the first `count` metas, `count` is at most
         // the array length, and `MaybeUninit<T>` has `T`'s layout.
-        let metas = unsafe { core::slice::from_raw_parts(meta_slice, count) };
+        let metas = unsafe {
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'_>>(), count)
+        };
         if crate::write_policy::lamport_gate_active() {
             forward_gate(metas)?;
         }
@@ -1866,7 +1876,7 @@ fn forward_call<const MAX_ACCOUNTS: usize>(
     // at most the array length, and `MaybeUninit<T>` has `T`'s layout.
     let (metas, records) = unsafe {
         (
-            core::slice::from_raw_parts(meta_slice, count),
+            core::slice::from_raw_parts(metas.as_ptr().cast::<InstructionAccount<'_>>(), count),
             core::slice::from_raw_parts(records.as_ptr() as *const CpiAccount<'_>, count),
         )
     };
@@ -2552,20 +2562,27 @@ mod tests {
     };
 
     fn make_account(address: [u8; 32]) -> (std::vec::Vec<u64>, AccountView<'static>) {
+        make_fixture(address, false)
+    }
+
+    fn make_fixture(
+        address: [u8; 32],
+        system_signer: bool,
+    ) -> (std::vec::Vec<u64>, AccountView<'static>) {
         let mut backing = std::vec![0u64; (RuntimeAccount::SIZE + 16).div_ceil(8)];
         let raw = backing.as_mut_ptr() as *mut RuntimeAccount;
         // SAFETY: This block is part of Hopper's reviewed zero-copy/backend boundary; surrounding checks and caller contracts uphold the required raw-pointer, layout, and aliasing invariants.
         unsafe {
             raw.write(RuntimeAccount {
                 borrow_state: NOT_BORROWED,
-                is_signer: 0,
+                is_signer: u8::from(system_signer),
                 is_writable: 1,
                 executable: 0,
                 resize_delta: 0,
                 address: NativeAddress::new_from_array(address),
-                owner: NativeAddress::new_from_array([9; 32]),
+                owner: NativeAddress::new_from_array(if system_signer { [0; 32] } else { [9; 32] }),
                 lamports: 1,
-                data_len: 16,
+                data_len: if system_signer { 0 } else { 16 },
             });
         }
         // SAFETY: This block is part of Hopper's reviewed zero-copy/backend boundary; surrounding checks and caller contracts uphold the required raw-pointer, layout, and aliasing invariants.
@@ -2769,7 +2786,7 @@ mod tests {
             install_lamport_gate, write_policy_violation, WritePolicy, WriteRange,
         };
 
-        let (_b0, from) = make_account([41; 32]);
+        let (_b0, from) = make_fixture([41; 32], true);
         let (_b1, to) = make_account([42; 32]);
         let accounts = [from, to];
 
@@ -2789,7 +2806,7 @@ mod tests {
         data[0] = 2; // System Transfer tag
         data[4..12].copy_from_slice(&1u64.to_le_bytes());
         let metas = [
-            InstructionAccount::writable(accounts[0].address()),
+            InstructionAccount::writable_signer(accounts[0].address()),
             InstructionAccount::writable(accounts[1].address()),
         ];
         let ix = InstructionView {
@@ -2826,7 +2843,7 @@ mod tests {
             install_lamport_gate, write_policy_violation, WritePolicy, WriteRange,
         };
 
-        let (_b0, from) = make_account([43; 32]);
+        let (_b0, from) = make_fixture([43; 32], true);
         let (_b1, to) = make_account([44; 32]);
         let accounts = [from, to];
 
@@ -2845,7 +2862,7 @@ mod tests {
         // come from the `set_lamports` funnel *after* `from` was
         // already debited, destroying a lamport in host state.
         let metas = [
-            InstructionAccount::writable(accounts[0].address()),
+            InstructionAccount::writable_signer(accounts[0].address()),
             InstructionAccount::readonly(accounts[1].address()),
         ];
         let ix = InstructionView {

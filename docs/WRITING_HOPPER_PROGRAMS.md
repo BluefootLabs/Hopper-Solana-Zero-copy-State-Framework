@@ -194,7 +194,11 @@ let signers = [hopper::cpi::Signer::from(&seeds)];
 Without `keep_bump`, `seeds()?.bump` does not compile, and `ctx.bumps`
 holds no bump for the field. A signature made from it is refused.
 [The stipend program](../bench/framework-comparison/programs/stipend/hopper/src/lib.rs)
-signs a token transfer this way.
+signs a token transfer this way. On load, `keep_bump` checks the length
+and final tag first. With those intact, a zero bump returns `InvalidSeeds`
+before the handler can sign. The SDK and regenerated clients reject the
+same data. Both widths of a stored pair get the check. The extra check
+changes neither the account bytes nor the registry fingerprint.
 
 `#[program]` compares every layout its contexts name when the program
 builds. Two layouts that one account's bytes could satisfy stop the
@@ -204,12 +208,508 @@ with a leading header share a program only when their lengths cannot
 meet. Raw handlers and manual loads are outside this comparison.
 
 `tag0` is for a fixed layout at schema epoch one. It has no dynamic
-tail, no index and no flags. It does not migrate in place:
-`migrate_layout` and the epoch migrations refuse it, because nothing in
-the account holds a version. Move such an account by creating the new
-one and closing the old one. Accounts that exist under any header keep
+tail, no index and no flags. Ordinary `tag0` stores no version. For
+a fixed seed and a signing authority, see the in-place conversion below.
+For other shapes, create the new account and close the old one after
+moving the state. Accounts that exist under any header keep
 their declaration. Hopper 0.6.0 does not have `tag0`. Until the next
 release, build against the source workspace.
+
+#### Managed layouts for new PDAs
+
+Import the two macros together in a new program module. This is a local
+choice. Other modules and downstream dependencies keep their existing
+layouts.
+
+```rust
+use hopper::prelude::*;
+use hopper::managed::{account, Accounts};
+
+pub const SEED: &[u8] = b"vault";
+
+#[account(seeds = [SEED, authority: Address], any_bump)]
+pub struct Vault {
+    pub balance: u64,
+    pub deposits: u64,
+}
+
+#[derive(Accounts)]
+pub struct Deposit<'info> {
+    pub authority: Signer<'info>,
+    #[account(seeds = [SEED, authority])]
+    pub vault: StateMut<'info, Vault>,
+}
+```
+
+The first seed becomes `Vault::BOUND_SEED`, the word followed by the
+eight-byte layout ID. Use that word when deriving the address in a client.
+Keep the original word in the declarations. This **changes the address**
+from the ordinary stored-key form. Never switch imports on a deployed
+declaration without checking its saved manifest and planning the move.
+An explicit storage choice takes precedence. In the same module, use
+`#[hopper::account(...)]` for an existing layout.
+
+For version one at the initial epoch, a fixed stored-seed declaration
+with a constant first word and no explicit discriminator keeps the seed
+values and a final tag. A fixed account with a bump field and no declared
+seeds can bind its identity to its address alone. Give every such role
+a constant first word. Use a byte string or an uppercase constant of 1
+to 24 bytes. Other eligible fixed declarations with a small explicit
+discriminator can keep the full ID in a nine-byte header. A fixed
+declaration with a discriminator above 7, a version above 7 or no
+discriminator at all gets eleven bytes: the discriminator, the version,
+the epoch and the full ID. That form has no flag bytes. A layout that
+reads or writes header flags keeps `#[hopper::account]`. Dynamic and
+indexed layouts keep their existing rules.
+
+A managed declaration can compile to a shorter header than the ordinary
+one. Tests that build account bytes by hand should ask the layout, not
+assume sixteen bytes:
+
+```rust
+let mut data = vec![0; Vault::LEN];
+hopper::layout::init_header::<Vault>(&mut data)?;
+let body = <Vault as hopper::layout::LayoutContract>::TYPE_OFFSET;
+```
+
+`init_header` writes whichever header the layout has, and `TYPE_OFFSET`
+is where the fields start. A fixture written this way passes unchanged
+when the import changes.
+
+Creation proves the PDA through the System Program. Ordinary stored-key
+loads still use the owner, exact length, short tag and any declared seed
+comparisons. To check the **full origin** on chain, call
+`Vault::verify_origin(account, ctx.program_id(), bump)?` with the creation
+bump and a shared-borrowable account. The runtime reconstructs the seed
+list from account data. No authority account is needed for this proof.
+The runtime compares all 32 address bytes and rejects points on the
+Edwards curve. For a canonical layout, it also refuses a valid lower
+bump if a higher one works. The account data alone cannot tell a reader
+which word to use. Keep signer, field and business checks in place.
+
+#### Upgrade the managed vault in place
+
+Keep the original declaration. Use its bound seed and size for the new
+revision. This preserves the address and allocation. The signer supplies
+the key whose old slot will hold the new layout ID, revision, bump and
+extra fields.
+
+```rust
+#[hopper::account(tag0, seeds = [Vault::BOUND_SEED, authority: Address], any_bump)]
+pub struct Extended {
+    pub balance: u64,
+    pub deposits: u64,
+    #[check(value <= 10)]
+    pub tier: u8,
+}
+
+type Second = hopper::migration::SignerTail<Extended, { Vault::LEN }, 2>;
+
+#[derive(Accounts)]
+pub struct Upgrade<'info> {
+    pub authority: Signer<'info>,
+    #[account(mut)]
+    pub vault: UncheckedAccount<'info>,
+}
+
+#[program(profile = "tiny")]
+mod upgrades {
+    use super::*;
+
+    #[instruction(4)]
+    pub fn upgrade(ctx: Ctx<Upgrade>, bump: u8) -> ProgramResult {
+        Second::migrate_from_origin::<Vault>(
+            ctx.accounts.vault.as_account(),
+            ctx.accounts.authority.as_account(),
+            ctx.program_id(),
+            bump,
+            |old| Ok(Extended { balance: old.balance, deposits: old.deposits, tier: 1 }),
+        )
+    }
+}
+```
+
+Pass the creation bump. The upgrade already checks the full origin before
+changing bytes. Later loads require the signer and the signed decoder.
+A caller cannot use this conversion on an ordinary unbound vault. The
+[compiled example](../audit/origin-cost-2026-12-16/README.md) includes
+costs for both a new vault and one funded before the upgrade.
+
+#### Upgrading a headerless account
+
+Use `hopper::migration::SignerTail` for a PDA with one fixed seed and
+one stored `Address` when the authority already signs each access. The
+authority supplies its key again. The program checks the signature and
+derives the PDA from that key, the fixed seed and the bump. Reusing the
+32 bytes that held the key lets the account keep its address, length and
+lamports while storing an eight-byte layout ID and a revision.
+
+This is an explicit wire change. Keep the old declaration to read the old
+account. Do not use this conversion when a caller needs to recover the
+authority from the data alone, or when the key is sometimes absent. An
+address-bound counter has no stored authority to reclaim. Accounts with
+multiple stored seeds and paired proposals also fall outside this API.
+
+```rust
+use hopper::{migration::SignerTail, prelude::*};
+
+const SEED: &[u8] = b"vault";
+
+#[account(tag0, seeds = [SEED, authority: Address], any_bump)]
+pub struct Vault {
+    pub balance: u64,
+    pub deposits: u64,
+}
+
+#[account(tag0, seeds = [SEED, authority: Address], any_bump)]
+pub struct Extended {
+    pub balance: u64,
+    pub deposits: u64,
+    #[check(value <= 10)]
+    pub tier: u8,
+}
+
+type First = SignerTail<Vault, { Vault::LEN }, 1>;
+type Second = SignerTail<Extended, { Vault::LEN }, 2>;
+
+#[derive(Accounts)]
+pub struct Upgrade<'info> {
+    pub authority: Signer<'info>,
+    #[account(mut)]
+    pub vault: UncheckedAccount<'info>,
+}
+
+#[program(profile = "tiny")]
+mod upgrades {
+    use super::*;
+
+    #[instruction(4)]
+    pub fn upgrade(ctx: Ctx<Upgrade>) -> ProgramResult {
+        let account = ctx.accounts.vault.as_account();
+        let signer = ctx.accounts.authority.as_account();
+        Second::migrate_from::<Vault, 1>(account, signer, ctx.program_id(), |old| {
+            Ok(Extended { balance: old.balance, deposits: old.deposits, tier: 1 })
+        })
+    }
+}
+```
+
+1. For a new account, use the normal seeded initializer and call
+   `First::adopt(account, signer, pid, bump)?` in the same instruction
+   after releasing the initialization borrow. Use the executing program
+   ID. For an existing account, first confirm the writer from the deployed
+   program history. The original six-bit tag cannot reconstruct a missing
+   fingerprint. If two writers could own these bytes, stop and resolve
+   their provenance before exposing adoption.
+2. Adoption checks the old layout and stored key, ownership, signature,
+   writable access, the write policy, the PDA including curve rejection
+   and any retained or canonical bump requirement. Later revisions require
+   the full prior ID and the next revision, the same fixed seed and the
+   same canonicality policy. A failed transform or field rule leaves the
+   old account intact. Keep transforms free of other writes and CPI.
+3. Use `Second::read` and `Second::update` after migration. Reads borrow
+   the body in place. Writes stage one body on the stack and check field
+   rules before committing. Allow a whole-account write in strict contexts.
+   Both paths require the signer and repeat the PDA hash. The [compiled
+   example](../audit/signer-tail-2026-12-16/generated.rs) shows the account
+   bindings, deposit CPI and both changes. The [complete vault](../audit/signer-tail-2026-12-16/vault.rs) also initializes new accounts, withdraws and closes.
+
+The allocation is fixed. The first 39 bytes in this example hold the
+body and a zero-filled reserve. Bytes 39 through 46 store the body
+layout ID, byte 47 stores the nonzero bump and byte 48 stores
+`0xc0 | revision`. Revisions run from 1 through 62. The 16-byte body
+can grow by 23 bytes. A source with `keep_bump` frees 24 bytes.
+The regular header and epoch migration APIs continue to refuse `tag0`.
+
+For off-chain Rust readers use `Second::decode(&data)` and check the
+owner and PDA separately. The type parameter describes the body.
+`Extended::LEN` and its generated clients describe the ordinary stored-key
+account. They do not describe `Second`. The CLI, automatic layout lock
+and generated client decoders do not infer this wrapper from an
+`UncheckedAccount` binding. Keep the revision and the actual allocation
+with the client schema. [Measurements and compatibility checks](../audit/signer-tail-2026-12-16/README.md)
+
+#### Adding fields to a headerless account
+
+Mark a field once with `#[since(N)]` when revision `N` adds it. Repeating
+the attribute is an error, even when the numbers agree. Choose a field name
+that is unique and does not hide a method on the held account.
+The fields and seeds the first revision wrote stay where they are. Later
+fields go between the stored seeds and the final tag, so the tag is the
+last byte at every length. The length of an account says which revision
+wrote it. Nothing else is stored and no instruction migrates anything.
+
+```rust
+#[account(tag0, seeds = [SEED, authority: Address], any_bump)]
+pub struct Vault {
+    pub balance: u64,
+    pub deposits: u64,
+    /// The tier the vault has reached.
+    #[since(2)]
+    pub tier: u8,
+    /// The most one withdrawal may take. Zero is no limit.
+    #[since(3)]
+    pub limit: u64,
+}
+```
+
+This vault is 49 bytes at revision 1, 50 at revision 2 and 58 at
+revision 3. The program takes those three lengths and no other. `init`
+creates the newest one. `Vault::LEN` stays 49 and `Vault::NEWEST_LEN`
+is 58.
+
+A marked field is not a member of the struct, because a 49-byte account
+has no byte for it. It is a method on the held account:
+
+```rust
+vault.tier()                          // 0 on an account an older revision wrote
+vault.set_tier(3)?                    // AccountDataTooSmall on such an account
+vault.set_tier_paid_by(3, authority)? // grows it to the newest revision first
+```
+
+The getters come from `VaultLater`, which `State` and `StateMut` both
+implement. The setters come from `VaultLaterMut`, on `StateMut` only.
+The macro declares both next to the layout.
+
+A paid setter grows an older account to the newest revision first. The
+payer must be a writable signer owned by the System Program with no
+account data. It pays the rent of the added bytes, and the tag moves
+to the new last byte. To pay from an account the program owns, call
+`vault.grow_paid_by(Vault::NEWEST_LEN, treasury)?` and then the plain
+setter. A program that moves lamports into the account anyway can grow
+it on that same transfer:
+
+```rust
+vault.receive_system_transfer_growing(authority, amount, Vault::NEWEST_LEN)?;
+vault.set_tier(1)?;
+```
+
+The macro holds four rules. Marked fields come after every field of the
+first revision. Revisions count up from 2 in declaration order with no
+gap. The layout is `tag0` with `seeds = [..]` and no `seed_pair`, or a
+managed layout that gets that form. A marked field is a native integer
+or a `bool`, with doc comments and no other attribute. A `keep_bump`
+layout keeps its bump where the first revision put it.
+
+A revision only adds fields. A widened, renamed or removed field is a
+different layout, and the upgrades below cover it. Adding a field does
+not change the layout ID, so `layout_lock` still passes. The lock
+compares the first revision only: it does not catch a later field that
+changed or went away, so keep each one as it was deployed.
+
+`#[account(realloc = ..)]` on such a layout fails to build, because a
+resize leaves the tag where it was. Grow with a paid setter or
+`grow_paid_by`. `receive_system_transfer_growing` takes a System account
+that signs, as `receive_system_transfer` does.
+
+`State`, `StateMut`, `HopperAccount`, the layout's descriptor and
+`seeds()` take every revision. Generated clients, Codama, the manager
+and the CLI do not know later revisions yet. They decode an account of
+the first revision and refuse a longer one, which includes every account
+`init` creates.
+
+#### Keeping every stored key
+
+Use `hopper::migration::Revision<Grant, Terms>` when the program still
+needs the original keys. Keep the managed version-one declaration and
+declare the new fixed body with `#[account(version = 2)]`. Leave the
+seeds on the original declaration. The new body must be at least eight
+bytes smaller than the original body.
+
+The [grant program](../audit/managed-revision-2026-12-17/grant.rs) stores
+issued, paid and remaining amounts. Its upgrade checks that subtracting
+paid from issued gives exactly the stored remainder. Only then can the
+program replace that field with the full new layout ID. The grant stays
+at its original address and both keys remain readable.
+
+1. Call `migrate_from_origin` with the account, program ID, creation bump
+   and a conversion that returns the new body. Check who can authorize
+   the change in your instruction.
+2. Use `read` or `update` with the same bump. Hopper checks ownership,
+   the full creation address, current ID, version and field rules.
+   The grant requires an admin signature for writes. Reads need only
+   the grant account and the bump.
+3. For version three, keep the same origin type and call
+   `Revision::<Grant, Settled>::migrate_from::<Terms>`. Versions advance
+   one at a time through 63. Every body must fit before the ID.
+
+Switch snapshot readers to `Revision::decode` for the new format.
+It checks the bytes. The on-chain methods also check the owner and PDA.
+The original client decoder remains specific to version one.
+
+A replacement body has no header inside its original account. The
+managed import can choose an 11-byte header for a standalone copy
+without changing the fingerprint already stored in a revision. Generated
+readers handle this distinction. For manual inspection, use
+`Revision::<Grant, Terms>::LAYOUT_ID` (`WIDE_LAYOUT_ID` for a wide seed pair)
+or `CURRENT.layout_id()` for a shared record. `Terms::LAYOUT_ID` describes
+the standalone account.
+
+Before upgrading, compare the projected ID with a saved account. If you
+wrote revisions using the interim build that included the 11-byte header
+in the fingerprint, pin `header11` explicitly on the replacement declaration
+and confirm the saved ID. A reader accepts exactly one ID for that revision.
+
+#### When every value bit is in use
+
+A counter can need all 64 bits of its value. If its original address
+depends on the layout ID, a fixed word, a signer and a leading stored
+bump, it can use [a shared revision](../audit/shared-revision-2026-12-17/counter.rs).
+This works for the address-bound counter and the corresponding managed
+declaration. An unbound legacy PDA is ineligible.
+
+Keep the version-one declaration. Declare the replacement body with
+`#[account(version = 2)]` and give it up to eight bytes for a nine-byte
+account. The runtime manages the leading byte. The example changes a
+count into a remaining allowance while preserving every possible value.
+
+```rust
+use hopper::migration::SharedRevision;
+
+const CURRENT: SharedRevision<Counter, Limit> =
+    SharedRevision::new(PROGRAM, b"counter");
+```
+
+1. Use the deployed program ID and the original seed word. Authorize a
+   registration instruction and call `CURRENT.register` with the program
+   ID, the writable account at `CURRENT.address()` and the paying signer.
+   Include the System Program. This creates one eight-byte PDA shared by
+   all instances of this origin and revision. Keep it for the lifetime
+   of those accounts. Never allow it to be rewritten or closed.
+2. Pass that record read-only on each access. Call `CURRENT.open` once
+   per instruction. The returned value can serve several counters.
+   Its `migrate_from_origin` method takes the original account, its signer
+   and a conversion. Call `read` and `update` on the same view afterwards.
+   Each operation verifies the original PDA and signer.
+3. To advance again, register the next ID and call `migrate_from` with
+   the previous open revision. Advance one version at a time through 63.
+   Each additional revision has its own record.
+
+Declare the record role once for generated instructions. If your program
+already exports a manifest, add the `revisions` line to that declaration.
+
+```rust
+hopper::program_manifest! {
+    program = counter_program,
+    revisions = [record = CURRENT],
+}
+```
+
+Use a required `UncheckedAccount` named `record` wherever this version is
+needed. Mark it `#[account(mut)]` only on registration. The manifest binds
+that name across the program. For a transition between two registered
+versions, give each its own name, for example
+`revisions = [previous = PREVIOUS, record = CURRENT]`. The
+[two-version example](../tests/revision_clients.rs) builds an upgrade from
+the authority and counter alone.
+
+Regenerate from the exported manifest after changing a binding.
+
+```sh
+hopper client gen --rust @hopper.manifest.json > client.rs
+hopper client gen --kit @hopper.manifest.json > client.ts
+```
+
+The SDK and generated builders fill the keys in instruction order. In Go, leave
+the record fields at their zero values. In Python, omit them from
+`account_metas`. Export refuses unknown roles, signers, optional slots
+and conflicting addresses. The fixed addresses are client metadata
+outside the release commitment. Always call `register` or `open` to check
+the supplied record on chain.
+
+The first byte now encodes the original bump and revision together.
+The instance alone cannot identify its layout. Regenerate the client from
+the trusted release manifest. For the role named `record`, fetch the
+instance and the generated record address in one `getMultipleAccounts`
+request. Give both snapshots the response context slot. Each snapshot
+contains `address`, `owner`, raw `data` and `slot`. The second argument is
+the original authority's public key.
+
+| Client | Record address | Read the new body |
+|---|---|---|
+| Rust | `RECORD_REVISION_ADDRESS` | `decode_record_revision(instance, &authority, record)` |
+| Python | `RECORD_REVISION_ADDRESS` | `decode_record_revision(instance, authority, record)` |
+| Go | `RecordRevisionAddress()` | `DecodeRecordRevision(instance, authority, record)` |
+| C | `hopper_record_revision_address()` | `hopper_decode_record_revision(instance, authority, record, &out)` |
+| Kotlin | `recordRevisionAddress()` | `decodeRecordRevision(instance, authority, record)` |
+| TypeScript with web3.js | `recordRevisionAddress()` | `decodeRecordRevision(instance, authority, record)` |
+| TypeScript with Kit | `recordRevisionAddress()` | `await decodeRecordRevision(instance, authority, record)` |
+
+With Kit, keep the slot returned by the RPC call. Both TypeScript clients
+require a nonnegative `bigint` that fits in 64 bits. For web3.js, check
+`Number.isSafeInteger(context.slot)` before using `BigInt(context.slot)`.
+Python takes an integer. Matching missing or negative slots are invalid.
+
+```ts
+import { getBase64Encoder, type Address, type Rpc, type SolanaRpcApi } from "@solana/kit";
+import { decodeRecordRevision, recordRevisionAddress } from "./client";
+
+export async function readLimit(rpc: Rpc<SolanaRpcApi>, counter: Address, authority: Address) {
+  const keys = [counter, recordRevisionAddress()] as const;
+  const { context, value } = await rpc.getMultipleAccounts(keys, { encoding: "base64" }).send();
+  function snapshot(i: 0 | 1) {
+    const account = value[i];
+    if (!account) throw new Error("missing revision account");
+    return {
+      address: keys[i], owner: account.owner, slot: context.slot,
+      data: Uint8Array.from(getBase64Encoder().encode(account.data[0])),
+    };
+  }
+  return decodeRecordRevision(snapshot(0), authority, snapshot(1));
+}
+```
+
+The readers compare the slots and both owners, check the fixed record
+address and its entire eight-byte ID, recover the actual creation bump
+and verify the instance PDA. They check the length and unused bytes
+before returning fields. They accept bump zero and other noncanonical
+creation bumps. The caller still needs a trusted RPC source. A matching
+slot cannot prove freshness or a signature.
+
+Use the generated readers for fixed scalar fields and byte arrays with
+exact integer bounds. They refuse opaque fields and rules the manifest
+cannot express exactly. For a custom predicate, use the program's Rust
+`CURRENT.decode` with two `RevisionSnapshot` values from the same
+response. That API takes address, owner and data. The caller checks
+the slot. Keep using the original decoder for unmigrated instances.
+
+See [costs and failure cases](../audit/revision-snapshots-2026-12-17/README.md)
+before choosing this path for a small group of accounts.
+
+#### Checking an upgrade
+
+A replacement can reuse the exact length and six tag bits of a layout
+that disappeared from the source. In the [vault replay](../audit/layout-lock-2026-12-16/README.md)
+a field rename preserved the final byte, the address and the length.
+Both compiled readers accepted the account.
+
+Export the manifest from the deployed source with
+`hopper compile --emit manifest --package my-program --out deploy/live.json`.
+Use a reviewed copy of the manifest that covers every live account type.
+Include both rows for each seed pair, for example `Bid` and `BidWide`.
+Keep the file in the program crate and point the new build at it.
+
+```rust
+#[program(layout_lock = "deploy/live.json")]
+mod vault_program {
+    // Keep the handlers for live account types here.
+}
+```
+
+The path starts at the program crate's Cargo.toml. Cargo rebuilds when
+the file changes. The compiler looks for each saved layout in the typed
+contexts, including nested contexts and choices. It compares all eight
+ID bytes, size, discriminator, version, header form and final tag. For a
+bound layout it also checks the entire first seed from the local PDA
+recipes. Adding a distinct type is allowed. Keep each older type in use
+until its accounts have been migrated.
+
+Export the candidate to a separate file and run
+[`hopper schema validate candidate.json --against deploy/live.json`](CLI_REFERENCE.md#checking-live-layouts)
+to compare the program name, field descriptions and resolved types too.
+Review later seeds and manual loads separately. Neither check can
+recover a declaration left out of the saved file. The lock runs at
+compile time. Use `tag9` when each account must carry its full ID.
 
 Tools read the form from the manifest, which marks such a layout with
 `"headerLen": 0` and its `finalTag`. Generated clients hold an account
@@ -440,6 +940,20 @@ let Some(slot) = tally.tail_as_mut::<WireU64>().get_mut(at) else {
 *slot = WireU64::new(value);
 tally.marks.checked_add_assign(1)?;
 ```
+
+`resize_paid_by` asks the payer only for what the account is short of
+at its new length. That is right for an account that holds its rent and
+nothing else. An account whose lamports the program counts as a balance
+grows with `grow_paid_by(new_len, payer)`: the payer sends the rent of
+the bytes added, whatever the account holds, so the balance is never
+spent on rent.
+
+An account with no header is loaded at the lengths of its revisions and
+no other. `resize` and `resize_paid_by` return `InvalidRealloc` for it,
+because at any other length no instruction would take the account
+again. `grow_paid_by` takes it to the length of a later revision and
+refuses every other length. See
+[adding fields to a headerless account](#adding-fields-to-a-headerless-account).
 
 The mark goes in through `get_mut` and not `[at]`, because
 [an index costs more than it looks](#what-an-index-costs).
@@ -1193,7 +1707,7 @@ generated `new`, `set_fields` and `CounterFields` do not mention the seeds
 either. A migration carries the block across itself. Your transform reads
 the old fields and writes the new ones.
 
-Cutting the account short does not reach them either. The bump is the
+For the headered layout above, the bump is the
 last byte of the layout, and it is never zero: `init` refuses to create an
 account at bump 0. A shrink zeroes the bytes it cuts off, with `resize` and
 with `resize_raw`, so an account shrunk below its layout and grown back has
@@ -1201,6 +1715,11 @@ a zero where the bump was, whatever happened to the seeds in between.
 The address check and `seeds()` both return `InvalidSeeds` for a zero bump.
 An account that lost its seeds stops working. It never gets read as an
 account whose seeds are zeros.
+
+For `tag0` with stored seeds, the final tag detects a cut followed by
+zero-filled growth. With `keep_bump` the bump stays at its original
+offset even when fields are appended. The tag moves to the last byte.
+A missing tag fails before the bump check.
 
 Writing raw bytes into the account through a mutable borrow of its data
 can still write anything, as it can in any account. That is the only way
@@ -1228,9 +1747,9 @@ it: the accounts it would carry over were never checked.
 
 #### Nothing else passes for one
 
-The owner check and the header are all that say an account is a `Counter`.
-Two layouts with headers cannot be confused: the 8-byte fingerprint
-differs. A compact account is a different matter. It is one discriminator
+The headered `Counter` above checks ownership and an eight-byte
+layout fingerprint. [Headerless layouts](#leave-the-header-out) use
+different checks. A compact account is a different matter. It is one discriminator
 byte and then whatever its handlers write, so with the right first byte it
 could spell out a header and a set of seeds.
 

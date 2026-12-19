@@ -7,8 +7,9 @@
 
 use proc_macro2::TokenStream;
 mod index;
+mod later;
+mod managed;
 use quote::{format_ident, quote, ToTokens};
-use sha2::{Digest, Sha256};
 use syn::{
     parse::Parser, parse2, Attribute, Field, Fields, ItemStruct, LitInt, LitStr, Result, Type,
     TypePath,
@@ -80,6 +81,10 @@ struct StateOptions {
     /// creation was signed with, in the byte before the final tag, so the
     /// account can sign for its own address.
     keep_bump: bool,
+    /// With `tag0` and `seeds`: how many bytes each later revision has
+    /// behind the first, shortest first. Taken from the fields marked
+    /// `#[since(N)]`, and not an option of the attribute.
+    grown: Vec<usize>,
 }
 
 /// One element of a layout's `seeds = [..]`.
@@ -151,6 +156,7 @@ impl Default for StateOptions {
             seeds: None,
             any_bump: false,
             keep_bump: false,
+            grown: Vec::new(),
         }
     }
 }
@@ -189,7 +195,37 @@ struct FieldMeta {
 }
 
 pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
+    expand_account(attr, item, false)
+}
+
+pub fn expand_account(attr: TokenStream, item: TokenStream, managed: bool) -> Result<TokenStream> {
+    // Fields marked `#[since(N)]` leave the struct here. The layout is
+    // told how long each later revision is, and the accessors that read
+    // and write those fields on the held account follow it.
+    let (item, later) = later::split(item)?;
+    let Some(later) = later else {
+        return expand_layout(attr, item, managed, Vec::new(), Vec::new());
+    };
+    let layout = expand_layout(attr, item, managed, later.grown(), later.names())?;
+    let accessors = later.accessors();
+    Ok(quote! {
+        #layout
+        #accessors
+    })
+}
+
+fn expand_layout(
+    attr: TokenStream,
+    item: TokenStream,
+    managed: bool,
+    grown: Vec<usize>,
+    later_names: Vec<syn::Ident>,
+) -> Result<TokenStream> {
     let mut options = parse_state_options(attr)?;
+    options.grown = grown;
+    let explicit_header11 = options.epoch8;
+    let bind_origin = managed && managed::select(&mut options, &item)?;
+    let inferred_header11 = managed && options.epoch8 && !explicit_header11;
     if let Some(value) = &options.seed_pair {
         if !options.tag9
             || options.raw_tail
@@ -261,6 +297,21 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             "`any_bump` goes with `seeds = [..]`: it says creation of this layout may take a \
              bump that is not the canonical one",
         ));
+    }
+    if !options.grown.is_empty() {
+        let rising = options.grown.windows(2).all(|pair| pair[0] < pair[1]);
+        if !(options.tag0 && options.seeds.is_some())
+            || options.seed_pair.is_some()
+            || options.grown[0] == 0
+            || !rising
+        {
+            return Err(syn::Error::new(
+                proc_macro2::Span::call_site(),
+                "a field marked `#[since(N)]` goes with `tag0` and `seeds = [..]`, and no \
+                 `seed_pair`: a later revision's fields are stored before the final tag, and \
+                 the account's length says which revision wrote it",
+            ));
+        }
     }
     if options.keep_bump && !(options.tag0 && options.seeds.is_some()) {
         return Err(syn::Error::new(
@@ -547,17 +598,40 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     // Declared seeds: the layout says what its address derives from. The
     // values each account stores, and the bump, go in a block after the
     // fields, which no `&mut` to the layout covers.
+    // A field a later revision adds is held to the same names: it is stored
+    // beside the seeds, and clients read it beside them.
     let field_names: Vec<syn::Ident> = fields
         .iter()
         .map(|field| field.ident.clone().expect("named fields only"))
+        .chain(later_names)
         .collect();
-    let seeds = declared_seeds(&name, &vis, &options, &field_names, bump_field.as_ref())?;
+    let seeds = declared_seeds(
+        &name,
+        &vis,
+        &options,
+        &field_names,
+        bump_field.as_ref(),
+        bind_origin,
+    )?;
     if let Some(seeds) = &seeds {
         module_items.push(seeds.items.clone());
         inherent_items.push(seeds.inherent.clone());
     }
     let seeded_layout = seeds.is_some();
-
+    let signer_seed = options.tag0
+        && matches!(options.seeds.as_deref(),
+        Some([SeedDecl::Fixed(_), SeedDecl::Stored { ty: Type::Path(path), .. }])
+            if path.path.is_ident("Address"));
+    let revision_body = bind_origin
+        || (options.tag0 && !seeded_layout && bump_field.is_some())
+        || (options.version > 1
+            && !seeded_layout
+            && !options.dynamic
+            && !options.raw_tail
+            && options.dynamic_tail.is_none()
+            && options.index.is_none()
+            && bump_field.is_none()
+            && options.schema_epoch == 1);
     let body_size = running_offset.clone();
     let version = options.version;
     let schema_epoch = options.schema_epoch;
@@ -582,7 +656,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         let mut input = Vec::with_capacity(8 + seeds.fingerprint.len());
         input.extend_from_slice(&layout_id);
         input.extend_from_slice(seeds.fingerprint.as_bytes());
-        layout_id.copy_from_slice(&Sha256::digest(&input)[..8]);
+        layout_id.copy_from_slice(&hopper_native::sha256::sha256(&input)[..8]);
     }
     if let Some(index) = &options.index {
         inherent_items.push(index.generate(
@@ -593,6 +667,46 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             &mut layout_id,
         )?);
     }
+    if signer_seed || revision_body {
+        let check = if field_metas.iter().any(|meta| !meta.checks.is_empty()) {
+            quote!(self.check_rules())
+        } else {
+            quote!(::core::result::Result::Ok(()))
+        };
+        if revision_body {
+            // The projected body has no standalone header. Keep its original
+            // fingerprint when the managed import selects a shorter one.
+            let revision_id = inferred_header11.then(|| {
+                let original = byte_array_literal(&layout_id);
+                quote!(const REVISION_ID: [u8; 8] = #original;)
+            });
+            module_items.push(quote! {
+                #[cfg(not(target_os = "solana"))]
+                impl ::hopper::hopper_schema::codama::RevisionSchema for #name {
+                    const RULES: &'static [::hopper::hopper_schema::FieldRule] = #name::FIELD_RULES;
+                }
+
+                impl ::hopper::hopper_runtime::RevisionBody for #name {
+                    #revision_id
+                    #[inline]
+                    fn check_revision_rules(&self) -> ::hopper::__runtime::ProgramResult {
+                        #check
+                    }
+                }
+            });
+        }
+        if signer_seed {
+            module_items.push(quote! {
+                impl ::hopper::hopper_runtime::SignerSeed for #name {
+                    #[inline]
+                    fn check_body(&self) -> ::hopper::__runtime::ProgramResult {
+                        #check
+                    }
+                }
+            });
+        }
+    }
+
     // Default discriminator: first byte of the layout_id fingerprint.
     // If that byte is zero (1-in-256 chance given SHA-256 uniformity)
     // we fall through to the first non-zero byte so the compile-time
@@ -642,31 +756,31 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         layout_id = hopper_core::placement::packed_page_fingerprint(layout_id);
     } else if options.tag9 || options.fixed_header || options.epoch8 || options.epoch16 {
         // Same fields with a different body offset must have distinct identities.
-        let mut hash = Sha256::new();
+        let mut hash = hopper_native::sha256::ConstSha256::new();
         if options.tag0 && seeded_layout {
-            hash.update(b"hopper:tag0:seeds:");
-            hash.update([SEEDED_DISC, version]);
-            hash.update(schema_epoch.to_le_bytes());
+            hash = hash.update(b"hopper:tag0:seeds:");
+            hash = hash.update(&[SEEDED_DISC, version]);
+            hash = hash.update(&schema_epoch.to_le_bytes());
         } else if options.tag0 {
-            hash.update(b"hopper:tag0:");
+            hash = hash.update(b"hopper:tag0:");
         } else if options.tag9 && seeded_layout {
-            hash.update(b"hopper:tag9:seeds:");
-            hash.update([SEEDED_DISC, version]);
-            hash.update(schema_epoch.to_le_bytes());
+            hash = hash.update(b"hopper:tag9:seeds:");
+            hash = hash.update(&[SEEDED_DISC, version]);
+            hash = hash.update(&schema_epoch.to_le_bytes());
         } else if options.tag9 {
-            hash.update(b"hopper:tag9:");
+            hash = hash.update(b"hopper:tag9:");
         } else if options.fixed_header {
-            hash.update(b"hopper:packed-epoch:");
+            hash = hash.update(b"hopper:packed-epoch:");
         } else if options.epoch8 {
-            hash.update(b"hopper:epoch8:");
+            hash = hash.update(b"hopper:epoch8:");
         } else {
-            hash.update(b"hopper:epoch16:");
+            hash = hash.update(b"hopper:epoch16:");
         }
         if let Some(salt) = options.salt {
-            hash.update(b"salt:");
-            hash.update(salt.to_le_bytes());
+            hash = hash.update(b"salt:");
+            hash = hash.update(&salt.to_le_bytes());
         }
-        hash.update(layout_id);
+        hash = hash.update(&layout_id);
         layout_id.copy_from_slice(&hash.finalize()[..8]);
     }
     if let Some(word) = &options.bind {
@@ -688,12 +802,18 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             pub const BOUND_SEED: &'static [u8] = &Self::BOUND_SEED_BYTES;
         });
     }
+    if bind_origin {
+        if let Some(SeedDecl::Fixed(word)) = options.seeds.as_ref().and_then(|s| s.first()) {
+            inherent_items.push(managed::origin(word));
+        }
+    }
     let layout_id_literal = byte_array_literal(&layout_id);
-    let layout_id_tokens = if seeded_layout {
+    let layout_id_tokens = if let Some(seeds) = &seeds {
+        let identity = &seeds.identity;
         quote! {
             ::hopper::__runtime::layout::layout_id_with_seeds(
                 #layout_id_literal,
-                <Self as ::hopper::__runtime::layout::StoredSeeds>::PARTS,
+                #identity,
             )
         }
     } else {
@@ -709,7 +829,9 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                const TAG0: bool = true;
                const TYPE_OFFSET: usize = #header_len;
             },
-            if options.seeds.is_some() {
+            if options.keep_bump {
+                quote!(.with_tag0().with_final_tag().with_kept_bump())
+            } else if options.seeds.is_some() {
                 quote!(.with_tag0().with_final_tag())
             } else {
                 quote!(.with_tag0())
@@ -767,13 +889,6 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     };
     let header9 = options.tag9;
     let header0 = options.tag0;
-    let wide_descriptor_format = if options.tag0 && options.seeds.is_some() {
-        quote!(.with_tag0().with_final_tag())
-    } else if options.tag0 {
-        quote!(.with_tag0())
-    } else {
-        quote!(.with_tag9())
-    };
     let header10 = options.fixed_header;
     let header11 = options.epoch8;
     let header12 = options.epoch16;
@@ -791,6 +906,27 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
     };
     let seeds_any_bump = options.any_bump;
     let keeps_bump = options.keep_bump;
+    // Only a layout with later revisions says so: the default is none.
+    let later_lengths = if options.grown.is_empty() {
+        quote! {}
+    } else {
+        let grown = &options.grown;
+        quote! {
+            const LATER_LENGTHS: &'static [usize] = &[ #( #name::LEN + #grown ),* ];
+        }
+    };
+    // The same lengths for the descriptor and for the hopper-core loaders.
+    let (descriptor_later, modifier_later) = if options.grown.is_empty() {
+        (quote! {}, quote! {})
+    } else {
+        (
+            quote!(.with_later(<#name as ::hopper::__runtime::LayoutContract>::LATER_LENGTHS)),
+            quote! {
+                const LATER_LENGTHS: &'static [usize] =
+                    <#name as ::hopper::__runtime::LayoutContract>::LATER_LENGTHS;
+            },
+        )
+    };
     let seed_parts_const = if seeded_layout {
         quote! {
             const SEED_PARTS: &'static [::hopper::__runtime::layout::SeedPart] =
@@ -798,6 +934,8 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const SEED_BLOCK: (usize, usize) = (#name::SEEDS_OFFSET, #name::SEEDS_LEN);
             const SEEDS_ANY_BUMP: bool = #seeds_any_bump;
             const KEEPS_BUMP: bool = #keeps_bump;
+            const BOUND_ORIGIN: bool = #bind_origin;
+            #later_lengths
         }
     } else {
         quote! {}
@@ -863,12 +1001,37 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
         if options.dynamic_tail.is_some() || options.raw_tail || options.seed_pair.is_some() {
             quote! {}
         } else {
+            // A layout with later revisions creates the newest one.
+            let space = match options.grown.last() {
+                Some(newest) => quote!(#name::LEN + #newest),
+                None => quote!(#name::LEN),
+            };
             quote! {
                 impl ::hopper::hopper_runtime::layout::FixedSpace for #name {
-                    const SPACE: usize = #name::LEN;
+                    const SPACE: usize = #space;
                 }
             }
         };
+    // `INIT_SPACE` is what `init` creates: the newest revision of a layout
+    // that has later ones, as `FixedSpace::SPACE` says.
+    let init_space_item = match options.grown.last() {
+        None => quote! {
+            /// Bytes to allocate for a fresh account of this layout.
+            ///
+            /// Equal to [`Self::LEN`] (header + body) and spelled
+            /// `INIT_SPACE` so Anchor-style `#[account(init, space = T::INIT_SPACE)]`
+            /// ports over unchanged. Zero-copy layouts are always
+            /// fixed-size, so this is a const the compiler can fold
+            /// into the System Program allocate CPI at the call site.
+            pub const INIT_SPACE: usize = Self::LEN;
+        },
+        Some(newest) => quote! {
+            /// Bytes to allocate for a fresh account of this layout: the
+            /// length of its newest revision, which is what `init`
+            /// creates. [`Self::LEN`] is the first revision.
+            pub const INIT_SPACE: usize = Self::LEN + #newest;
+        },
+    };
     let dynamic_tail_descriptor = if options.dynamic_tail.is_some() || options.raw_tail {
         quote! { .with_dynamic_tail() }
     } else {
@@ -1045,6 +1208,8 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             /// widths bind to the same account type.
             #vis struct #wide;
             impl #wide {
+                /// Both encodings use the same checked fields before the seed pair.
+                pub const FIELD_RULES: &'static [::hopper::hopper_schema::FieldRule] = #name::FIELD_RULES;
                 /// Physical account size with two u64 words.
                 pub const LEN: usize = #name::LEN + ::hopper::__runtime::layout::SeedPair::WIDE
                     - ::hopper::__runtime::layout::SeedPair::SHORT;
@@ -1086,7 +1251,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                     ::hopper::manifest::AccountDescriptor::headered(
                         stringify!(#wide), #name::DISC, #name::VERSION as u16,
                         (#wide::LEN - #header_len) as u32, #wide::LAYOUT_ID,
-                    ) #wide_descriptor_format;
+                    ) #descriptor_format;
             }
         }
     });
@@ -1136,14 +1301,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             pub const VERSION: u8 = #version;
             pub const LAYOUT_ID: [u8; 8] = #layout_id_tokens;
 
-            /// Bytes to allocate for a fresh account of this layout.
-            ///
-            /// Equal to [`Self::LEN`] (header + body) and spelled
-            /// `INIT_SPACE` so Anchor-style `#[account(init, space = T::INIT_SPACE)]`
-            /// ports over unchanged. Zero-copy layouts are always
-            /// fixed-size, so this is a const the compiler can fold
-            /// into the System Program allocate CPI at the call site.
-            pub const INIT_SPACE: usize = Self::LEN;
+            #init_space_item
 
             #header_writer(
                 data: &mut [u8],
@@ -1441,6 +1599,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
             const HEADER9: bool = #header9;
             const HEADER0: bool = #header0;
             #modifier_pair
+            #modifier_later
             const HEADER10: bool = #header10;
             const HEADER11: bool = #header11;
             const HEADER12: bool = #header12;
@@ -1469,7 +1628,7 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
                     #name::VERSION as u16,
                     (#name::LEN - #header_len) as u32,
                     #name::LAYOUT_ID,
-                )#descriptor_format #dynamic_tail_descriptor;
+                )#descriptor_format #descriptor_later #dynamic_tail_descriptor;
         }
     };
 
@@ -2359,6 +2518,7 @@ fn parse_field_meta(field: &Field) -> Result<FieldMeta> {
 
 /// What a layout's `seeds = [..]` expands to.
 struct DeclaredSeeds {
+    identity: TokenStream,
     /// The seed block type and the trait impls, at module level.
     items: TokenStream,
     /// Constants for the layout's inherent impl.
@@ -2386,6 +2546,7 @@ fn declared_seeds(
     options: &StateOptions,
     field_names: &[syn::Ident],
     bump_field: Option<&syn::Ident>,
+    bind_origin: bool,
 ) -> Result<Option<DeclaredSeeds>> {
     let header_len = options.header_len();
     let Some(seeds) = &options.seeds else {
@@ -2520,6 +2681,17 @@ fn declared_seeds(
         ));
     }
 
+    // Hash the declared words before extending the first one. Otherwise the
+    // layout ID and the address recipe would depend on each other.
+    let identity = if bind_origin {
+        fingerprint.push_str("|origin-v1");
+        let raw = quote! { &[#(#parts),*] };
+        parts[0] = quote!(::hopper::__runtime::layout::SeedPart::Fixed(#name::BOUND_SEED));
+        raw
+    } else {
+        quote!(<Self as ::hopper::__runtime::layout::StoredSeeds>::PARTS)
+    };
+
     // Whether one set of seeds has one account is part of what the layout
     // is, so it is part of the fingerprint.
     let canonical_bump = !options.any_bump;
@@ -2542,10 +2714,17 @@ fn declared_seeds(
     // What closes the block: the bump, the final tag of a layout that no
     // header leads, or the bump and then the tag.
     let keeps_bump = !options.tag0 || options.keep_bump;
-    let closing_words = match (options.tag0, options.keep_bump) {
-        (false, _) => "and the bump",
-        (true, false) => "and the final tag. No bump is kept",
-        (true, true) => "the bump, and the final tag",
+    let closing_words = match (options.tag0, options.keep_bump, options.grown.is_empty()) {
+        (false, _, _) => "and the bump",
+        (true, false, true) => "and the final tag. No bump is kept",
+        (true, true, true) => "the bump, and the final tag",
+        (true, false, false) => {
+            "and the byte that holds the final tag in an account of the first revision. No \
+             bump is kept"
+        }
+        (true, true, false) => {
+            "the bump, and the byte that holds the final tag in an account of the first revision"
+        }
     };
     let seeds_doc = format!(
         "The seeds an account of [`{name}`] was created at, {closing_words}. They follow the \
@@ -2558,12 +2737,24 @@ fn declared_seeds(
             pub bump: u8,
         }
     });
+    // With later revisions the byte after the seeds is the tag of a
+    // first-revision account only. In a longer account it is the first
+    // byte of the fields a later revision adds, and the tag is the last
+    // byte, so no member and no constant names it as the tag.
+    let grown = !options.grown.is_empty();
     let tag_member = options.tag0.then(|| {
-        quote! {
-            /// The final tag: six bits of the layout's fingerprint under the
-            /// high bit. The stored check reads this byte and the exact
-            /// length of the account.
-            pub tag: u8,
+        if grown {
+            quote! {
+                #[doc(hidden)]
+                pub __closing: u8,
+            }
+        } else {
+            quote! {
+                /// The final tag: six bits of the layout's fingerprint under the
+                /// high bit. The stored check reads this byte and the exact
+                /// length of the account.
+                pub tag: u8,
+            }
         }
     });
     let closing_bytes =
@@ -2650,7 +2841,7 @@ fn declared_seeds(
                 (Self::SEEDS_OFFSET + Self::SEEDS_LEN - #bump_back) as u32;
         }
     });
-    let tag_offset = options.tag0.then(|| {
+    let tag_offset = (options.tag0 && !grown).then(|| {
         quote! {
             /// Account-absolute offset of the final tag, the last byte of
             /// the fixed seed block and of the account.
@@ -2705,6 +2896,7 @@ fn declared_seeds(
     }
 
     Ok(Some(DeclaredSeeds {
+        identity,
         items,
         inherent,
         fingerprint,
@@ -3565,7 +3757,7 @@ fn layout_id_bytes(
         input.push_str(tail);
     }
 
-    let digest = Sha256::digest(input.as_bytes());
+    let digest = hopper_native::sha256::sha256(input.as_bytes());
     let mut layout_id = [0u8; 8];
     layout_id.copy_from_slice(&digest[..8]);
     layout_id
@@ -4804,6 +4996,28 @@ mod declared_seeds_tests {
             .expect_err("not a list")
             .to_string();
         assert!(!malformed.is_empty());
+    }
+
+    #[test]
+    fn a_later_field_cannot_take_a_name_of_the_seed_block() {
+        for (field, words) in [
+            (quote!(keeper), "is declared as a seed"),
+            (quote!(bump), "stores its bump with the seeds"),
+            (quote!(tag), "closes with its final tag"),
+            (quote!(canonical_bump), "generates constants under the name"),
+        ] {
+            let item = quote! {
+                pub struct Berth {
+                    pub calls: u64,
+                    #[since(2)]
+                    pub #field: u8,
+                }
+            };
+            let error = expand(quote! { tag0, seeds = [SEED, keeper: Address] }, item)
+                .expect_err("refused")
+                .to_string();
+            assert!(error.contains(words), "{error}");
+        }
     }
 }
 

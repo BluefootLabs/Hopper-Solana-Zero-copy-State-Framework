@@ -270,6 +270,10 @@ pub trait HopperLayout: Pod + FixedLayout {
     /// Alternate fingerprint for a 16-byte seed pair.
     const WIDE_PAIR_ID: Option<[u8; 8]> = None;
 
+    /// With [`Self::HEADER0`] and seeds: the lengths of the later
+    /// revisions, at each of which the tag is the last byte.
+    const LATER_LENGTHS: &'static [usize] = &[];
+
     /// Fixed 10-byte header with version and epoch in the same byte.
     const HEADER10: bool = false;
 
@@ -298,7 +302,9 @@ pub(crate) fn check_wire_header<T: HopperLayout>(data: &[u8]) -> Result<(), Prog
         };
         if T::HEADER0 {
             return if T::DISC == hopper_runtime::layout::SEEDED_DISC {
-                let exact = T::WIDE_PAIR_ID.is_some() || data.len() == T::LEN_WITH_HEADER;
+                let exact = T::WIDE_PAIR_ID.is_some()
+                    || data.len() == T::LEN_WITH_HEADER
+                    || T::LATER_LENGTHS.contains(&data.len());
                 if exact && data.last() == Some(&hopper_runtime::layout::seeded_tag(id)) {
                     Ok(())
                 } else {

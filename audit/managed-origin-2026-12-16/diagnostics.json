@@ -1,0 +1,4 @@
+{
+  "vault": "layout_lock: `Vault` changed or is absent",
+  "counter": "`Counter` stores no tag. Start `counter`'s seeds with a constant word"
+}

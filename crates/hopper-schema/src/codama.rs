@@ -646,6 +646,19 @@ impl<'a> ManifestJsonWithIndexes<'a> {
         banks: &'a [Option<crate::BankedLayoutIndex>],
         facts: Option<&'a str>,
     ) -> impl fmt::Display + 'a {
+        self.with_revisions(calls, recipes, masks, banks, facts, None)
+    }
+
+    /// Include the shared snapshot contracts alongside the ordinary account rows.
+    pub fn with_revisions(
+        self,
+        calls: Option<&'a str>,
+        recipes: Option<&'a str>,
+        masks: &'a [Option<crate::MaskedLayoutIndex>],
+        banks: &'a [Option<crate::BankedLayoutIndex>],
+        facts: Option<&'a str>,
+        revisions: Option<&'a str>,
+    ) -> impl fmt::Display + 'a {
         struct WithExtensions<'a>(
             ManifestJsonWithIndexes<'a>,
             Option<&'a str>,
@@ -671,8 +684,71 @@ impl<'a> ManifestJsonWithIndexes<'a> {
                 masks,
                 banks,
                 facts,
+                revisions,
             },
         )
+    }
+}
+
+/// Rules for a fixed body even when it is not a standalone account.
+#[cfg(not(target_os = "solana"))]
+pub trait RevisionSchema: crate::SchemaExport + hopper_runtime::RevisionBody {
+    /// All rules checked by the on-chain revision reader.
+    const RULES: &'static [crate::FieldRule];
+}
+
+/// One host-side decoder contract, derived from the same constant as the record address.
+#[cfg(not(target_os = "solana"))]
+pub struct RevisionJson<'a, O, T>(pub &'a str, pub &'a hopper_runtime::SharedRevision<O, T>);
+
+#[cfg(not(target_os = "solana"))]
+impl<O, T> fmt::Display for RevisionJson<'_, O, T>
+where
+    O: hopper_runtime::RevisionBody + hopper_runtime::layout::StoredBump,
+    T: RevisionSchema,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (program, seed) = self.1.origin();
+        let body = T::layout_manifest();
+        write!(f, "{{\"role\":")?;
+        write_json_str(f, self.0.strip_prefix("r#").unwrap_or(self.0))?;
+        write!(f, ",\"program\":{:?},\"record\":{:?},\"seed\":{:?},\"version\":{},\"mask\":{},\"length\":{},\"id\":{:?},\"bodySize\":{},\"layout\":",
+            program.to_bytes(), self.1.address().to_bytes(), seed, T::VERSION,
+            self.1.creation_bump(0), O::SIZE, self.1.layout_id(), core::mem::size_of::<T>())?;
+        write_json_str(f, body.name)?;
+        write!(f, ",\"fields\":[")?;
+        for (i, field) in body.fields.iter().enumerate() {
+            if i != 0 {
+                write!(f, ",")?;
+            }
+            write!(f, "{{\"name\":")?;
+            write_json_str(f, field.name)?;
+            write!(f, ",\"kind\":")?;
+            let kind = match field.kind {
+                crate::ArgKind::Scalar(s) => s.name(),
+                _ if field.canonical_type.starts_with("[u8;") => "bytes",
+                _ => "opaque",
+            };
+            write_json_str(f, kind)?;
+            write!(f, ",\"size\":{}}}", field.size)?;
+        }
+        write!(f, "],\"rules\":[")?;
+        for (i, rule) in T::RULES.iter().enumerate() {
+            if i != 0 {
+                write!(f, ",")?;
+            }
+            write!(f, "{{\"field\":")?;
+            write_json_str(f, rule.field)?;
+            write!(f, ",\"exact\":{}", rule.exact)?;
+            if let Some(v) = rule.min {
+                write!(f, ",\"min\":\"{v}\"")?;
+            }
+            if let Some(v) = rule.max {
+                write!(f, ",\"max\":\"{v}\"")?;
+            }
+            write!(f, "}}")?;
+        }
+        write!(f, "]}}")
     }
 }
 
@@ -724,6 +800,7 @@ struct ManifestTables<'a> {
     masks: &'a [Option<crate::MaskedLayoutIndex>],
     banks: &'a [Option<crate::BankedLayoutIndex>],
     facts: Option<&'a str>,
+    revisions: Option<&'a str>,
 }
 
 fn write_manifest(
@@ -886,6 +963,9 @@ fn write_manifest(
     }
     if let Some(recipes) = address_recipes {
         writeln!(f, "  \"addressRecipes\": {recipes},")?;
+    }
+    if let Some(revisions) = tables.revisions {
+        writeln!(f, "  \"sharedRevisions\": {revisions},")?;
     }
     if let Some(facts) = tables.facts {
         writeln!(f, "  \"accountFacts\": {facts},")?;

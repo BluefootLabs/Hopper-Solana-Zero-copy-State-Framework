@@ -779,7 +779,8 @@ mod abi_tests {
 
         // SAFETY: `EpochSchedule` is repr(C), size 40, and `buf` is 40 bytes
         // matching the canonical wire image asserted above.
-        let sched: EpochSchedule = unsafe { core::ptr::read(buf.as_ptr() as *const EpochSchedule) };
+        let sched: EpochSchedule =
+            unsafe { core::ptr::read_unaligned(buf.as_ptr().cast::<EpochSchedule>()) };
         assert_eq!(sched.slots_per_epoch, 432_000);
         assert_eq!(sched.leader_schedule_slot_offset, 432_000);
         assert!(!sched.warmup);
@@ -884,7 +885,7 @@ mod abi_tests {
         buf[32..40].copy_from_slice(&1_600_000_500i64.to_le_bytes()); // unix_timestamp
 
         // SAFETY: `Clock` is repr(C), size 40, matching this 40-byte image.
-        let clock: Clock = unsafe { core::ptr::read(buf.as_ptr() as *const Clock) };
+        let clock: Clock = unsafe { core::ptr::read_unaligned(buf.as_ptr().cast::<Clock>()) };
         assert_eq!(clock.slot, 123);
         assert_eq!(clock.epoch_start_timestamp, 1_600_000_000);
         assert_eq!(clock.epoch, 7);

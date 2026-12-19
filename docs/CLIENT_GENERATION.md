@@ -102,10 +102,23 @@ language assert the 8-byte Hopper `LAYOUT_ID` before decoding fields. Fixed
 compact readers require exact manifest size plus discriminator;
 compact-dynamic readers require the manifest's minimum prefix size plus
 discriminator. A layout with no header (`tag0`) is held to its exact size
-and, when it closes with a tag, to that final byte. Compact bytes do not contain a fingerprint, so the generated
+and, when it closes with a tag, to that final byte. With `keep_bump`,
+the byte immediately before the tag must also be nonzero. Regenerate the
+client to pick up this check. In Rust, handle `ClientError::InvalidBump`
+in exhaustive matches when the manifest includes a layout with `keep_bump`.
+Accounts without a retained signing bump can have a zero seed byte in
+the same position. Compact bytes do not contain a fingerprint, so the generated
 `LAYOUT_ID` remains manifest/IDL identity metadata. Generated readers decode
 declared fixed fields; application-specific dynamic-tail semantics remain a
 separate validation step.
+
+A [`SignerTail` upgrade](WRITING_HOPPER_PROGRAMS.md#upgrading-a-headerless-account)
+changes the wire layout. The generated decoder for the old seeded type
+must reject its new trailer. Use `SignerTail::<Body, SPACE, REV>::decode`
+in Rust. Other clients must check the exact allocation, full ID, revision,
+nonzero bump and zero reserve, then read the fields at their body offsets.
+The signing key now comes from the caller. Check the account owner and
+PDA separately before trusting it.
 
 ## Capture record access from signed messages
 

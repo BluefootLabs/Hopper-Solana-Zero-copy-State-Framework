@@ -1,0 +1,33 @@
+
+
+@dataclass(frozen=True)
+class RevisionSnapshot:
+    address: bytes
+    owner: bytes
+    data: bytes
+    slot: int
+@decoder
+@ROLE_REVISION_ADDRESS = bytes([@record])
+
+
+
+@dataclass(frozen=True)
+class @NameRevision:
+@fields
+
+def decode_@role_revision(instance: RevisionSnapshot, authority: bytes, record: RevisionSnapshot) -> @NameRevision:
+    program = bytes([@program])
+    d = bytes(instance.data)
+    if (type(instance.slot) is not int or type(record.slot) is not int
+            or not 0 <= instance.slot < 1 << 64 or instance.slot != record.slot
+            or _hopper_address_bytes(instance.owner) != program
+            or _hopper_address_bytes(record.owner) != program or len(d) != @length
+            or _hopper_address_bytes(record.address) != @ROLE_REVISION_ADDRESS
+            or bytes(record.data) != bytes([@id])):
+        raise ValueError("invalid revision snapshot")
+    key = _hopper_hashlib.sha256(bytes([@seed]) + _hopper_address_bytes(authority)
+                                  + bytes([d[0] ^ @mask]) + program + b"ProgramDerivedAddress").digest()
+    if key != _hopper_address_bytes(instance.address) or _hopper_on_curve(key) or any(d[@end:]):
+        raise ValueError("invalid revision address or reserve")
+@checks    return @NameRevision(
+@values    )

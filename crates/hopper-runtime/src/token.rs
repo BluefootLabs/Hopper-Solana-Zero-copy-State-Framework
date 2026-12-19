@@ -962,7 +962,7 @@ impl<'a, 'x: 'a> TokenInstruction<'a> for Transfer<'x> {
         let accounts = [
             InstructionAccount::writable(self.from.address()),
             InstructionAccount::writable(self.to.address()),
-            InstructionAccount::readonly_signer(self.authority.address()),
+            authority_meta(self.authority, multisig_signers),
         ];
         let views = [self.from, self.to, self.authority];
         sink.emit(
@@ -1028,7 +1028,7 @@ impl<'a, 'x: 'a> TokenInstruction<'a> for MintTo<'x> {
         let accounts = [
             InstructionAccount::writable(self.mint.address()),
             InstructionAccount::writable(self.account.address()),
-            InstructionAccount::readonly_signer(self.mint_authority.address()),
+            authority_meta(self.mint_authority, multisig_signers),
         ];
         let views = [self.mint, self.account, self.mint_authority];
         sink.emit(
@@ -1094,7 +1094,7 @@ impl<'a, 'x: 'a> TokenInstruction<'a> for Burn<'x> {
         let accounts = [
             InstructionAccount::writable(self.account.address()),
             InstructionAccount::writable(self.mint.address()),
-            InstructionAccount::readonly_signer(self.authority.address()),
+            authority_meta(self.authority, multisig_signers),
         ];
         let views = [self.account, self.mint, self.authority];
         sink.emit(
@@ -1222,7 +1222,7 @@ impl<'a, 'x: 'a> TokenInstruction<'a> for Approve<'x> {
         let accounts = [
             InstructionAccount::writable(self.source.address()),
             InstructionAccount::readonly(self.delegate.address()),
-            InstructionAccount::readonly_signer(self.authority.address()),
+            authority_meta(self.authority, multisig_signers),
         ];
         let views = [self.source, self.delegate, self.authority];
         sink.emit(
@@ -2064,6 +2064,78 @@ fn check_spl_shape(data: &[u8], len: usize, tags: &[usize]) -> ProgramResult {
     Ok(())
 }
 
+// A Token-2022 mint with extensions pads the base to the token account
+// length. The next byte identifies the base. Individual extensions have
+// their own checks when a handler reads them.
+#[inline]
+fn initialized_base(
+    program: TokenProgram,
+    data: &[u8],
+    len: usize,
+    kind: u8,
+) -> Result<&[u8], ProgramError> {
+    use crate::token_2022_ext::{ACCOUNT_TYPE_OFFSET, TOKEN_MULTISIG_LEN};
+
+    if data.len() == len {
+        return Ok(data);
+    }
+    if data.len() < len {
+        return Err(ProgramError::AccountDataTooSmall);
+    }
+    if program != TokenProgram::Token2022
+        || data.len() == TOKEN_MULTISIG_LEN
+        || data.get(ACCOUNT_TYPE_OFFSET) != Some(&kind)
+        || data[len..ACCOUNT_TYPE_OFFSET].iter().any(|&b| b != 0)
+    {
+        return Err(ProgramError::InvalidAccountData);
+    }
+    Ok(&data[..len])
+}
+
+/// Require an initialized SPL Token or Token-2022 account. A frozen
+/// account is initialized. Check the authority and mint separately.
+#[inline]
+pub fn require_initialized_token_account(account: &AccountView<'_>) -> ProgramResult {
+    let program = TokenProgram::owning(account)?;
+    let data = account.try_borrow()?;
+    let base = initialized_base(
+        program,
+        &data,
+        SPL_TOKEN_ACCOUNT_LEN,
+        crate::token_2022_ext::ACCOUNT_TYPE_TOKEN,
+    )?;
+    check_spl_shape(base, SPL_TOKEN_ACCOUNT_LEN, &TOKEN_ACCOUNT_OPTION_TAGS)?;
+    match base[TOKEN_ACCOUNT_STATE_OFFSET] {
+        1 | 2 => Ok(()),
+        0 => Err(ProgramError::UninitializedAccount),
+        _ => Err(ProgramError::InvalidAccountData),
+    }
+}
+
+/// Check the token program, base layout and initialization flag of a mint.
+/// Token-2022 extension policy is specific to the instruction using it.
+#[inline]
+pub fn require_initialized_mint(account: &AccountView<'_>) -> ProgramResult {
+    let program = TokenProgram::owning(account)?;
+    let data = account.try_borrow()?;
+    let base = initialized_base(
+        program,
+        &data,
+        SPL_MINT_LEN,
+        crate::token_2022_ext::ACCOUNT_TYPE_MINT,
+    )?;
+    check_spl_shape(
+        base,
+        SPL_MINT_LEN,
+        &[MINT_AUTHORITY_TAG_OFFSET, MINT_FREEZE_AUTHORITY_TAG_OFFSET],
+    )?;
+    match base[MINT_INITIALIZED_OFFSET] {
+        1 => Ok(()),
+        0 => Err(ProgramError::UninitializedAccount),
+        _ => Err(ProgramError::InvalidAccountData),
+    }
+}
+
 /// Known external SPL TokenAccount adapter.
 pub struct SplTokenAccount;
 
@@ -2492,6 +2564,75 @@ mod tests {
         data[44] = decimals;
         data[45] = 1;
         data
+    }
+
+    #[test]
+    fn initialized_accounts_match_the_token_interface() {
+        use spl_token_2022_interface::{
+            extension::StateWithExtensions,
+            state::{Account, Mint},
+        };
+        fn compare(data: &[u8]) {
+            let (_backing, account) = make_account(TOKEN_2022_PROGRAM_ID, data);
+            assert_eq!(
+                require_initialized_token_account(&account).is_ok(),
+                StateWithExtensions::<Account>::unpack(data).is_ok(),
+                "account length {}",
+                data.len()
+            );
+            assert_eq!(
+                require_initialized_mint(&account).is_ok(),
+                StateWithExtensions::<Mint>::unpack(data).is_ok(),
+                "mint length {}",
+                data.len()
+            );
+        }
+        for (length, state, kind) in [(82, 45, 1), (165, 108, 2)] {
+            let mut image = [0; 356];
+            image[state] = 1;
+            image[165] = kind;
+            for end in 0..=image.len() {
+                compare(&image[..end]);
+            }
+            for i in 0..166 {
+                for mask in [1, 2, 128] {
+                    image[i] ^= mask;
+                    compare(&image[..length]);
+                    compare(&image[..170]);
+                    image[i] ^= mask;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn initialized_accounts_keep_owner_length_and_borrow_checks() {
+        let mut token = [0; 166];
+        token[108] = 2;
+        token[165] = 2;
+        let (_backing, other) = make_account(Address::default(), &token[..165]);
+        assert_eq!(
+            require_initialized_token_account(&other),
+            Err(ProgramError::IncorrectProgramId)
+        );
+        let (_backing, long) = make_account(TOKEN_PROGRAM_ID, &token);
+        assert_eq!(
+            require_initialized_token_account(&long),
+            Err(ProgramError::InvalidAccountData)
+        );
+        let (_backing, account) = make_account(TOKEN_PROGRAM_ID, &token[..165]);
+        require_initialized_token_account(&account).unwrap();
+        let _held = account.try_borrow_mut().unwrap();
+        assert_eq!(
+            require_initialized_token_account(&account),
+            Err(ProgramError::AccountBorrowFailed)
+        );
+        drop(_held);
+        let (_backing, mint) = make_account(TOKEN_PROGRAM_ID, &[0; 82]);
+        assert_eq!(
+            require_initialized_mint(&mint),
+            Err(ProgramError::UninitializedAccount)
+        );
     }
 
     fn assert_shape<T: ExternalZeroCopy>(bytes: &[u8], expected: ProgramResult) {

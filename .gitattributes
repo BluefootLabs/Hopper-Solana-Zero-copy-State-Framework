@@ -75,3 +75,5 @@ audit/seed-boundary-2026-12-16/*.json -text
 audit/seed-boundary-2026-12-16/**/*.json -text
 audit/header-forms-2026-12-16/*.json -text
 audit/header-forms-2026-12-16/**/*.json -text
+audit/revision-clients-2026-12-17/*.json -text whitespace=cr-at-eol
+/Cargo.lock text eol=lf

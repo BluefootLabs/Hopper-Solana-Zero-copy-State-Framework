@@ -49,7 +49,7 @@ macro hopper::hopper_dynamic_tail! macro_rules! hopper_dynamic_tail { ( $(#[$met
 macro hopper::hopper_load! macro_rules! hopper_load { ( $slice:expr => [ $($binding:ident),+ $(, ..)? $(,)? ] ) => { ... }; }
 macro hopper::interface_account_set! macro_rules! interface_account_set { ( $(#[$marker_meta:meta])* $vis:vis struct $marker:ident : $interface:ty; $(#[$resolved_meta:meta])* $enum_vis:vis enum $resolved:ident { $($variant:ident($layout:ty)),+ $(,)? } ) => { ... }; }
 macro hopper::program_dispatch! macro_rules! program_dispatch { ($program_mod:ident) => { ... }; }
-macro hopper::program_manifest! macro_rules! program_manifest { ( program = $program_mod:ident $(, name = $name:expr)? $(, version = $version:expr)? $(, description = $description:expr)? $(, layouts = [ $($layout:ty),* $(,)? ])? $(, events = [ $($event:ty),* $(,)? ])? $(, errors = [ $($error:ty),* $(,)? ])? $(, facts = [ $($fact:ident),* $(,)? ])? $(,)? ) => { ... }; }
+macro hopper::program_manifest! macro_rules! program_manifest { ( program = $program_mod:ident $(, name = $name:expr)? $(, version = $version:expr)? $(, description = $description:expr)? $(, layouts = [ $($layout:ty),* $(,)? ])? $(, events = [ $($event:ty),* $(,)? ])? $(, errors = [ $($error:ty),* $(,)? ])? $(, facts = [ $($fact:ident),* $(,)? ])? $(, revisions = [ $($role:ident = $revision:path),+ $(,)? ])? $(,)? ) => { ... }; }
 macro hopper::systems::hopper_dynamic_fields! macro_rules! hopper_dynamic_fields { ( $(#[$meta:meta])* $vis:vis struct $name:ident { $($body:tt)* } ) => { ... }; }
 macro hopper::systems::hopper_dynamic_tail! macro_rules! hopper_dynamic_tail { ( $(#[$meta:meta])* $vis:vis struct $name:ident { $( $field:ident : $ty:ty ),* $(,)? } ) => { ... }; }
 macro hopper::systems::hopper_load! macro_rules! hopper_load { ( $slice:expr => [ $($binding:ident),+ $(, ..)? $(,)? ] ) => { ... }; }
@@ -400,6 +400,12 @@ pub use hopper::memory::* = hopper_runtime::memory::*
 pub use hopper::migrate_chain = hopper_runtime::migrate_chain
 pub use hopper::migration::LayoutMigration = hopper_runtime::migrate::LayoutMigration
 pub use hopper::migration::MigrationEdge = hopper_runtime::migrate::MigrationEdge
+pub use hopper::migration::OpenRevision = hopper_runtime::migrate::shared::OpenRevision
+pub use hopper::migration::OriginSeeds = hopper_runtime::migrate::revision::OriginSeeds
+pub use hopper::migration::Revision = hopper_runtime::migrate::revision::Revision
+pub use hopper::migration::RevisionSnapshot = hopper_runtime::migrate::shared::RevisionSnapshot
+pub use hopper::migration::SharedRevision = hopper_runtime::migrate::shared::SharedRevision
+pub use hopper::migration::SignerTail = hopper_runtime::migrate::signer_tail::SignerTail
 pub use hopper::migration::apply_pending_migrations = hopper_runtime::migrate::apply_pending_migrations
 pub use hopper::migration::ensure_fits_with_rent = hopper_runtime::migrate::ensure_fits_with_rent
 pub use hopper::migration::migrate_layout = hopper_runtime::migrate::migrate_layout
@@ -726,6 +732,8 @@ pub use hopper::systems::LayoutMigration = hopper_runtime::migrate::LayoutMigrat
 pub use hopper::systems::MAX_REGISTRY_SEGMENTS = hopper_core::account::registry::MAX_REGISTRY_SEGMENTS
 pub use hopper::systems::MAX_SEGMENTS = hopper_core::account::segment::MAX_SEGMENTS
 pub use hopper::systems::MigrationEdge = hopper_runtime::migrate::MigrationEdge
+pub use hopper::systems::OpenRevision = hopper_runtime::migrate::shared::OpenRevision
+pub use hopper::systems::OriginSeeds = hopper_runtime::migrate::revision::OriginSeeds
 pub use hopper::systems::OwnerChecked = hopper_runtime::proof::OwnerChecked
 pub use hopper::systems::Pod = hopper_native::pod::Pod
 pub use hopper::systems::REGISTRY_HEADER_SIZE = hopper_core::account::registry::REGISTRY_HEADER_SIZE
@@ -737,6 +745,8 @@ pub use hopper::systems::RemainingExternalAccounts = hopper_runtime::remaining::
 pub use hopper::systems::RemainingGroup = hopper_runtime::remaining::RemainingGroup
 pub use hopper::systems::RemainingLazy = hopper_runtime::remaining::RemainingLazy
 pub use hopper::systems::RemainingLazySlot = hopper_runtime::remaining::RemainingLazySlot
+pub use hopper::systems::Revision = hopper_runtime::migrate::revision::Revision
+pub use hopper::systems::RevisionSnapshot = hopper_runtime::migrate::shared::RevisionSnapshot
 pub use hopper::systems::SEGMENT_DESC_SIZE = hopper_core::account::segment::SEGMENT_DESC_SIZE
 pub use hopper::systems::SEGMENT_ENTRY_SIZE = hopper_core::account::registry::SEGMENT_ENTRY_SIZE
 pub use hopper::systems::SEG_FLAG_DYNAMIC = hopper_core::account::registry::SEG_FLAG_DYNAMIC
@@ -769,7 +779,9 @@ pub use hopper::systems::SegmentSlice = hopper_core::account::segment::SegmentSl
 pub use hopper::systems::SegmentSliceMut = hopper_core::account::segment::SegmentSliceMut
 pub use hopper::systems::SegmentTable = hopper_core::account::segment::SegmentTable
 pub use hopper::systems::SegmentTableMut = hopper_core::account::segment::SegmentTableMut
+pub use hopper::systems::SharedRevision = hopper_runtime::migrate::shared::SharedRevision
 pub use hopper::systems::SignerChecked = hopper_runtime::proof::SignerChecked
+pub use hopper::systems::SignerTail = hopper_runtime::migrate::signer_tail::SignerTail
 pub use hopper::systems::StaticSegment = hopper_core::segment_map::StaticSegment
 pub use hopper::systems::StoredAccountMeta = hopper_runtime::instruction::StoredAccountMeta
 pub use hopper::systems::StoredInstruction = hopper_runtime::instruction::StoredInstruction

@@ -1,0 +1,472 @@
+{
+  "baseline": "039d5e5ec0c332e415447e05a3d932db524f7f11",
+  "clean": false,
+  "time": "2026-12-17 09:18 UTC",
+  "toolchain": {
+    "cargo-build-sbf": "cargo-build-sbf 4.6.0",
+    "platform-tools": "v1.57",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+  },
+  "agave": "4.5.0",
+  "mollusk": "0.18.1",
+  "profile": {
+    "CARGO_PROFILE_RELEASE_LTO": "fat",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1",
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3",
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": "false"
+  },
+  "arch": "sbpf-v3",
+  "lockSha256": "07b5a4d98fc0e36d37d6361ceb154b40586d2b675df9607201eb7a264bf922de",
+  "peer": {
+    "fixture_commit": "565bfc4e43bc8714601a31ea748a5f4c18e58ca9",
+    "flows": "flows.json",
+    "flows_sha256": "1595fdf4469dfbd83943f41f638395dcb32312040c3bf4cc722214ae7d6c2d8c"
+  },
+  "artifacts": {
+    "builds.json": "1b660dc6f872350e937233ab77fcb3db40e511d25f3e0f4ddae4662ecb1b9cd6",
+    "flows.json": "1595fdf4469dfbd83943f41f638395dcb32312040c3bf4cc722214ae7d6c2d8c",
+    "results.json": "99a9c7e1cf446fe629d433c4e363c4daf440e6a645d27e7d6fda5cd33efbd31d",
+    "shared.json": "6347a572e58818d17bff2ef8a56691a216c16f46b6de1217dea29b89285b2aaf",
+    "report.json": "951adb81ebd58fdcf23d0df46ab2e3d87aa610fb20c3d89e65db7e3b63d1e444"
+  },
+  "firstGrid": {
+    "builds.json": "1b660dc6f872350e937233ab77fcb3db40e511d25f3e0f4ddae4662ecb1b9cd6",
+    "flows.json": "1595fdf4469dfbd83943f41f638395dcb32312040c3bf4cc722214ae7d6c2d8c",
+    "results.json": "129d0bb42955fccc2d710653f547a42ed0f7a4e0f60d544f2c6436ead9c85048"
+  },
+  "firstRelease": {
+    "original": {
+      "bytes": 3128,
+      "sha256": "31f2dd472eeae0370c45b823b6ac3384d823bc2e2ab35f42c87011b54d1fd79f"
+    },
+    "revision": {
+      "bytes": 8152,
+      "sha256": "bc3f4ce71abb84d4598a9a9dba33987472add39275acb0383d089149521a282a",
+      "ids": [
+        "636f756e7465723eb4fc28f9ae7dad",
+        "5178965913a2904d",
+        "ced20b6c7218918b9e37613f487851eb6d068597d1a37eee6b8ceb25a007df47"
+      ]
+    },
+    "conflict": {
+      "bytes": 8152,
+      "sha256": "d5d8e2ca6425e4d03351f9b3a677a355669676c1f9bc9416698847645cb14f07",
+      "ids": [
+        "636f756e7465723eb4fc28f9ae7dad",
+        "a9641c424ca28ad9",
+        "ced20b6c7218918b9e37613f487851eb6d068597d1a37eee6b8ceb25a007df47"
+      ]
+    },
+    "vm": {
+      "address": "4ArCBD772xwP2ucvhBAzW8HUWV36Mr2zPXEskjPyDXMp",
+      "bump": 255,
+      "incrementCu": 555,
+      "incrementV1Cu": 320,
+      "initV1Cu": 1444,
+      "instanceBytes": 9,
+      "minimumLamports": 352775,
+      "onCurve": 115,
+      "peerMinimumLamports": 355350,
+      "peerTotalRent": 48682950,
+      "prefundedCu": [
+        1405,
+        1405
+      ],
+      "readCu": 446,
+      "record": "EvLkWuR2Ko7zj8t5QYHUDrwhsUtxedU54w4La6UqfxNz",
+      "recordBytes": 8,
+      "refusals": 1225,
+      "registerCu": 1402,
+      "rentParityCount": 136,
+      "sharedInstances": 137,
+      "sharedLamports": 350200,
+      "totalRent": 48680375,
+      "upgradeCu": 451,
+      "validBumps": 141,
+      "writerConflicts": 3
+    },
+    "moduleSha256LF": "bdc98c6934ff74f2d1188f2bfdcedd8cb3d32ddcd5e65d3b65092a8235b9d525"
+  },
+  "manifestElf": {
+    "sha256": "ad9cf73bf49b1833e375a654a39f6c39624e319c8b6269c3a72f4db171d6561f",
+    "bytes": 8152
+  },
+  "cli": {
+    "ts": {
+      "recordKeys": 4,
+      "sha256LF": "ba3f5204c542c9ba6430158f1852bfe03627965520200e51e6531a71c505ec59"
+    },
+    "kt": {
+      "recordKeys": 4,
+      "sha256LF": "a127cad324fe3ce24ef24f2c81dfdbb3542e6f2ea1ac27c23495b3c9f16a7701"
+    },
+    "py": {
+      "recordKeys": 4,
+      "sha256LF": "2e8b8c46f14d8f776a758170755c3c5365083e34c2cd5e196512af93272db4a3"
+    },
+    "go": {
+      "recordKeys": 4,
+      "sha256LF": "1cadccb7a4e8b0ddba96ff188763e94bd80e1160419fbb45a9a37b0e75f6165f"
+    },
+    "c": {
+      "recordKeys": 4,
+      "sha256LF": "4b7c95202a0117f9556c550d5b9d8117f47cd4e3bb7affaf4a24e51ca0c1137b"
+    },
+    "rust-client": {
+      "recordKeys": 4,
+      "sha256LF": "14d3150830950d5fe3ba9e79f7f7ea02e00cf136bb76ba1971559b900e3cd421"
+    },
+    "kit": {
+      "recordKeys": 4,
+      "sha256LF": "fd69436395974e3a86cc894256916bad56669b9a0c2ead925825b88aea23af30"
+    }
+  },
+  "deriveNormalBefore": [
+    "block-buffer v0.10.4",
+    "bs58 v0.5.1",
+    "cfg-if v1.0.4",
+    "cpufeatures v0.2.17",
+    "crypto-common v0.1.7",
+    "curve25519-dalek v4.1.3",
+    "curve25519-dalek-derive v0.1.1",
+    "digest v0.10.7",
+    "generic-array v0.14.7",
+    "hopper-derive v0.7.0",
+    "hopper-native v0.7.0",
+    "hopper-runtime v0.7.0",
+    "hopper-schema v0.7.0",
+    "hopper-systems v0.7.0",
+    "itoa v1.0.18",
+    "memchr v2.8.0",
+    "proc-macro2 v1.0.106",
+    "quote v1.0.45",
+    "serde v1.0.230",
+    "serde_core v1.0.230",
+    "serde_derive v1.0.230",
+    "serde_json v1.0.157",
+    "sha2 v0.10.9",
+    "subtle v2.6.1",
+    "syn v2.0.117",
+    "syn v3.0.10",
+    "typenum v1.20.0",
+    "unicode-ident v1.0.24",
+    "zmij v1.0.21"
+  ],
+  "deriveNormalAfter": [
+    "hopper-derive v0.7.0",
+    "hopper-native v0.7.0",
+    "hopper-runtime v0.7.0",
+    "hopper-schema v0.7.0",
+    "hopper-systems v0.7.0",
+    "itoa v1.0.18",
+    "memchr v2.8.0",
+    "proc-macro2 v1.0.106",
+    "quote v1.0.45",
+    "serde v1.0.230",
+    "serde_core v1.0.230",
+    "serde_derive v1.0.230",
+    "serde_json v1.0.157",
+    "syn v2.0.117",
+    "syn v3.0.10",
+    "unicode-ident v1.0.24",
+    "zmij v1.0.21"
+  ],
+  "exploration": {
+    "releaseBuildOverrideOptLevel": 0,
+    "lockSha256": "b71a12fec1e450d3548d66234f3dccfdd4086b22ee57fc3b517ed42cbe950f78",
+    "control": "4dcbbbc2e8bafa89f2f954ccdf17778a83637582b677ccf9a126d4451976b094",
+    "selected": {
+      "one-known": {
+        "bytes": 8528,
+        "sha256": "0b7c33d38e731b1e40bd7c1735dc7c92e39014a7d7794a11be6913eda23de7f9",
+        "source": "b7bb155237857d96dbdff56331cdef624f50394e3ef5333b0995b23ef7278ffd",
+        "registerCu": 1408,
+        "upgradeCu": 450,
+        "readCu": 447,
+        "incrementCu": 554,
+        "refusals": 1225,
+        "writerConflicts": 3
+      },
+      "split-tiny-join": {
+        "bytes": 7600,
+        "sha256": "405203fc1ce2aee05beffd93e789d5fd86e8f5abef99b822183ddae5f43b922d",
+        "source": "0cbbd10b9c236b3614eb758668872ff1715bee2f9d4ef1f5aaf86a48e5382459",
+        "registerCu": 1403,
+        "upgradeCu": 471,
+        "readCu": 466,
+        "incrementCu": 573,
+        "refusals": 1225,
+        "writerConflicts": 3
+      },
+      "tiny-join-compact-rent-suffix-front-thin": {
+        "bytes": 8152,
+        "sha256": "bc3f4ce71abb84d4598a9a9dba33987472add39275acb0383d089149521a282a",
+        "source": "f5fe01b46fc5d5cac7e25470c628e755e1061ed47f4bbac93c1ade98ee93805f",
+        "registerCu": 1402,
+        "upgradeCu": 451,
+        "readCu": 446,
+        "incrementCu": 555,
+        "refusals": 1225,
+        "writerConflicts": 3
+      },
+      "tiny-join-compact-rent-suffix-front-thin-iv": {
+        "bytes": 8112,
+        "sha256": "eecb6c99ab04a6c1779df05852abe59061c50f55eca4266224a9df50d9ecfef1",
+        "source": "d088be5f03afdebe99d2f1476a6e361dad88eee4f19e4c8901a2343c846ae460",
+        "registerCu": 1402,
+        "upgradeCu": 451,
+        "readCu": 446,
+        "incrementCu": 555,
+        "refusals": 1225,
+        "writerConflicts": 3
+      },
+      "tiny-join-compact-rent-suffix-front-thin-small-iv": {
+        "bytes": 8096,
+        "sha256": "ae6fa8080baff15601395368ba2aa68a15c755cbb05c07d577fdc456fdac60ce",
+        "source": "f3cfd259bd894dd32fd42b27331b992a9073b7949809d1f74ae26d1bf64a85a3",
+        "registerCu": 1402,
+        "upgradeCu": 451,
+        "readCu": 446,
+        "incrementCu": 555,
+        "refusals": 1225,
+        "writerConflicts": 3
+      }
+    }
+  },
+  "clients": {
+    "test": "tests/revision_clients.rs",
+    "tools": {
+      "rustc": "1.89.0",
+      "solana-program": "2.3.0",
+      "node": "22.16.0",
+      "typescript": "5.7.2",
+      "web3.js": "1.99.0",
+      "kit": "8.6.0",
+      "kotlin": "2.1.20",
+      "sol4k": "0.7.0",
+      "go": "1.27.4",
+      "gcc": "13.2.0",
+      "python": "3.12.14"
+    },
+    "executedSourceSha256LF": {
+      "rust": "a6fdbde63e700ea733f15c72ed93b27b9e1d512b3b5c961aa6faa4975f937b72",
+      "kit": "7e016ba6a67e25ac6548b7a82d218254b6363399c17de8598fb0f801cf1a87f3",
+      "web3": "790a6d2f83d9d56fd573d609c333a89bdc8a7425b01a79097ec89bbf31d39ec2",
+      "go": "012e6ba75b5f574a2ac05d07990b90be76892d7a719376ebb828ebf86b34099d",
+      "c": "e65186be11cb9c4c6ca360a955766ff3804c7e776679db493fcb311945ebae6f",
+      "python": "663f95b922b1c766743033512d1b7c25544f46340247a95cdadeb3a62066f19b",
+      "kotlin": "db8cff86b291abd6aff0289b2dedc3e853616666e1be9ddb2266de9db57340e4"
+    }
+  },
+  "tests": {
+    "workspace": {
+      "passed": 3706,
+      "failed": 0,
+      "ignored": 156
+    },
+    "docs": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 304
+    },
+    "targeted": {
+      "passed": 35,
+      "failed": 0,
+      "ignored": 0
+    },
+    "cli": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "miri": {
+      "passed": 31,
+      "failed": 0,
+      "ignored": 0
+    },
+    "treeBorrows": {
+      "passed": 21,
+      "failed": 0,
+      "ignored": 0
+    },
+    "linuxTools": [
+      "rustc 1.102.0-nightly (995a63205 2026-12-14)",
+      "binary: rustc",
+      "commit-hash: 995a63205eff9820d50bcdd66137a222c8f67cc2",
+      "commit-date: 2026-12-14",
+      "host: x86_64-unknown-linux-gnu",
+      "release: 1.102.0-nightly",
+      "LLVM version: 23.1.7",
+      "miri 0.1.0 (995a63205e 2026-12-14)",
+      "cargo-kani 0.67.0"
+    ],
+    "runtimeKani": [
+      "error::custom_error_matches_loader_code",
+      "layout::header12_checks_all_identity_bytes",
+      "layout::header11_checks_all_identity_bytes",
+      "layout::packed_header_checks_each_component",
+      "layout::tag9_checks_each_component",
+      "layout::kept_bump_requires_both_the_tag_and_a_nonzero_bump",
+      "layout::seed_pair_preserves_both_words",
+      "layout::origin::joined_keys_cover_exactly_the_valid_seed_bytes",
+      "layout::origin::longest_word_preserves_every_byte_of_both_inputs",
+      "rejected_count_keeps_the_direction_of_the_error",
+      "migrate::shared::every_revision_recovers_one_distinct_nonce",
+      "migrate::signer_tail::reserve_check_matches_every_byte_of_an_adopted_seed_slot",
+      "rent::funding_shortfall_never_overcharges",
+      "rent::local_rent_scale_matches_native",
+      "segment_borrow::kani_proofs::release_removes_exact_borrow_and_preserves_others",
+      "segment_borrow::kani_proofs::fingerprint_collision_different_addresses_do_not_conflict",
+      "segment_borrow::kani_proofs::overlapping_reads_are_shared_for_same_account",
+      "segment_borrow::kani_proofs::overlapping_write_blocks_same_account_accesses",
+      "segment_borrow::kani_proofs::range_overlap_is_symmetric_for_arbitrary_u32s",
+      "tail::kani_proofs::tail_payload_bounds_checks_arbitrary_prefixes",
+      "tail::kani_proofs::bounded_vec_mutators_preserve_capacity",
+      "tail::kani_proofs::bounded_string_decode_never_exceeds_capacity"
+    ],
+    "nativeKani": [
+      "sysvar::kani_rent_proofs::const_and_sysvar_agree_at_launch_snapshot",
+      "sysvar::kani_rent_proofs::sysvar_minimum_balance_integer_part_never_overflows",
+      "sysvar::kani_rent_proofs::const_rent_exempt_minimum_never_overflows"
+    ],
+    "fuzz": {
+      "fuzz_account_view_load": {
+        "runs": 1175446,
+        "seconds": 13
+      },
+      "fuzz_decode_header": {
+        "runs": 7644490,
+        "seconds": 13
+      },
+      "fuzz_decode_segments": {
+        "runs": 14139024,
+        "seconds": 13
+      },
+      "fuzz_instruction_frame": {
+        "runs": 14575935,
+        "seconds": 13
+      },
+      "fuzz_pod_overlay": {
+        "runs": 23581807,
+        "seconds": 13
+      }
+    },
+    "clippy": "--workspace --all-targets --locked --keep-going -- -D warnings",
+    "api": "public API lock is current: 28 packages",
+    "unsafe": "unsafe map is current: 1096 sites, each justified, each host site reached by a test",
+    "comments": "checked 411 Rust files across 29 public packages for unsafe contracts"
+  },
+  "sourceSha256LF": {
+    "Cargo.lock": "07b5a4d98fc0e36d37d6361ceb154b40586d2b675df9607201eb7a264bf922de",
+    "Cargo.toml": "66b670be24862dcc762c2450ae7884e899f81bb1d2f3497b9d06e76d9b45faad",
+    "audit/UNSAFE_MAP.md": "7584691d36ee98426872915cc888832a04933087a09e347895481edac807654f",
+    "audit/api/hopper-derive.txt": "4178bfc6c0b2cec5208250cb8342e96e78a662765571f1d9ddfa22a27cd0ecc2",
+    "audit/api/hopper-lang.txt": "19091fc2299dc943a110052eaef77e1c8b08fa4e948ca64c416e9dde0ae08e39",
+    "audit/api/hopper-runtime.txt": "1f5509e5249b2c7a88ecfaa480210c5b32731e753c724357dc31409863000268",
+    "audit/api/hopper-schema.txt": "e767d1eec39791894943643e577f2edc5ad5afccc5ac50e1b189c7280df7fb1f",
+    "audit/framework-baseline-2026-12-11/measure.py": "e717c2b07403fd0d46ad151461b06e7d2c65e4b87eab90bf245b7c72fb284fe9",
+    "audit/header-review-2026-12-16/check.py": "c9e79ba0c96fdbd26feca4064be09e66eb2d9cd39326de3fa74341b645981372",
+    "audit/header-review-2026-12-16/scorecard.md": "43beec64d2bbbf20d6f64314c527cde91e9d82f93512201698a83d72cbd2c49d",
+    "audit/layout-lock-2026-12-16/replay.py": "79efa99fc9fabddeba96e9b4409f3e96bd7af5816f8fefda812c74988da4ce99",
+    "audit/managed-origin-2026-12-16/check.py": "fedb74292269def73c09946a108ca97de856a2075134bedd538e63e738ab99f8",
+    "audit/managed-origin-2026-12-16/check.rs": "4838bef49ab2db60f9bd077e26c2b8104bd0bcfbda5c884ee4fce4dfb0b3dc0f",
+    "audit/managed-origin-2026-12-16/diagnostics.json": "5135a0789d2f65ea68d2f6a5db0279f5f423bff3015a51d206a38d5424e1278f",
+    "audit/managed-origin-2026-12-16/inspect.rs": "5507fbb7a1eba4e8d26f38cf00d4bd938ecaeeafebc0bd17d257ba33286ee601",
+    "audit/managed-origin-2026-12-16/replay.py": "1c7a08e002dec7a7bdcd11eafd253a477d123588dabf57c00f3152fc2c0df8a9",
+    "audit/managed-origin-2026-12-16/report.json": "f3ede69dac3e021e54dc7151bcda1e50602c5443f07daaab6cedbca0ed619f88",
+    "audit/managed-origin-2026-12-16/scorecard.md": "0b3317e2f99a8613f8edaf66e5a3fc72555e3e957a800ac1e7ea153c39bd33ec",
+    "audit/managed-revision-2026-12-17/check.py": "d22cd969a2a60f089a818ee44cb3b9282e206511b4599d5ae7f8a66f66c8ee6a",
+    "audit/managed-revision-2026-12-17/grant.json": "a6d8877877fb1350f4301aa08bc9ec9a0e08a39556270a86f6af1d4e3325e061",
+    "audit/managed-revision-2026-12-17/grant.rs": "5081ec74701e93238349208a65c49752b34e6a98225585377697f91945ae8ecc",
+    "audit/managed-revision-2026-12-17/lifecycle.rs": "be0121aa11cf86725ab466ef0d73f96389494459f516fef2377989e8e4b334f8",
+    "audit/origin-cost-2026-12-16/check.py": "807bc956d108b19ee6fedb1af1113809dfc0d4bde10615f25488fea13fb65bc2",
+    "audit/origin-cost-2026-12-16/curve.json": "804fc20fbabd29be6c4de7191ac6ce63d6fe87a635d4b98461386861bba4b606",
+    "audit/origin-cost-2026-12-16/curve.rs": "9ccc32bfc00e56da5d0c0441c15f31d02d0e93a9c1681ea68bf658fe6773a89c",
+    "audit/origin-cost-2026-12-16/diagnostics.json": "5135a0789d2f65ea68d2f6a5db0279f5f423bff3015a51d206a38d5424e1278f",
+    "audit/origin-cost-2026-12-16/report.json": "3422ecb49ba090e92ec1597345cdf12f890276c888c407ce699e7ae7318d9a9a",
+    "audit/revision-clients-2026-12-17/check.py": "7d9db932e385c24d375600500687d6fe3824b91279f326b1a3a887e417320d56",
+    "audit/shared-revision-2026-12-17/check.py": "13224872d1f524c551b4c446821563744d81d25697caef999d0de533d07176de",
+    "audit/shared-revision-2026-12-17/counter.rs": "bf3e2f2089527ee39421d4c158c299f2ba8b26da5c1df76b3f26c83e583451f1",
+    "audit/shared-revision-2026-12-17/lifecycle.rs": "12afbece4e2c585675119c20c7799b0ed38d15bbc9fbb093f59cc6a1ae2ab610",
+    "audit/shared-revision-2026-12-17/shared.json": "9fd4ce288f411a6abda249840980e0f3b8f49555281db7ef442283daa84200ec",
+    "audit/shared-revision-2026-12-17/verification.json": "35c83217ab3beac8b06a122b7bcce2848767722503964225eb694103da2d6885",
+    "audit/signer-tail-2026-12-16/lifecycle.rs": "327895e57789d53ef35e8e9965e16babcb78cc2ad4e2a546899aaa6b68cb775b",
+    "audit/signer-tail-2026-12-16/vault.rs": "4fc94b1829ec9f5fbd7c76e706ea2f8da040289eca61c34f33a5dea03ef15301",
+    "bench/framework-comparison/programs/counter/hopper/Cargo.toml": "901942aa02d842c9c00f8c62b9ccb57b2c114a0dff875772ed4c0a8693bbd9a5",
+    "bench/framework-comparison/programs/counter/hopper/src/lib.rs": "efafd375663ea19cf17c6c9141e2622c28d91bc53224433af845923aa89d468e",
+    "bench/framework-comparison/programs/treasury/hopper/src/lib.rs": "b12c263a727d88dddeef31670fc56f1756867444310fac360f47c30d76be192d",
+    "bench/framework-comparison/programs/vault/hopper/src/lib.rs": "1835179bd56fc5111af43d0cf4b724f7c28c463f9fd9bb6c0dcb95cb9da1e317",
+    "bench/framework-comparison/verifier/tests/counter_frame.rs": "e74406398b21acff4a837caf59bf43a50650d62c2db6a5ca9573cd71341eaf2e",
+    "bench/framework-comparison/verifier/tests/seeded_counter_sbf.rs": "98dc913e2309f93135c515f0568718ec5d451ec39e6d94f687f2a3a7742055f6",
+    "bench/framework-comparison/verifier/tests/stipend_fixture_sbf.rs": "c9ef0990722d89d5c17f85636c4b2296a9b4023ec127bca55e844aef9e5b056b",
+    "bench/framework-comparison/verifier/tests/vault_fixture_sbf.rs": "35bf4bc38db2d65074a4d487befb939906433a30a68730033e1f08897b1c61c2",
+    "crates/hopper-core/src/manifest.rs": "d0437373ebb952509ffca96a4116a4637e43af4e57fac70f112f2e5ddef0361c",
+    "crates/hopper-macros-proc/Cargo.toml": "e02b85f7082468d1d4c1cb1bd9aefea1a592a9792921bdaf0cf1da32b870a6a2",
+    "crates/hopper-macros-proc/src/context.rs": "8f246290c6489c28c9af50f1dbabfb2b3bb3522f02529abd4064249fabe0e951",
+    "crates/hopper-macros-proc/src/context/alias_plan.rs": "9b8f4b03eb3d5ae826ce7de76670c16126fb7b71a8acc9f43ab2fed72588595a",
+    "crates/hopper-macros-proc/src/declare_program.rs": "08da1de18ee2079b3d6c7fa5e0b0a5f20481db507092c8be77dd10ec33b193b5",
+    "crates/hopper-macros-proc/src/declare_program/accounts.rs": "e0c2d049ddb85ea1ddac6acc2746c1fc4ddc0fcd241fcf8f920a879826eb33be",
+    "crates/hopper-macros-proc/src/declare_program/accounts/writes.rs": "a2b749dd7732e10cded91a6090cb8f4491b24fee09cd3f12425a06d7485a4c4c",
+    "crates/hopper-macros-proc/src/declare_program/anchor.rs": "dc1fdc37ea912d52ec903ddfff2efe7d34b9d95ffcb7a4d8e207fe61a28c2674",
+    "crates/hopper-macros-proc/src/error.rs": "177ea05d9cc4eaf2123009eeff0495acf0825a677986275fea7dd5f1d8f52b9f",
+    "crates/hopper-macros-proc/src/event.rs": "1a094c8180cd22094d047ea57ef6bd42117551dd369ab4a35c63d66fede7225d",
+    "crates/hopper-macros-proc/src/lib.rs": "e7353866a173195767d092d001a786de7806b1017f1230a549b9f89756eeba5e",
+    "crates/hopper-macros-proc/src/pda.rs": "461b3074500399307e3f02b306554cb14f8e2ab9f0e92da77c4c900f6e80af3c",
+    "crates/hopper-macros-proc/src/program.rs": "55e47565d6cf36f3035acb24e99bfe83776c926c0ab5fbcc6058e4026fae4b39",
+    "crates/hopper-macros-proc/src/program/layout_lock.rs": "ef5b37c75ee44087b22bb77360ea17030735d558697531ba5b2eb29d2c4ce4a8",
+    "crates/hopper-macros-proc/src/state.rs": "ca30cb4d56384b038d3799476db8f062052823e7bc2276f636c57b2f614386da",
+    "crates/hopper-macros-proc/src/state/index.rs": "88300be196c86d4f84fbc74165c07b33290a2e5df89f1e60b7cf7f708b6b0953",
+    "crates/hopper-macros-proc/src/state/managed.rs": "db21de5e08e2555e73eeefe25c1ace7a513fac7247a3dd9d7230c5a23d66cc8b",
+    "crates/hopper-native/src/cpi.rs": "74780a3b8db8c23a686534cd03b219bd58b0a85b40b862a482c3749ce8596ad7",
+    "crates/hopper-native/src/curve25519.rs": "f891f7f223d0e1e398eea5d6549ff6528e3060ae7e2c5bac20ff7e8707718603",
+    "crates/hopper-native/src/entrypoint.rs": "e3ae91975270c25f6875935097c38d09cb1ce14bc81c918b45e00dd66221fbac",
+    "crates/hopper-native/src/pda.rs": "8aa66abdc1fd2d1ed8cc0db5bda85a25aa3a176d80928633dd8fb5812bf3f639",
+    "crates/hopper-native/src/project.rs": "e0c193b8c37b0cda12358559bc4cc7064681b5ef5b6706b76d879ae222139f9b",
+    "crates/hopper-native/src/raw_input.rs": "2d4a301358f00fb03ae55d7125b5ded7daf8b1b546b12b547283b49fef491d03",
+    "crates/hopper-native/src/sha256.rs": "de1efcadb25d081ec836cd8e93aa0a35314ac757b8f78238d34f8f73247b91ae",
+    "crates/hopper-native/src/sysvar.rs": "ee0c048357f55dab532defb07a3ff91ce2ed8b695f303daf1b2feb62417b0882",
+    "crates/hopper-runtime/src/cpi.rs": "2072cb32d18e22c8623c821a6a0ce9cce7063b5408152923c1faebd42ebc2146",
+    "crates/hopper-runtime/src/crypto.rs": "1193ac8fbe432eccdeddbbcd74da3fac397b500b0d37eabc926dbf4fcfdf4b77",
+    "crates/hopper-runtime/src/layout.rs": "065d0fb0d12d731ee4d26c52728d9115a019556aaa090647784a7225389b03fb",
+    "crates/hopper-runtime/src/layout/origin.rs": "d4be4fc7c9b72f4ca12b622a99fd6b1075a281ec1f7faa29c21d5146cb2be037",
+    "crates/hopper-runtime/src/lib.rs": "d94f9c59ad9be8938dc563e6298ffe8fce016118f5485564acccbc6f76a6a502",
+    "crates/hopper-runtime/src/migrate.rs": "b0a259f88b046bc6d7bc560f555fbf8f8f591ff6d38d46054f81eb50661c8bf9",
+    "crates/hopper-runtime/src/migrate/revision.rs": "f6be6e3ab3b350c7ec66354e424c095ebcff257d78174087910047143a3a52ec",
+    "crates/hopper-runtime/src/migrate/shared.rs": "88ae41dc4470c5669ab1e8a849f9fc798f9bb898b1aacc6dba59afc8c0914355",
+    "crates/hopper-runtime/src/migrate/signer_tail.rs": "4e8cd89f796d0b72950db1142837263797cba9a7a16503b8f092c12723a8c85c",
+    "crates/hopper-runtime/src/pda.rs": "6d488e7d196f05847face8679f7b0124533ea48c464143a9be0bfde9aac8c55f",
+    "crates/hopper-schema/src/anchor_idl.rs": "4d3517b7373d77f67174cfb07117dd7e0a3a41f3ff92e5b58d1abe2336f3fbdf",
+    "crates/hopper-schema/src/c_client.rs": "cb149983b127974cadb32585d25148bd400b23b9106e44e8c223f1006d97f2ea",
+    "crates/hopper-schema/src/clientgen.rs": "db3f5ce6355834b921aaede52f981e581f46d4fbb3e9ac19900e4e3611f52e50",
+    "crates/hopper-schema/src/codama.rs": "971cf8b05ebf379eb688d59bdbc56566b3615737b46000ee3ebff27bb252d934",
+    "crates/hopper-schema/src/go_client.rs": "e5dadedfa95d3c29b3c8b8e88510a0f6722ebbdd10b463b4bcde4428272584ef",
+    "crates/hopper-schema/src/go_client/addresses.rs": "9e213701ee1c875814365608e54ca2d04b2690821b1785964a1d3eeaa860308d",
+    "crates/hopper-schema/src/lib.rs": "9c0a1dbf7dc928597899210903d8503f5d946b62dc021a90e92a98d079a74804",
+    "crates/hopper-schema/src/placement.rs": "17a293498ab092f856b022974c5bb9187bd20e6ce5ef5b5d49be1a1ea182b15c",
+    "crates/hopper-schema/src/python_client.rs": "8d1027df74dc868888b9b1c0cf52461c10f23448b443e7f5fa1b9c159a5ca2b6",
+    "crates/hopper-schema/src/rust_client.rs": "79eb2680706e36fab4f751e96c84f5da6d007a216ef8df9830570ad86e18002a",
+    "crates/hopper-schema/tests/headerless_layouts.rs": "b97034ae4001c150128842d6f06faea45e0518a53ef5cdd21ca98b2068e8c8f8",
+    "crates/hopper-sdk/src/builder.rs": "a92e6fdf33a3a877696383f7eb8694071bc8067c82581031db547bdb7d2a7b3a",
+    "crates/hopper-sdk/src/fingerprint.rs": "5fef76208bcc0d569f1a2ef5157904f90634531adfd0dadb009a9b5c5a970f2e",
+    "docs/PROGRAM_MIGRATION.md": "5de6dcab97472fa633f18bb2a1fb14cd88e1be12aab7d68575a50feef702152a",
+    "docs/WRITING_HOPPER_PROGRAMS.md": "a2a07ed3cfa4c9a010b181da7bd94c18f995145fc2c560bb8d7cca8fef4ac80a",
+    "rust-toolchain.toml": "5eb1372beacb7cd67e88a1cbd38195518d906537e5fc7c8134d0e46859dc3062",
+    "scripts/bench-framework-comparison.py": "957a843d726d859a00c6bad57f23d4ac94adf4b02928bf02d41c26bda51bbf22",
+    "src/lib.rs": "477c6b0555a2b2531800a0ca146d9c39f61e04bff083f028b4a057065749c24a",
+    "tests/fixtures/layout-lock.json": "a89eaa58ac73e5cf2c19c3338279b7cdb056710890793a9d81f42fe0bb7b99e7",
+    "tests/headerless_layouts.rs": "ed9d0c5004b3f47ab83fd97cc961e2b759bf6bfb8059ec54ea95d28959ebd364",
+    "tests/layout_lock.rs": "d4833f81303fd5c85c2e547539fa569395e2720bffb60e48161b592faad6cfc5",
+    "tests/managed_layouts.rs": "ad1711fb66f2f87bc3fc729fe66dd28bb5f80400d334de34849d48c7fb0291bb",
+    "tests/managed_revisions.rs": "09fb9e9b0458c303ba831e7fb2016ca543f3f742344b5f4b5046fad99af8bfc1",
+    "tests/revision_clients.rs": "41f211831b9a2ee4dfbaaab8d7fd9d68a84c5c60a4d2c35d2e2ac5e0c3bf68ea",
+    "tests/shared_revisions.rs": "232adc0365a2e91e5aea4572cc32371dec2fde13d4434674cd73dffd096c37ad",
+    "tests/signer_tail.rs": "a375871f91cc874d0d586f8a9583fccc2e0d2d67b9a28eb5dbc0fd472d1039ac",
+    "tools/hopper-cli/README.md": "0701e13d6cc2c5c5da6dff95fd99144174706166f7429a09db648d56bfb5e20b",
+    "tools/hopper-cli/src/cmd/mod.rs": "6b94c9fccd79a77e19a46592916420b3147ce5cb0c4b64380eb854c65a075f95",
+    "tools/hopper-cli/src/cmd/schema_validate.rs": "634b1db0f87a15d0b4d5c528e458597f84e295eaf6073519fec8850d2582c346",
+    "tools/hopper-cli/src/indexed_manifest.rs": "e41f5a116746d08ad299dfd896a1cb95445ae667227588af8aa2c5291282f148",
+    "tools/hopper-cli/src/main.rs": "5e64ed012d750a8839a3f1fce14aab12542b6fc52a3af31811878d486272e5bf",
+    "tools/hopper-cli/tests/revision_clients.rs": "05f388c65ad28fb63845f76179b9e1692e83958cbd2e2da8b19838956148590e",
+    "tools/hopper-cli/tests/schema_validate.rs": "5c1bf1275be74d0539e5c30a9cd29ca931ff8fb8083f23c5ccc0796d81b5b492"
+  }
+}

@@ -17,6 +17,8 @@
 
 #![no_std]
 
+extern crate alloc;
+
 pub mod accounts;
 pub mod anchor_idl;
 pub mod c_client;
@@ -30,6 +32,8 @@ pub mod placement;
 pub mod python_client;
 pub mod release_binding;
 mod reserved;
+#[cfg(all(feature = "fact-json", not(target_os = "solana")))]
+pub mod revisions;
 mod roll;
 pub mod rust_client;
 
@@ -592,12 +596,41 @@ pub type AddressRecipeSink<'a> = dyn FnMut(&'static str, &[&str], &[&[u8]]) + 'a
 /// can write that seed.
 #[doc(hidden)]
 pub fn recipe_with_argument_types(recipe: &'static str, kinds: &[ArgKind]) -> Option<&'static str> {
-    extern crate alloc;
-    const OPEN: &str = "\"type\":\"?\"";
-    if !recipe.contains(OPEN) {
-        return Some(recipe);
+    use alloc::borrow::Cow;
+    // Older generated visitors require a static reference.
+    Some(match address_recipe_text(recipe, &[], kinds)? {
+        Cow::Borrowed(original) => original,
+        Cow::Owned(text) => alloc::boxed::Box::leak(text.into_boxed_str()),
+    })
+}
+
+/// Fill constant seeds and argument types for the host manifest visitor.
+#[doc(hidden)]
+pub fn address_recipe_text(
+    recipe: &'static str,
+    constants: &[&[u8]],
+    kinds: &[ArgKind],
+) -> Option<alloc::borrow::Cow<'static, str>> {
+    use alloc::borrow::Cow;
+    let mut text = Cow::Borrowed(recipe);
+    for (place, bytes) in constants.iter().enumerate() {
+        if bytes.len() > 32 {
+            return None;
+        }
+        let list = bytes
+            .iter()
+            .map(|byte| alloc::format!("{byte}"))
+            .collect::<alloc::vec::Vec<_>>()
+            .join(",");
+        text = Cow::Owned(text.replace(
+            &alloc::format!("{{\"constant\":{place}}}"),
+            &alloc::format!("{{\"bytes\":[{list}]}}"),
+        ));
     }
-    let mut text = alloc::string::String::from(recipe);
+    const OPEN: &str = "\"type\":\"?\"";
+    if !text.contains(OPEN) {
+        return Some(text);
+    }
     for (index, kind) in kinds.iter().enumerate() {
         let ArgKind::Scalar(scalar) = kind else {
             continue;
@@ -606,19 +639,19 @@ pub fn recipe_with_argument_types(recipe: &'static str, kinds: &[ArgKind]) -> Op
             continue;
         }
         for endian in ["le", "be"] {
-            text = text.replace(
+            text = Cow::Owned(text.replace(
                 &alloc::format!("{{\"argument\":{index},\"endian\":\"{endian}\",{OPEN}}}"),
                 &alloc::format!(
                     "{{\"argument\":{index},\"endian\":\"{endian}\",\"type\":\"{}\"}}",
                     scalar.name()
                 ),
-            );
+            ));
         }
     }
     if text.contains(OPEN) {
         return None;
     }
-    Some(alloc::boxed::Box::leak(text.into_boxed_str()))
+    Some(text)
 }
 
 /// Fallback for manually implemented context specifications without client PDA recipes.
@@ -696,6 +729,16 @@ impl<T> DefaultSeedBytes for T {}
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Base58Address(pub [u8; 32]);
+
+impl Base58Address {
+    /// Accept exactly one canonical, 32-byte Solana address.
+    pub fn parse(text: &str) -> Option<Self> {
+        if !(32..=44).contains(&text.len()) {
+            return None;
+        }
+        crate::anchor_idl::base58_pubkey(text).map(Self)
+    }
+}
 
 impl fmt::Display for Base58Address {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -857,16 +900,36 @@ impl LayoutManifest {
         }
     }
 
-    /// Whether `data` is an account of this layout as far as its stored
-    /// bytes say, for a layout with no header: the exact length, and the
-    /// final tag when the layout has one.
+    /// Offset of the signing bump in a tagged account. The derive reserves
+    /// the field name "bump" in seeded layouts. An ordinary last seed can
+    /// end in zero and an address-bound account can have a user bump field.
+    pub const fn kept_bump_offset(&self) -> Option<usize> {
+        if self.final_tag().is_none() || self.fields.len() < 2 {
+            return None;
+        }
+        let bump = &self.fields[self.fields.len() - 2];
+        if const_str_eq(bump.name, "bump")
+            && bump.size == 1
+            && bump.offset as usize + 2 == self.total_size
+        {
+            Some(bump.offset as usize)
+        } else {
+            None
+        }
+    }
+
+    /// Check exact length, the final tag and any retained signing bump.
     pub fn matches_tag0(&self, data: &[u8]) -> bool {
-        self.has_tag0()
-            && data.len() == self.total_size
-            && match self.final_tag() {
-                Some(tag) => data.last() == Some(&tag),
-                None => true,
-            }
+        if !self.has_tag0() || data.len() != self.total_size {
+            return false;
+        }
+        let Some(tag) = self.final_tag() else {
+            return self.disc != SEEDED_DISC;
+        };
+        data.last() == Some(&tag)
+            && self
+                .kept_bump_offset()
+                .is_none_or(|offset| data[offset] != 0)
     }
 
     /// The reserved tag names version one at epoch one. Unlike unseeded
@@ -6453,7 +6516,9 @@ pub trait SchemaExport: LayoutContract {
         // the loaded-data-size recommendation (tail headroom); the manifest
         // carries the flag, so the projection must too.
         if m.has_tag0() {
-            if m.final_tag().is_some() {
+            if m.kept_bump_offset().is_some() {
+                descriptor.with_tag0().with_final_tag().with_kept_bump()
+            } else if m.final_tag().is_some() {
                 descriptor.with_tag0().with_final_tag()
             } else {
                 descriptor.with_tag0()
@@ -8707,6 +8772,28 @@ mod tests {
         assert!(pda.is_pda());
         assert!(!AccountEntry::PROVIDED.is_pda());
         assert!(AccountEntry::PROVIDED.address.is_none());
+    }
+
+    #[test]
+    fn address_text_preserves_every_leading_zero() {
+        extern crate alloc;
+        use alloc::string::ToString;
+        for zeros in 0..=32 {
+            let mut bytes = [255; 32];
+            bytes[..zeros].fill(0);
+            let text = Base58Address(bytes).to_string();
+            assert_eq!(Base58Address::parse(&text).unwrap().0, bytes);
+        }
+        for invalid in [
+            "1".repeat(31),
+            "1".repeat(33),
+            "z".repeat(44),
+            "2".repeat(45),
+            "1".repeat(31) + "0",
+            "1".repeat(31) + "é",
+        ] {
+            assert!(Base58Address::parse(&invalid).is_none());
+        }
     }
 
     #[test]

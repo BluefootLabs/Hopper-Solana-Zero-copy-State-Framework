@@ -446,6 +446,29 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> State<'info, T> {
     pub fn lamports(&self) -> u64 {
         self.view.lamports()
     }
+
+    /// The bytes of the fields later revisions added: what lies between
+    /// the first revision and the final tag. Empty for an account of the
+    /// first revision and for a layout that has only one.
+    ///
+    /// The getters `#[since(N)]` generates read through this.
+    #[inline(always)]
+    pub fn later(&self) -> &[u8] {
+        let len = self.view.data_len();
+        if !T::TAG0 || T::PAIRED || T::LATER_LENGTHS.is_empty() || len <= T::SIZE {
+            return &[];
+        }
+        // SAFETY: this value holds a shared borrow of the account's data
+        // for as long as it lives, so nothing writes it, and the returned
+        // slice keeps `self` borrowed. `T::SIZE - 1..len - 1` was just
+        // tested to lie inside the data.
+        unsafe {
+            core::slice::from_raw_parts(
+                self.view.data_ptr_unchecked().add(T::SIZE - 1),
+                len - T::SIZE,
+            )
+        }
+    }
 }
 
 impl<'info, T: crate::layout::LayoutContract + crate::Pod> core::ops::Deref for State<'info, T> {
@@ -951,7 +974,9 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// more of it. Empty for an account that is exactly its layout.
     #[inline(always)]
     pub fn tail(&self) -> &[u8] {
-        if T::PAIRED {
+        // A layout with later revisions closes with its tag at every
+        // length: what follows its fields is theirs, read with `later`.
+        if T::PAIRED || (T::TAG0 && !T::LATER_LENGTHS.is_empty()) {
             return &[];
         }
         self.after_fields()
@@ -1003,7 +1028,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// The bytes after the layout, to write.
     #[inline(always)]
     pub fn tail_mut(&mut self) -> &mut [u8] {
-        if T::PAIRED {
+        if T::PAIRED || (T::TAG0 && !T::LATER_LENGTHS.is_empty()) {
             return &mut [];
         }
         let start = Self::tail_start();
@@ -1049,6 +1074,162 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         }
     }
 
+    /// The bytes of the fields later revisions added: what lies between
+    /// the first revision and the final tag. Empty for an account of the
+    /// first revision and for a layout that has only one.
+    ///
+    /// The accessors `#[since(N)]` generates read and write through this.
+    #[inline(always)]
+    pub fn later(&self) -> &[u8] {
+        let len = self.view.data_len();
+        if !T::TAG0 || T::PAIRED || T::LATER_LENGTHS.is_empty() || len <= T::SIZE {
+            return &[];
+        }
+        // SAFETY: this value holds the account's exclusive data borrow for
+        // as long as it lives, and the returned slice keeps `self`
+        // borrowed. `T::SIZE - 1..len - 1` was just tested to lie inside
+        // the data. It starts where the first revision's tag stood, after
+        // the fields and the stored seeds, so it does not overlap what the
+        // guard points at.
+        unsafe {
+            core::slice::from_raw_parts(
+                self.view.data_ptr_unchecked().add(T::SIZE - 1),
+                len - T::SIZE,
+            )
+        }
+    }
+
+    /// The bytes of the fields later revisions added, to write. The final
+    /// tag is past the end of the slice.
+    #[inline(always)]
+    pub fn later_mut(&mut self) -> &mut [u8] {
+        let len = self.view.data_len();
+        if !T::TAG0 || T::PAIRED || T::LATER_LENGTHS.is_empty() || len <= T::SIZE {
+            return &mut [];
+        }
+        // SAFETY: as in `later`. `self` is borrowed mutably, so no
+        // reference to the layout or to these bytes made through this
+        // value is alive.
+        unsafe {
+            core::slice::from_raw_parts_mut(
+                self.view.data_ptr_unchecked().add(T::SIZE - 1),
+                len - T::SIZE,
+            )
+        }
+    }
+
+    /// Whether a plain change of length leaves an account of this layout
+    /// loadable. A layout with no header is checked at an exact length
+    /// and closes with its tag, so at another length no instruction would
+    /// take the account again and whatever it holds would stay there. Its
+    /// later revisions are reached by [`grow_paid_by`](Self::grow_paid_by),
+    /// which puts the tag last again.
+    #[inline(always)]
+    fn resizes_to(&self, new_len: usize) -> bool {
+        !T::TAG0 || new_len == self.view.data_len()
+    }
+
+    /// Whether growth may take an account of this layout to `new_len`: any
+    /// length for a layout with a header, the length of a later revision
+    /// for one without.
+    #[inline(always)]
+    fn grows_to(new_len: usize) -> bool {
+        if T::PAIRED {
+            false
+        } else if T::TAG0 {
+            !T::SEED_PARTS.is_empty() && crate::layout::later_length::<T>(new_len)
+        } else {
+            true
+        }
+    }
+
+    /// Grow the account to `new_len` and keep holding it.
+    ///
+    /// `payer` sends the rent of the bytes added, whatever the account
+    /// already holds. Use this for an account whose lamports the program
+    /// counts as a balance: [`resize_paid_by`](Self::resize_paid_by) asks
+    /// only for what the account is short of, so a balance above the rent
+    /// would pay for the growth and the last withdrawal would fail.
+    ///
+    /// A layout with no header grows only to the length of one of its
+    /// later revisions (fields marked `#[since(N)]`), and its final tag
+    /// moves to the new last byte. Any other length is `InvalidRealloc`.
+    ///
+    /// A payer the System program owns has to sign. A payer this program
+    /// owns is debited directly. Does nothing when the account is that
+    /// long already. `payer` cannot be the account itself.
+    #[inline(always)]
+    pub fn grow_paid_by(
+        &mut self,
+        new_len: usize,
+        payer: &AccountView<'_>,
+    ) -> crate::ProgramResult {
+        if new_len <= self.view.data_len() {
+            return Ok(());
+        }
+        if !Self::grows_to(new_len) {
+            return Err(crate::ProgramError::InvalidRealloc);
+        }
+        // As in `resize_paid_by`: the hold is given up once, for the
+        // transfer and the change of length together. Neither runs
+        // handler code, and the only program called is System, which moves
+        // lamports and cannot change this account's owner, data or length.
+        let byte = self.borrow_byte();
+        // SAFETY: `byte` is the borrow byte of the account this hold's
+        // guard borrowed. The account's data does not move when its length
+        // changes, so it is the same byte afterwards.
+        unsafe { self.guard.suspend(byte) };
+        let result = grow_released::<false>(self.view, payer, 0, new_len, T::TAG0);
+        // SAFETY: the same byte.
+        if unsafe { self.guard.resume(byte) }.is_err() {
+            self.guard.detach();
+            hold_lost();
+        }
+        result
+    }
+
+    /// Receive `lamports` from `from` and grow to `new_len` in one
+    /// transfer: `from` also sends the rent of the bytes added. An account
+    /// that is `new_len` long already receives `lamports` and keeps its
+    /// length.
+    ///
+    /// A program that moves lamports into the account anyway brings an
+    /// older account to its newest revision on that transfer:
+    ///
+    /// ```ignore
+    /// vault.receive_system_transfer_growing(authority, amount, Vault::NEWEST_LEN)?;
+    /// vault.set_tier(1)?;
+    /// ```
+    ///
+    /// Growth follows the rules of [`grow_paid_by`](Self::grow_paid_by).
+    /// As for [`receive_system_transfer`](Self::receive_system_transfer),
+    /// `from` is an account the System program owns, and it signs. It
+    /// cannot be the account itself.
+    #[inline(always)]
+    pub fn receive_system_transfer_growing(
+        &mut self,
+        from: &AccountView<'_>,
+        lamports: u64,
+        new_len: usize,
+    ) -> crate::ProgramResult {
+        if new_len > self.view.data_len() && !Self::grows_to(new_len) {
+            return Err(crate::ProgramError::InvalidRealloc);
+        }
+        // As in `grow_paid_by`: one release for the transfer and the
+        // change of length.
+        let byte = self.borrow_byte();
+        // SAFETY: `byte` is the borrow byte of the account this hold's
+        // guard borrowed, and stays that byte when the length changes.
+        unsafe { self.guard.suspend(byte) };
+        let result = grow_released::<true>(self.view, from, lamports, new_len, T::TAG0);
+        // SAFETY: the same byte.
+        if unsafe { self.guard.resume(byte) }.is_err() {
+            self.guard.detach();
+            hold_lost();
+        }
+        result
+    }
+
     /// Set the account's length and keep holding it.
     ///
     /// ```ignore
@@ -1060,14 +1241,16 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     ///
     /// Bytes the account gains are zero. A length that would cut into the
     /// layout or the seeds it stores is `InvalidRealloc`, and so is growth
-    /// past what one instruction may add. The balance is not touched:
+    /// past what one instruction may add. So is any change of length on
+    /// a layout with no header, which is loaded at one exact length. The
+    /// balance is not touched:
     /// [`resize_paid_by`](Self::resize_paid_by) also settles the rent.
     ///
     /// The account's data does not move when its length changes, so the
     /// value this hold points at stays where it is and stays a `T`.
     #[inline(always)]
     pub fn resize(&mut self, new_len: usize) -> crate::ProgramResult {
-        if T::PAIRED || new_len < Self::tail_start() {
+        if T::PAIRED || new_len < Self::tail_start() || !self.resizes_to(new_len) {
             return Err(crate::ProgramError::InvalidRealloc);
         }
         // A resize is refused on a borrowed account, and this value is the
@@ -1095,7 +1278,9 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
     /// program owns has to sign, and is debited by a System transfer. A
     /// payer this program owns is debited directly. Shrinking, the rent the
     /// dropped bytes needed goes back to `payer`. Lamports the account holds
-    /// beyond its rent are never moved.
+    /// beyond its rent are never moved out, but growing they count toward
+    /// the new rent. For an account that holds a balance its users own,
+    /// grow with [`grow_paid_by`](Self::grow_paid_by).
     ///
     /// `payer` cannot be the account itself.
     #[inline(always)]
@@ -1104,7 +1289,7 @@ impl<'info, T: crate::layout::LayoutContract + crate::Pod> StateMut<'info, T> {
         new_len: usize,
         payer: &AccountView<'_>,
     ) -> crate::ProgramResult {
-        if T::PAIRED || new_len < Self::tail_start() {
+        if T::PAIRED || new_len < Self::tail_start() || !self.resizes_to(new_len) {
             return Err(crate::ProgramError::InvalidRealloc);
         }
         if new_len == self.view.data_len() {
@@ -1234,6 +1419,82 @@ fn resize_released_paid_by(
     resize_released(account, new_len)?;
     // `minimum_balance_live` above read the rent, so the cache is full.
     crate::rent::return_freed_rent_cached(account, payer, old_len)
+}
+
+/// What growth does between giving the hold up and taking it back: `from`
+/// sends `lamports` and the rent of the bytes added in one transfer, then
+/// the length changes. What the account already holds is not looked at.
+/// An account that is `new_len` long already receives `lamports` and keeps
+/// its length.
+///
+/// `from` is moved from by the System program when the System program
+/// owns it. With `SYSTEM_ONLY` false, a `from` this program owns is
+/// debited directly instead, and a program that never asks for that does
+/// not carry the code for it.
+///
+/// It is handed the two accounts and nothing of the value that holds one
+/// of them, and it does not depend on the layout: every growth of every
+/// layout in a program, and every field a later revision adds, goes
+/// through one of its two forms.
+#[inline]
+fn grow_released<const SYSTEM_ONLY: bool>(
+    account: &AccountView<'_>,
+    from: &AccountView<'_>,
+    lamports: u64,
+    new_len: usize,
+    tagged: bool,
+) -> crate::ProgramResult {
+    if crate::context::same_record(from, account) {
+        return Err(crate::ProgramError::InvalidArgument);
+    }
+    let old_len = account.data_len();
+    let grows = new_len > old_len;
+    // One sum and one transfer for both cases. Written as two paths, the
+    // compiler keeps a copy of the transfer for each.
+    let rent = if grows {
+        crate::rent::added_rent_once(new_len - old_len)?
+    } else {
+        0
+    };
+    let Some(total) = lamports.checked_add(rent) else {
+        return Err(crate::ProgramError::ArithmeticOverflow);
+    };
+    if SYSTEM_ONLY || from.owned_by(&crate::system::SYSTEM_PROGRAM_ID) {
+        crate::cpi::invoke_system_transfer::<false>(from, account, total, &[])?;
+    } else {
+        crate::lamports::transfer_lamports(from, account, total)?;
+    }
+    if grows {
+        extend_released(account, new_len, tagged)
+    } else {
+        Ok(())
+    }
+}
+
+/// Set a longer length on an account whose hold is given up for the call.
+/// For a layout that closes with a tag, put the tag last again: the byte
+/// it left is the first of the fields the later revisions add, and reads
+/// zero like the rest of what the account gained.
+#[inline(always)]
+fn extend_released(
+    account: &AccountView<'_>,
+    new_len: usize,
+    tagged: bool,
+) -> crate::ProgramResult {
+    let old_len = account.data_len();
+    resize_released(account, new_len)?;
+    if tagged && old_len != 0 && new_len > old_len {
+        // SAFETY: the resize succeeded, so the account's data is `new_len`
+        // bytes long and both offsets are inside it. The hold on the
+        // account is given up for this call, so no reference to its data
+        // is alive.
+        unsafe {
+            let data = account.data_ptr_unchecked();
+            *data.add(new_len - 1) = *data.add(old_len - 1);
+            *data.add(old_len - 1) = 0;
+        }
+    }
+    Ok(())
 }
 
 /// Abort: an account released with `lend_mut` could not be held again.
@@ -3175,5 +3436,80 @@ mod resolver_tests {
             Err(crate::error::ProgramError::InvalidAccountData)
         ));
         assert!(!vault.is::<VaultV1>());
+    }
+
+    /// A headerless layout that stores one seed byte and closes with its
+    /// tag: ten bytes, and twelve and fifteen in two later revisions.
+    #[repr(C)]
+    #[derive(Clone, Copy, Debug, Default)]
+    struct Berth {
+        calls: [u8; 8],
+    }
+
+    unsafe impl crate::Zeroable for Berth {}
+    unsafe impl crate::Pod for Berth {}
+
+    impl crate::field_map::FieldMap for Berth {
+        const FIELDS: &'static [crate::field_map::FieldInfo] =
+            &[crate::field_map::FieldInfo::new("calls", 0, 8)];
+    }
+
+    impl LayoutContract for Berth {
+        const DISC: u8 = crate::layout::SEEDED_DISC;
+        const VERSION: u8 = 1;
+        const LAYOUT_ID: [u8; 8] = [0x6b; 8];
+        const SIZE: usize = 10;
+        const TAG9: bool = true;
+        const TAG0: bool = true;
+        const TYPE_OFFSET: usize = 0;
+        const SEED_PARTS: &'static [crate::layout::SeedPart] =
+            &[crate::layout::SeedPart::Stored { offset: 8, len: 1 }];
+        const SEED_BLOCK: (usize, usize) = (8, 2);
+        const LATER_LENGTHS: &'static [usize] = &[12, 15];
+    }
+
+    #[test]
+    fn the_bytes_of_later_revisions_lie_between_the_seeds_and_the_tag() {
+        let tag = crate::layout::seeded_tag(Berth::LAYOUT_ID);
+        for (len, later) in [(10usize, 0usize), (12, 2), (15, 5)] {
+            let (_backing, account) = make_account_at([0x6b; 32], len, PROGRAM_A, 1);
+            {
+                let mut data = account.try_borrow_mut_ungated().unwrap();
+                data[8] = 7;
+                data[len - 1] = tag;
+                for (i, byte) in data[9..len - 1].iter_mut().enumerate() {
+                    *byte = 0xA0 + i as u8;
+                }
+            }
+            {
+                let held = State::<Berth>::try_new(&account, &PROGRAM_A).unwrap();
+                assert_eq!(held.later().len(), later, "length {len}");
+                assert!(held
+                    .later()
+                    .iter()
+                    .enumerate()
+                    .all(|(i, byte)| *byte == 0xA0 + i as u8));
+            }
+            {
+                let mut held = StateMut::<Berth>::try_new(&account, &PROGRAM_A).unwrap();
+                assert_eq!(held.later().len(), later, "length {len}");
+                // What follows the fields belongs to the later revisions.
+                assert!(held.tail().is_empty());
+                assert!(held.tail_mut().is_empty());
+                if let Some(first) = held.later_mut().first_mut() {
+                    *first = 0x55;
+                }
+            }
+            let data = account.try_borrow().unwrap();
+            // The seed and the tag are outside what `later_mut` lends.
+            assert_eq!((data[8], data[len - 1]), (7, tag));
+            if later > 0 {
+                assert_eq!(data[9], 0x55);
+            }
+        }
+        // A length between two revisions is not this layout.
+        let (_backing, account) = make_account_at([0x6b; 32], 13, PROGRAM_A, 1);
+        account.try_borrow_mut_ungated().unwrap()[12] = tag;
+        assert!(StateMut::<Berth>::try_new(&account, &PROGRAM_A).is_err());
     }
 }

@@ -34,6 +34,7 @@ use syn::{
 /// realloc, close) through the same canonical path.
 #[derive(Default)]
 struct AccountAttr {
+    managed_first: bool,
     /// Whether the account is a signer.
     is_signer: bool,
     /// Whether the entire account is mutable.
@@ -781,7 +782,7 @@ fn parse_instruction_attr(attrs: &mut Vec<Attribute>) -> Result<Vec<InstructionA
 /// struct definition, since attribute macros are responsible for the
 /// passthrough.
 pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
-    expand_inner(attr, item, /* emit_struct */ true)
+    expand_inner(attr, item, /* emit_struct */ true, false)
 }
 
 /// Public entry point for the `#[derive(Accounts)]` proc-macro derive.
@@ -795,7 +796,16 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> Result<TokenStream> {
 /// compiler's "unknown attribute" check; the helpers are dropped from the
 /// final compilation unit by `rustc` once all derives have run.
 pub fn expand_for_derive(item: TokenStream) -> Result<TokenStream> {
-    expand_inner(TokenStream::new(), item, /* emit_struct */ false)
+    expand_inner(
+        TokenStream::new(),
+        item,
+        /* emit_struct */ false,
+        false,
+    )
+}
+
+pub fn expand_managed(item: TokenStream) -> Result<TokenStream> {
+    expand_inner(TokenStream::new(), item, false, true)
 }
 
 /// Collect, in first-appearance order, the context fields referenced by
@@ -849,7 +859,12 @@ fn collect_field_refs(
     }
 }
 
-fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Result<TokenStream> {
+fn expand_inner(
+    attr: TokenStream,
+    item: TokenStream,
+    emit_struct: bool,
+    managed: bool,
+) -> Result<TokenStream> {
     let mut input: ItemStruct = parse2(item)?;
     let context_options = parse_context_options(attr, &mut input.attrs)?;
     if context_options.auto_lifecycle && context_options.manual_lifecycle {
@@ -941,6 +956,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     };
 
     let mut ctx_fields = Vec::new();
+    let mut managed_items = Vec::new();
     // The account groups the context takes after its own accounts: fields
     // typed `[G; N]`, `Rest<G, MAX>` or `InTurn<'info, G, MAX>`. They are
     // not account slots, so they never enter `ctx_fields`.
@@ -989,6 +1005,9 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             ));
         }
         let mut attr = parse_account_attr(&field.attrs)?;
+        if managed {
+            managed_items.extend(manage_first_seed(name, &field_name, &field_ty, &mut attr));
+        }
         if let Some((namespace, id)) = attr.indexed_page.clone() {
             if attr.seeds.is_some()
                 || attr.seeds_fn.is_some()
@@ -1836,7 +1855,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
     let alias_role_summary = alias_plan::leaf_summary(&ctx_fields, &local_offsets);
     let cross_alias_validator = alias_plan::cross_validator(name, &ctx_fields, &local_offsets)?;
     let (layout_table, bound_seed_rules) =
-        alias_plan::layout_table(&ctx_fields, &groups::layout_rows(&group_fields))?;
+        alias_plan::layout_table(&ctx_fields, &groups::layout_rows(&group_fields), managed)?;
     if has_composite {
         let cross_check = quote! { Self::__hopper_validate_cross_aliases(ctx)?; };
         validation_stmts.push(cross_check.clone());
@@ -6020,16 +6039,28 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
             // still locked). Raw and unchecked fields carry no layout, so
             // they keep the unbounded resize.
             let realloc_effective_ty: &Type = option_inner_type(&cf.ty).unwrap_or(&cf.ty);
+            //
+            // A layout with no header is loaded only at the length of one
+            // of its revisions, with its tag last, and a resize moves no
+            // tag: it is refused when the program builds. Such an account
+            // grows with `grow_paid_by`, a generated `set_<field>_paid_by`
+            // or `receive_system_transfer_growing`.
             let realloc_floor = match classify_wrapper(realloc_effective_ty) {
                 Some(WrapperKind::Account { inner, .. }) => quote! {
                     {
                         const _: () = ::core::assert!(!<#inner as ::hopper::__runtime::LayoutContract>::PAIRED,
                             "the immutable seed pair fixes account length at creation");
+                        const _: () = ::core::assert!(!<#inner as ::hopper::__runtime::LayoutContract>::TAG0,
+                            "`realloc` cannot change the length of an account with no header: grow it with `grow_paid_by` or a generated `set_<field>_paid_by`");
                         <#inner as ::hopper::__runtime::LayoutContract>::required_len()
                     }
                 },
                 None if !skips_layout_validation(realloc_effective_ty) => quote! {
-                    <#realloc_effective_ty as ::hopper::__runtime::LayoutContract>::required_len()
+                    {
+                        const _: () = ::core::assert!(!<#realloc_effective_ty as ::hopper::__runtime::LayoutContract>::TAG0,
+                            "`realloc` cannot change the length of an account with no header: grow it with `grow_paid_by` or a generated `set_<field>_paid_by`");
+                        <#realloc_effective_ty as ::hopper::__runtime::LayoutContract>::required_len()
+                    }
                 },
                 _ => quote! { 0usize },
             };
@@ -8545,6 +8576,7 @@ fn expand_inner(attr: TokenStream, item: TokenStream, emit_struct: bool) -> Resu
         }
 
         #creator_items
+        #(#managed_items)*
 
         #bound_seed_rules
 
@@ -9048,6 +9080,69 @@ fn parse_opt_at_error(input: ParseStream) -> Result<Option<Expr>> {
     } else {
         Ok(None)
     }
+}
+
+/// Whether a seed is a constant the compiler can read where the context
+/// is declared: a byte string, or a path to a constant by its name.
+fn constant_seed(expr: &Expr) -> bool {
+    match address_recipes::inner(expr) {
+        Expr::Lit(syn::ExprLit {
+            lit: syn::Lit::ByteStr(_),
+            ..
+        }) => true,
+        Expr::Path(path) => {
+            address_recipes::spelled_as_constant(path, |_| false)
+                && path
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|last| last.ident != "BOUND_SEED")
+        }
+        _ => false,
+    }
+}
+
+/// Rewrite once before both the address recipe and the account checks are emitted.
+fn manage_first_seed(
+    context: &Ident,
+    field: &Ident,
+    ty: &Type,
+    attr: &mut AccountAttr,
+) -> Option<TokenStream> {
+    if attr.seeds_program.is_some() || attr.owner.is_some() || !attr.owner_any.is_empty() {
+        return None;
+    }
+    let effective = option_inner_type(ty).unwrap_or(ty);
+    let layout = match classify_wrapper(effective) {
+        Some(WrapperKind::Account { inner, .. }) | Some(WrapperKind::InitAccount { inner }) => {
+            inner
+        }
+        _ => return None,
+    };
+    let first = attr.seeds.as_mut()?.first_mut()?;
+    if !constant_seed(first) {
+        return None;
+    }
+    let layout = with_lifetimes(quote!(#layout), "static");
+    let name = format_ident!(
+        "__HOPPER_FIRST_SEED_{}_{}",
+        context.to_string().to_uppercase(),
+        field.to_string().to_uppercase()
+    );
+    let written = first.clone();
+    *first = syn::parse_quote!(#name);
+    attr.managed_first = true;
+    Some(quote! {
+        #[doc(hidden)]
+        #[allow(non_upper_case_globals)]
+        const #name: &[u8] = {
+            if ::hopper::__runtime::layout::managed_first::<#layout>() {
+                &::hopper::__runtime::layout::origin_word::<#layout, { (#written).len() + 8 }>(#written)
+            } else {
+                #written
+            }
+        };
+    })
 }
 
 fn parse_account_attr(attrs: &[Attribute]) -> Result<AccountAttr> {
@@ -11668,6 +11763,7 @@ fn is_pure_scalar_expr(expr: &Expr, account_names: &[Ident]) -> bool {
 
 fn has_pure_gate_exprs(attr: &AccountAttr, account_names: &[Ident]) -> bool {
     let AccountAttr {
+        managed_first: _,
         is_signer: _,
         is_mut: _,
         mut_segments: _,

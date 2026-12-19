@@ -1,0 +1,31 @@
+import { PublicKey } from "@solana/web3.js";
+
+export interface RevisionSnapshot {
+  address: PublicKey;
+  owner: PublicKey;
+  data: Uint8Array;
+  slot: bigint;
+}
+@decoder
+export function @camelRevisionAddress(): PublicKey {
+  return new PublicKey([@record]);
+}
+
+export function decode@NameRevision(instance: RevisionSnapshot, authority: PublicKey, record: RevisionSnapshot) {
+  const program = new PublicKey([@program]);
+  const d = instance.data;
+  if (typeof instance.slot !== "bigint" || instance.slot < 0n || instance.slot > 0xffffffffffffffffn
+      || instance.slot !== record.slot || !instance.owner.equals(program) || !record.owner.equals(program)
+      || !record.address.equals(@camelRevisionAddress()) || d.length !== @length
+      || record.data.length !== 8 || ![@id].every((v, i) => v === record.data[i])) {
+    throw new Error("invalid revision snapshot");
+  }
+  const key = PublicKey.createProgramAddressSync(
+    [new Uint8Array([@seed]), authority.toBytes(), new Uint8Array([d[0]! ^ @mask])], program);
+  if (!key.equals(instance.address) || d.subarray(@end).some(b => b !== 0)) {
+    throw new Error("invalid revision address or reserve");
+  }
+@checks  const view = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  return {
+@values  };
+}

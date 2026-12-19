@@ -55,27 +55,30 @@ impl<'a> TokenSink<'a> for Capture {
     }
 }
 
-fn leak_account(address: [u8; 32], signer: bool) -> &'static AccountView<'static> {
-    let backing: &'static mut [u64] = Vec::leak(std::vec![0u64; RuntimeAccount::SIZE.div_ceil(8)]);
-    let raw = backing.as_mut_ptr() as *mut RuntimeAccount;
-    // SAFETY: test helper writes a valid RuntimeAccount header into leaked
-    // backing memory that lives for the rest of the process.
-    unsafe {
-        raw.write(RuntimeAccount {
-            borrow_state: NOT_BORROWED,
-            is_signer: u8::from(signer),
-            is_writable: 1,
-            executable: 0,
-            resize_delta: 0,
-            address: NativeAddress::new_from_array(address),
-            owner: NativeAddress::new_from_array(TOKEN_2022_PROGRAM_ID.to_bytes()),
-            lamports: 1,
-            data_len: 0,
-        });
+fn header(address: [u8; 32], signer: bool) -> RuntimeAccount {
+    RuntimeAccount {
+        borrow_state: NOT_BORROWED,
+        is_signer: u8::from(signer),
+        is_writable: 1,
+        executable: 0,
+        resize_delta: 0,
+        address: NativeAddress::new_from_array(address),
+        owner: NativeAddress::new_from_array(TOKEN_2022_PROGRAM_ID.to_bytes()),
+        lamports: 1,
+        data_len: 0,
     }
-    // SAFETY: `raw` points at the initialized RuntimeAccount header.
-    let backend = unsafe { NativeAccountView::new_unchecked(raw) };
-    Box::leak(Box::new(AccountView::from_backend(backend)))
+}
+
+fn view(account: &mut RuntimeAccount) -> AccountView<'_> {
+    // SAFETY: the initialized header has no data and the view cannot
+    // outlive the exclusive borrow of the header.
+    let backend = unsafe { NativeAccountView::new_unchecked(account) };
+    AccountView::from_backend(backend)
+}
+
+fn leak_account(address: [u8; 32], signer: bool) -> &'static AccountView<'static> {
+    let account = Box::leak(Box::new(header(address, signer)));
+    Box::leak(Box::new(view(account)))
 }
 
 fn capture<'a>(
@@ -104,26 +107,31 @@ fn same(captured: Capture, canonical: solana_instruction::Instruction, label: &s
     );
 }
 
-struct Fixture {
-    mint: &'static AccountView<'static>,
-    account: &'static AccountView<'static>,
-    destination: &'static AccountView<'static>,
-    authority: &'static AccountView<'static>,
-    payer: &'static AccountView<'static>,
-    system: &'static AccountView<'static>,
-    signers: [&'static AccountView<'static>; 2],
+struct Fixture<'a> {
+    mint: &'a AccountView<'a>,
+    account: &'a AccountView<'a>,
+    destination: &'a AccountView<'a>,
+    authority: &'a AccountView<'a>,
+    payer: &'a AccountView<'a>,
+    system: &'a AccountView<'a>,
+    signers: [&'a AccountView<'a>; 2],
 }
 
-impl Fixture {
-    fn new() -> Self {
+fn fixture_headers() -> [RuntimeAccount; 8] {
+    [1, 2, 3, 4, 5, 0, 6, 7].map(|n| header([n; 32], n >= 4))
+}
+
+impl<'a> Fixture<'a> {
+    fn new(views: &'a [AccountView<'a>; 8]) -> Self {
+        let [mint, account, destination, authority, payer, system, first, second] = views;
         Self {
-            mint: leak_account([1; 32], false),
-            account: leak_account([2; 32], false),
-            destination: leak_account([3; 32], false),
-            authority: leak_account([4; 32], true),
-            payer: leak_account([5; 32], true),
-            system: leak_account([0; 32], false),
-            signers: [leak_account([6; 32], true), leak_account([7; 32], true)],
+            mint,
+            account,
+            destination,
+            authority,
+            payer,
+            system,
+            signers: [first, second],
         }
     }
 }
@@ -142,7 +150,9 @@ fn pubkey(byte: u8) -> Pubkey {
 
 #[test]
 fn administrative_builders_match_the_canonical_constructors() {
-    let f = Fixture::new();
+    let mut headers = fixture_headers();
+    let accounts = headers.each_mut().map(view);
+    let f = Fixture::new(&accounts);
     let program = token_2022_id();
     let mint_authority = addr(9);
     let freeze = addr(10);
@@ -341,7 +351,9 @@ fn administrative_builders_match_the_canonical_constructors() {
 
 #[test]
 fn shared_builders_match_the_canonical_constructors_on_both_programs() {
-    let f = Fixture::new();
+    let mut headers = fixture_headers();
+    let accounts = headers.each_mut().map(view);
+    let f = Fixture::new(&accounts);
     let program = token_2022_id();
     let signer_pks: Vec<Pubkey> = f.signers.iter().map(|v| pk(v)).collect();
     let signer_refs: Vec<&Pubkey> = signer_pks.iter().collect();
@@ -561,9 +573,111 @@ fn shared_builders_match_the_canonical_constructors_on_both_programs() {
     );
 }
 
+/// The unchecked forms list a multisig authority as a plain account when
+/// its members sign, as the checked forms do.
+#[cfg(feature = "legacy-token-instructions")]
+#[test]
+#[allow(deprecated)]
+fn legacy_builders_match_the_canonical_constructors() {
+    let mut headers = fixture_headers();
+    let accounts = headers.each_mut().map(view);
+    let f = Fixture::new(&accounts);
+    let program = token_2022_id();
+    let signer_pks: Vec<Pubkey> = f.signers.iter().map(|v| pk(v)).collect();
+    let signer_refs: Vec<&Pubkey> = signer_pks.iter().collect();
+    for (multisig, canonical_signers) in [(&[][..], &[][..]), (&f.signers[..], &signer_refs[..])] {
+        same(
+            capture(
+                &Transfer {
+                    from: f.account,
+                    to: f.destination,
+                    authority: f.authority,
+                    amount: 7,
+                },
+                multisig,
+            ),
+            ix::transfer(
+                &program,
+                &pk(f.account),
+                &pk(f.destination),
+                &pk(f.authority),
+                canonical_signers,
+                7,
+            )
+            .unwrap(),
+            "transfer",
+        );
+        same(
+            capture(
+                &MintTo {
+                    mint: f.mint,
+                    account: f.account,
+                    mint_authority: f.authority,
+                    amount: 7,
+                },
+                multisig,
+            ),
+            ix::mint_to(
+                &program,
+                &pk(f.mint),
+                &pk(f.account),
+                &pk(f.authority),
+                canonical_signers,
+                7,
+            )
+            .unwrap(),
+            "mint_to",
+        );
+        same(
+            capture(
+                &Burn {
+                    account: f.account,
+                    mint: f.mint,
+                    authority: f.authority,
+                    amount: 7,
+                },
+                multisig,
+            ),
+            ix::burn(
+                &program,
+                &pk(f.account),
+                &pk(f.mint),
+                &pk(f.authority),
+                canonical_signers,
+                7,
+            )
+            .unwrap(),
+            "burn",
+        );
+        same(
+            capture(
+                &Approve {
+                    source: f.account,
+                    delegate: f.destination,
+                    authority: f.authority,
+                    amount: 7,
+                },
+                multisig,
+            ),
+            ix::approve(
+                &program,
+                &pk(f.account),
+                &pk(f.destination),
+                &pk(f.authority),
+                canonical_signers,
+                7,
+            )
+            .unwrap(),
+            "approve",
+        );
+    }
+}
+
 #[test]
 fn extension_builders_match_the_canonical_constructors() {
-    let f = Fixture::new();
+    let mut headers = fixture_headers();
+    let accounts = headers.each_mut().map(view);
+    let f = Fixture::new(&accounts);
     let program = token_2022_id();
     let a = addr(20);
     let b = addr(21);
@@ -1218,7 +1332,7 @@ fn token_program_owning_selects_the_program_and_refuses_others() {
     let legacy_backing: &'static mut [u64] =
         Vec::leak(std::vec![0u64; RuntimeAccount::SIZE.div_ceil(8)]);
     let raw = legacy_backing.as_mut_ptr() as *mut RuntimeAccount;
-    // SAFETY: as in `leak_account`, a valid header in leaked memory.
+    // SAFETY: the allocation is aligned and holds one complete account header.
     unsafe {
         raw.write(RuntimeAccount {
             borrow_state: NOT_BORROWED,
@@ -1286,7 +1400,9 @@ mod interfaces {
 
     #[test]
     fn metadata_builders_match_the_canonical_constructors() {
-        let f = Fixture::new();
+        let mut headers = fixture_headers();
+        let accounts = headers.each_mut().map(view);
+        let f = Fixture::new(&accounts);
         let program = token_2022_id();
         let update_authority = leak_account([11; 32], true);
 
@@ -1413,7 +1529,9 @@ mod interfaces {
 
     #[test]
     fn group_builders_match_the_canonical_constructors() {
-        let f = Fixture::new();
+        let mut headers = fixture_headers();
+        let accounts = headers.each_mut().map(view);
+        let f = Fixture::new(&accounts);
         let program = token_2022_id();
         let group_authority = leak_account([13; 32], true);
         let member_mint = leak_account([14; 32], false);
@@ -1503,7 +1621,7 @@ mod interfaces {
 
     /// The signer sets every authority-carrying builder is checked with:
     /// a direct authority and a two-member multisig.
-    fn signer_sets(f: &Fixture) -> [(Vec<&'static AccountView<'static>>, Vec<Pubkey>); 2] {
+    fn signer_sets<'a>(f: &Fixture<'a>) -> [(Vec<&'a AccountView<'a>>, Vec<Pubkey>); 2] {
         [
             (Vec::new(), Vec::new()),
             (
@@ -1550,7 +1668,9 @@ mod interfaces {
 
     #[test]
     fn confidential_mint_and_plain_account_builders_match() {
-        let f = Fixture::new();
+        let mut headers = fixture_headers();
+        let accounts = headers.each_mut().map(view);
+        let f = Fixture::new(&accounts);
         let program = token_2022_id();
         let auditor = [21u8; ct::ELGAMAL_PUBKEY_LEN];
         let authority = addr(9);
@@ -1769,7 +1889,9 @@ mod interfaces {
 
     #[test]
     fn proof_carrying_builders_match_for_every_mix_of_locations() {
-        let f = Fixture::new();
+        let mut headers = fixture_headers();
+        let accounts = headers.each_mut().map(view);
+        let f = Fixture::new(&accounts);
         let program = token_2022_id();
         let balance_bytes = [31u8; ct::DECRYPTABLE_BALANCE_LEN];
         let balance: spl_token_2022_interface::extension::confidential_transfer::DecryptableBalance = bytemuck::pod_read_unaligned(&balance_bytes);
@@ -1966,7 +2088,9 @@ mod interfaces {
 
     #[test]
     fn a_proof_by_offset_without_the_sysvar_account_is_refused() {
-        let f = Fixture::new();
+        let mut headers = fixture_headers();
+        let accounts = headers.each_mut().map(view);
+        let f = Fixture::new(&accounts);
         let mut sink = Capture::default();
         let result = ct::EmptyConfidentialAccount {
             account: f.account,
