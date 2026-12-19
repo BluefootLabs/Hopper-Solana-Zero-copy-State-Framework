@@ -89,6 +89,7 @@ mod pda_host_tests;
 pub mod remaining;
 pub mod rent;
 pub mod return_data;
+pub mod rollup;
 pub mod segment_borrow;
 pub mod segment_lease;
 pub mod syscall;
