@@ -69,6 +69,7 @@ pub mod ref_only;
 pub mod result;
 pub mod segment;
 pub mod tail;
+pub mod transient;
 pub mod utils;
 pub mod zerocopy;
 // Re-export the sealed marker module at the crate root so macro
