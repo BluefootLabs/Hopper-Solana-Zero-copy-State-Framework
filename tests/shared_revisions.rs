@@ -338,3 +338,91 @@ fn joined_pda_inputs_match_separate_seeds_at_both_word_limits() {
         );
     }
 }
+
+#[test]
+fn one_shot_methods_match_open_and_reject_borrowed_record() {
+    fn one_shot<'a>(
+        id: &'a Address,
+        accounts: &'a [AccountView<'a>],
+        ix: &'a [u8],
+    ) -> ProgramResult {
+        let (s, a, r) = (&accounts[0], &accounts[1], &accounts[2]);
+        match ix[0] {
+            0 => SECOND.migrate_from_origin(id, r, a, s, |old| {
+                Ok(Limit {
+                    remaining: (!old.used.get()).into(),
+                })
+            }),
+            1 => SECOND.update(id, r, a, s, |body| body.remaining.checked_sub_assign(1)),
+            2 => SECOND.read(id, r, a, s, |body| {
+                assert!(a.try_borrow_mut().is_err());
+                if body.remaining.get() == u64::MAX - 1 {
+                    Ok(())
+                } else {
+                    Err(ProgramError::InvalidAccountData)
+                }
+            }),
+            3 => {
+                let _held = r.try_borrow_mut()?;
+                SECOND.update(id, r, a, s, |_| panic!())
+            }
+            4 => {
+                let _held = r.try_borrow_mut()?;
+                SECOND.read(id, r, a, s, |_| panic!())
+            }
+            5 => {
+                let _held = r.try_borrow_mut()?;
+                SECOND.migrate_from_origin(id, r, a, s, |_| panic!())
+            }
+            6 => {
+                static POLICY: WritePolicy = WritePolicy::new(&[WriteRange::new(1, 1, 8)]);
+                let _gate = try_install_ambient_gate_with_args(accounts, &POLICY, &[])?;
+                SECOND.update(id, r, a, s, |_| panic!())
+            }
+            _ => Err(ProgramError::InvalidInstructionData),
+        }
+    }
+
+    let initial = original(0);
+    let run_op = |state: &[AccountFixture], op: u8| -> ProcessResult {
+        HopperSvm::new().process_instruction(PROGRAM, &[op], state, one_shot)
+    };
+    let migrated = run_op(&initial, 0);
+    assert!(migrated.program_result.is_ok());
+    let updated = run_op(&migrated.resulting_accounts, 1);
+    assert!(updated.program_result.is_ok());
+    assert!(run_op(&updated.resulting_accounts, 2)
+        .program_result
+        .is_ok());
+
+    let mut rw_record = updated.resulting_accounts.clone();
+    rw_record[2].is_writable = true;
+    assert_eq!(
+        run_op(&rw_record, 3).program_result,
+        Err(ProgramError::AccountBorrowFailed)
+    );
+    assert_eq!(
+        run_op(&rw_record, 4).program_result,
+        Err(ProgramError::AccountBorrowFailed)
+    );
+    assert_eq!(
+        run_op(&rw_record, 5).program_result,
+        Err(ProgramError::AccountBorrowFailed)
+    );
+    assert_eq!(
+        run_op(&updated.resulting_accounts, 6).program_result,
+        Err(write_policy_violation(1))
+    );
+    let mut short = updated.resulting_accounts.clone();
+    short[1].data.pop();
+    assert_eq!(
+        run_op(&short, 1).program_result,
+        Err(ProgramError::InvalidAccountData)
+    );
+    let mut bad_record = updated.resulting_accounts.clone();
+    bad_record[2].data[0] ^= 1;
+    assert_eq!(
+        run_op(&bad_record, 1).program_result,
+        Err(ProgramError::InvalidAccountData)
+    );
+}

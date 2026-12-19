@@ -370,19 +370,16 @@ impl<'info> AccountView<'info> {
     /// Returns `Err(AccountBorrowFailed)` if the data is exclusively borrowed.
     #[inline(always)]
     pub fn try_borrow(&self) -> Result<Ref<'_, [u8]>, ProgramError> {
-        self.check_borrow()?;
         let state_ptr = self.borrow_state_ptr();
-        // SAFETY: `state_ptr` points at this account's borrow-state byte and is
-        // only read after `check_borrow()` confirmed the borrow is compatible.
+        // SAFETY: `state_ptr` points at this account's borrow-state byte.
         let state = unsafe { *state_ptr };
-        let new_state = if state == NOT_BORROWED { 1 } else { state + 1 };
-        if new_state == 0 || new_state == NOT_BORROWED {
-            // `0` would alias the exclusive-borrow sentinel; `NOT_BORROWED`
-            // (0xFF) would silently reset tracking on the 255th concurrent
-            // shared borrow, after which a mutable borrow could be granted
-            // while shared refs are still live. Cap the count at 254.
-            return Err(ProgramError::AccountBorrowFailed);
-        }
+        let new_state = match state {
+            NOT_BORROWED => 1,
+            1..=253 => state + 1,
+            // Reject exclusive borrows (`0`) and cap shared borrows at 254 so
+            // wrapping cannot alias `0` or reset tracking to `NOT_BORROWED`.
+            _ => return Err(ProgramError::AccountBorrowFailed),
+        };
         // SAFETY: single-threaded SVM execution; we hold the only path that
         // writes this byte and have just validated the new shared count.
         unsafe {

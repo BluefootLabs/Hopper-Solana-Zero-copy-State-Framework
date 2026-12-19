@@ -123,11 +123,19 @@ impl<O: RevisionBody + StoredBump, T: RevisionBody> SharedRevision<O, T> {
         }
     }
 
+    #[cfg(not(target_os = "solana"))]
     #[inline(always)]
     fn program_id(&self) -> Address {
         let mut bytes = [0; 32];
         bytes.copy_from_slice(&self.suffix[..32]);
         Address::new_from_array(bytes)
+    }
+
+    #[inline(always)]
+    fn program_ref(&self) -> &Address {
+        // SAFETY: `suffix` holds the 32-byte program ID at offset 0, and
+        // `Address` is `#[repr(transparent)]` over `[u8; 32]` with align 1.
+        unsafe { &*(self.suffix.as_ptr().cast::<Address>()) }
     }
 
     /// Program and the exact layout-bound seed used at creation.
@@ -154,8 +162,9 @@ impl<O: RevisionBody + StoredBump, T: RevisionBody> SharedRevision<O, T> {
         stored ^ mask(T::VERSION)
     }
 
+    #[inline(always)]
     fn check_key(&self, program: &Address, record: &AccountView<'_>) -> ProgramResult {
-        if self.program_id() != *program {
+        if self.program_ref() != program {
             return Err(ProgramError::IncorrectProgramId);
         }
         if self.record != *record.address() {
@@ -220,6 +229,115 @@ impl<O: RevisionBody + StoredBump, T: RevisionBody> SharedRevision<O, T> {
             spec: self,
             _record: data,
         })
+    }
+
+    /// Read the current body for one call without mutating the record's
+    /// borrow byte. Rejects an exclusively borrowed record and verifies the
+    /// same keys, ownership, layout ID, signer and PDA (including off-curve)
+    /// as [`open`](Self::open) followed by [`OpenRevision::read`].
+    #[inline(always)]
+    pub fn read<R>(
+        &self,
+        program: &Address,
+        record: &AccountView<'_>,
+        account: &AccountView<'_>,
+        signer: &AccountView<'_>,
+        f: impl FnOnce(&T) -> Result<R, ProgramError>,
+    ) -> Result<R, ProgramError> {
+        self.check_key(program, record)?;
+        record.require_owned_by(program)?;
+        account.require_owned_by(program)?;
+        signer.require_signer()?;
+        record.check_borrow()?;
+        // SAFETY: `record` is not exclusively borrowed, `account` is only
+        // read below, and `f` receives only `&T` with no `AccountView` access.
+        let rec_data = unsafe { record.borrow_unchecked() };
+        if rec_data != T::REVISION_ID {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        let data = account.try_borrow()?;
+        f(self.verified(&data, account.address(), signer.address())?)
+    }
+
+    /// Stage and validate a body change in one call without mutating the
+    /// record's borrow byte. Rejects an exclusively borrowed record, checks
+    /// non-aliasing with `account`, and runs the same write-policy, key,
+    /// owner, layout ID, signer and PDA (including off-curve) checks as
+    /// [`open`](Self::open) followed by [`OpenRevision::update`].
+    #[inline(always)]
+    pub fn update(
+        &self,
+        program: &Address,
+        record: &AccountView<'_>,
+        account: &AccountView<'_>,
+        signer: &AccountView<'_>,
+        f: impl FnOnce(&mut T) -> ProgramResult,
+    ) -> ProgramResult {
+        self.check_key(program, record)?;
+        record.require_owned_by(program)?;
+        check_migratable(account, program)?;
+        signer.require_signer()?;
+        record.check_borrow()?;
+        if O::SIZE == 8 && account.address() == record.address() {
+            return Err(ProgramError::AccountBorrowFailed);
+        }
+        // SAFETY: `record` is not exclusively borrowed, `account` cannot alias
+        // `record` (distinct lengths or checked addresses above), and `f`
+        // receives only `&mut T` with no `AccountView` or CPI access.
+        let rec_data = unsafe { record.borrow_unchecked() };
+        if rec_data != T::REVISION_ID {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        if account.data_len() != O::SIZE {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        crate::write_policy::check_data_mutation(account.address(), 0, O::SIZE as u32)?;
+        let mut data = account.try_borrow_mut_ungated()?;
+        let mut next = *self.verified(&data, account.address(), signer.address())?;
+        f(&mut next)?;
+        next.validate_value()?;
+        next.check_revision_rules()?;
+        data[1..1 + size_of::<T>()].copy_from_slice(crate::bytes_of(&next));
+        Ok(())
+    }
+
+    /// Convert the original account to revision two in one call without
+    /// mutating the record's borrow byte.
+    #[inline(always)]
+    pub fn migrate_from_origin(
+        &self,
+        program: &Address,
+        record: &AccountView<'_>,
+        account: &AccountView<'_>,
+        signer: &AccountView<'_>,
+        f: impl FnOnce(&O) -> Result<T, ProgramError>,
+    ) -> ProgramResult {
+        self.check_key(program, record)?;
+        record.require_owned_by(program)?;
+        check_migratable(account, program)?;
+        signer.require_signer()?;
+        if T::VERSION != 2 {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        record.check_borrow()?;
+        if O::SIZE == 8 && account.address() == record.address() {
+            return Err(ProgramError::AccountBorrowFailed);
+        }
+        // SAFETY: `record` is not exclusively borrowed, `account` cannot alias
+        // `record`, and `f` receives only `&O` with no `AccountView` access.
+        let rec_data = unsafe { record.borrow_unchecked() };
+        if rec_data != T::REVISION_ID {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        if account.data_len() != O::SIZE {
+            return Err(ProgramError::InvalidAccountData);
+        }
+        crate::write_policy::check_data_mutation(account.address(), 0, O::SIZE as u32)?;
+        let mut data = account.try_borrow_mut_ungated()?;
+        O::validate_header(&data)?;
+        self.authenticate(&data, account.address(), signer.address(), 1)?;
+        let next = f(checked_body(&data)?)?;
+        OpenRevision::<O, T>::commit(&mut data, 1, next)
     }
 
     #[inline(always)]
@@ -296,7 +414,7 @@ impl<O: RevisionBody + StoredBump, T: RevisionBody> OpenRevision<'_, O, T> {
         signer: &AccountView<'_>,
         f: impl FnOnce(&T) -> Result<R, ProgramError>,
     ) -> Result<R, ProgramError> {
-        account.require_owned_by(&self.spec.program_id())?;
+        account.require_owned_by(self.spec.program_ref())?;
         signer.require_signer()?;
         let data = account.try_borrow()?;
         f(self
@@ -311,7 +429,7 @@ impl<O: RevisionBody + StoredBump, T: RevisionBody> OpenRevision<'_, O, T> {
         signer: &AccountView<'_>,
         f: impl FnOnce(&mut T) -> ProgramResult,
     ) -> ProgramResult {
-        check_migratable(account, &self.spec.program_id())?;
+        check_migratable(account, self.spec.program_ref())?;
         signer.require_signer()?;
         let mut data = account.try_borrow_mut()?;
         let mut next = *self
@@ -341,7 +459,7 @@ impl<O: RevisionBody + StoredBump, T: RevisionBody> OpenRevision<'_, O, T> {
         signer: &AccountView<'_>,
         f: impl FnOnce(&O) -> Result<T, ProgramError>,
     ) -> ProgramResult {
-        check_migratable(account, &self.spec.program_id())?;
+        check_migratable(account, self.spec.program_ref())?;
         signer.require_signer()?;
         if T::VERSION != 2 {
             return Err(ProgramError::InvalidAccountData);
@@ -362,10 +480,10 @@ impl<O: RevisionBody + StoredBump, T: RevisionBody> OpenRevision<'_, O, T> {
         signer: &AccountView<'_>,
         f: impl FnOnce(&Previous) -> Result<T, ProgramError>,
     ) -> ProgramResult {
-        check_migratable(account, &self.spec.program_id())?;
+        check_migratable(account, self.spec.program_ref())?;
         signer.require_signer()?;
         if Previous::VERSION.checked_add(1) != Some(T::VERSION)
-            || previous.spec.program_id() != self.spec.program_id()
+            || previous.spec.program_ref() != self.spec.program_ref()
             || previous.spec.len != self.spec.len
             || previous.spec.seed != self.spec.seed
             || Previous::REVISION_ID == T::REVISION_ID

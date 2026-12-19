@@ -124,12 +124,8 @@ impl<T: ?Sized> Drop for Ref<'_, T> {
         // BPF input buffer. We decrement the shared borrow count,
         // restoring NOT_BORROWED when the last shared borrow is released.
         unsafe {
-            let current = *self.state;
-            if current == 1 {
-                *self.state = NOT_BORROWED;
-            } else {
-                *self.state = current - 1;
-            }
+            let next = (*self.state).wrapping_sub(1);
+            *self.state = if next == 0 { NOT_BORROWED } else { next };
         }
     }
 }
